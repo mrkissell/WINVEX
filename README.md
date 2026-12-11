@@ -90,6 +90,8 @@ const CONFIG = {
 - **Build command:** *(пусто)*
 - **Build output directory:** `public`
 
+Файл `.python-version` закрепляет Python 3.12 для среды сборки Cloudflare, если там устанавливаются Python-зависимости. Для статического сайта зависимости из `requirements.txt` устанавливать не нужно.
+
 Папка `functions/` будет автоматически подключена как Pages Functions (`/api/*`).
 
 ## Локальный запуск (проверка UI)
