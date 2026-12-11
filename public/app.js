@@ -35,7 +35,8 @@
     // Add your Telegram numeric ID here, e.g. [123456789]
     ADMIN_IDS: [8716738710],
     // Optional: usernames without @, e.g. ['your_username']
-    ADMIN_USERNAMES: []
+    ADMIN_USERNAMES: [],
+    MIN_BET: 0.01
   };
 
   const state = {
@@ -77,6 +78,30 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
   const toNumber = (v, fb = 0) => { const n = Number(v); return Number.isFinite(n) ? n : fb; };
+  const normalizeBet = (value) => {
+    const amount = Number(value);
+    return Number.isFinite(amount) ? Math.round(amount * 100) / 100 : 0;
+  };
+  function setBetInput(selector, amount, sync) {
+    const input = $(selector);
+    if (!input) return;
+    input.value = String(normalizeBet(amount));
+    sync();
+  }
+  function adjustBetInput(selector, multiplier, sync) {
+    const input = $(selector);
+    if (!input) return;
+    const current = normalizeBet(input.value) || 10;
+    setBetInput(selector, Math.max(CONFIG.MIN_BET, current * multiplier), sync);
+  }
+  function setMaxBetInput(selector, sync) {
+    const amount = normalizeBet(state.balance);
+    if (amount < CONFIG.MIN_BET) {
+      toast('Недостаточно FC на балансе', 'error');
+      return;
+    }
+    setBetInput(selector, amount, sync);
+  }
   const fmtMoney = (n) => toNumber(n, 0).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtMult = (n) => `${toNumber(n, 1).toFixed(2)}x`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -559,7 +584,6 @@
         : `Открыто безопасных клеток: ${s.safeRevealed}. Можно забрать выигрыш или рискнуть дальше.`);
 
     const betInput = $('#minesBet');
-    if (betInput && !s.active) betInput.value = String(s.bet);
     if (betInput) betInput.disabled = s.active;
     const minesSelect = $('#minesCount');
     if (minesSelect) minesSelect.disabled = s.active;
@@ -573,11 +597,11 @@
 
   async function startMinesRound() {
     if (state.mines.active) return;
-    const bet = Math.floor(toNumber($('#minesBet').value, 0));
+    const bet = normalizeBet($('#minesBet').value);
     const minesCount = clamp(Math.floor(toNumber($('#minesCount').value, 4)), CONFIG.MIN_MINES, CONFIG.MAX_MINES);
-    if (bet < 1) return toast('Введите корректную ставку', 'error');
+    if (bet < CONFIG.MIN_BET) return toast('Введите корректную ставку', 'error');
     if (minesCount < CONFIG.MIN_MINES) return toast(`Минимум ${CONFIG.MIN_MINES} мины`, 'error');
-    if (bet > state.balance) { vibrate('error'); return toast('Недостаточно FC на балансе', 'error'); }
+    if (bet > normalizeBet(state.balance)) { vibrate('error'); return toast('Недостаточно FC на балансе', 'error'); }
 
     const debit = await changeBalance(-bet, 'mines_bet', { game: 'mines', minesCount });
     if (!debit.ok) return toast(debit.error || 'Не удалось списать ставку', 'error');
@@ -1016,10 +1040,10 @@
 
   async function startCrashRound() {
     if (state.crash.phase === 'running') return;
-    const bet = Math.floor(toNumber($('#crashBet').value, 0));
+    const bet = normalizeBet($('#crashBet').value);
     const autoCashout = parseAutoCashout($('#crashAutoCashout').value);
-    if (bet < 1) return toast('Введите корректную ставку', 'error');
-    if (bet > state.balance) { vibrate('error'); return toast('Недостаточно FC на балансе', 'error'); }
+    if (bet < CONFIG.MIN_BET) return toast('Введите корректную ставку', 'error');
+    if (bet > normalizeBet(state.balance)) { vibrate('error'); return toast('Недостаточно FC на балансе', 'error'); }
 
     const debit = await changeBalance(-bet, 'crash_bet', { game: 'crash', autoCashout });
     if (!debit.ok) return toast(debit.error || 'Не удалось списать ставку', 'error');
@@ -1400,20 +1424,20 @@
     on('#quickSupportBtn','click', openSupportModal);
 
     // Mines controls
-    on('#minesBetHalf','click', () => { const i = $('#minesBet'); i.value = String(Math.max(1, Math.floor(toNumber(i.value, 10) / 2))); syncMinesUI(); });
-    on('#minesBetDouble','click', () => { const i = $('#minesBet'); i.value = String(Math.max(1, Math.min(Math.floor(toNumber(i.value, 10) * 2), Math.max(1, Math.floor(state.balance || 1))))); syncMinesUI(); });
-    on('#minesBetMax','click', () => { $('#minesBet').value = String(Math.max(1, Math.floor(state.balance))); syncMinesUI(); });
-    $$('.chip-btn[data-mines-quick]').forEach((btn) => btn.addEventListener('click', () => { $('#minesBet').value = String(toNumber(btn.dataset.minesQuick, 10)); syncMinesUI(); }));
+    on('#minesBetHalf','click', () => adjustBetInput('#minesBet', 0.5, syncMinesUI));
+    on('#minesBetDouble','click', () => adjustBetInput('#minesBet', 2, syncMinesUI));
+    on('#minesBetMax','click', () => setMaxBetInput('#minesBet', syncMinesUI));
+    $$('.chip-btn[data-mines-quick]').forEach((btn) => btn.addEventListener('click', () => setBetInput('#minesBet', btn.dataset.minesQuick, syncMinesUI)));
     on('#minesBet','input', syncMinesUI);
     on('#minesCount','change', () => { state.mines.minesCount = clamp(Math.floor(toNumber($('#minesCount').value, 4)), CONFIG.MIN_MINES, CONFIG.MAX_MINES); syncMinesUI(); });
     on('#minesActionBtn','click', async () => { if (state.mines.active) await cashoutMines(false); else await startMinesRound(); });
     on('#minesRandomBtn','click', randomMinesPick);
 
     // Crash controls
-    on('#crashBetHalf','click', () => { const i = $('#crashBet'); i.value = String(Math.max(1, Math.floor(toNumber(i.value, 10) / 2))); syncCrashUI(); });
-    on('#crashBetDouble','click', () => { const i = $('#crashBet'); i.value = String(Math.max(1, Math.min(Math.floor(toNumber(i.value, 10) * 2), Math.max(1, Math.floor(state.balance || 1))))); syncCrashUI(); });
-    on('#crashBetMax','click', () => { $('#crashBet').value = String(Math.max(1, Math.floor(state.balance))); syncCrashUI(); });
-    $$('.chip-btn[data-crash-quick]').forEach((btn) => btn.addEventListener('click', () => { $('#crashBet').value = String(toNumber(btn.dataset.crashQuick, 10)); syncCrashUI(); }));
+    on('#crashBetHalf','click', () => adjustBetInput('#crashBet', 0.5, syncCrashUI));
+    on('#crashBetDouble','click', () => adjustBetInput('#crashBet', 2, syncCrashUI));
+    on('#crashBetMax','click', () => setMaxBetInput('#crashBet', syncCrashUI));
+    $$('.chip-btn[data-crash-quick]').forEach((btn) => btn.addEventListener('click', () => setBetInput('#crashBet', btn.dataset.crashQuick, syncCrashUI)));
     $$('.chip-btn[data-crash-auto]').forEach((btn) => btn.addEventListener('click', () => { $('#crashAutoCashout').value = String(btn.dataset.crashAuto); syncCrashUI(); }));
     on('#crashAutoClear','click', () => { $('#crashAutoCashout').value = ''; syncCrashUI(); });
     on('#crashBet','input', syncCrashUI);
