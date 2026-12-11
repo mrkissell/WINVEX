@@ -1,6 +1,7 @@
-import { json, readJson, getUserIdFromRequest, requireUserId, isAdminRequest } from './_lib/common.js';
+import { json, readJson, getUserIdFromRequest, isAdminRequest } from './_lib/common.js';
 import { foxcoinServiceInfo, foxcoinServiceStat, foxcoinServiceHistory, foxcoinSetCallback, foxcoinSetMaintenance, foxcoinUsersInfo } from './_lib/foxcoin.js';
 import { getDb, ensureSchema, getBalance, creditBalance, recordDeposit, hasDepositUniqueId } from './_lib/store.js';
+import { resolveTrustedUserId } from './_lib/telegram.js';
 
 export async function onRequestOptions() {
   return json({ ok: true });
@@ -15,12 +16,15 @@ export async function onRequestGet(context) {
   if (action === 'health') {
     const db = getDb(env);
     let dbOk = false;
-    try { if (db) { await ensureSchema(db); dbOk = true; } } catch {}
+    let dbError = null;
+    try { if (db) { await ensureSchema(db); dbOk = true; } }
+    catch (e) { dbError = e?.message || 'Database check failed'; }
     return json({
       ok: true,
       service: 'winvex-api',
       hasDb: !!db,
       dbOk,
+      dbError,
       hasFoxcoinKey: !!(env.FOXCOIN_ACCESS_KEY || env.FOXCOIN_SERVICE_KEY),
       foxcoinBase: env.FOXCOIN_API_BASE || 'https://foxcoin-185-200-243-220.sslip.io',
       adminTokenConfigured: !!env.ADMIN_API_TOKEN,
@@ -30,12 +34,12 @@ export async function onRequestGet(context) {
 
   // Public (per-user) balance read (used by mini app)
   if (action === 'balance') {
-    const id = userId;
-    if (!id) return json({ ok: false, error: 'Missing or invalid user_id' }, 400);
+    const auth = await resolveTrustedUserId(request, {}, env);
+    if (!auth.ok) return json({ ok: false, error: auth.error }, auth.status || 401);
     const db = getDb(env);
     if (!db) return json({ ok: false, error: 'DB is not configured (bind D1 as DB)' }, 500);
-    const balance = await getBalance(db, id);
-    return json({ ok: true, user_id: id, balance });
+    const balance = await getBalance(db, auth.userId);
+    return json({ ok: true, user_id: auth.userId, balance });
   }
 
   // Admin-only diagnostics/actions
@@ -53,14 +57,16 @@ export async function onRequestGet(context) {
       return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
     }
     if (action === 'service_history') {
-      const offset = Number(url.searchParams.get('offset') || 0);
-      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 50)));
+      const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset') || 0)));
+      const limit = Math.min(200, Math.max(1, Math.floor(Number(url.searchParams.get('limit') || 50))));
       const r = await foxcoinServiceHistory(env, { offset, limit });
       return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
     }
     if (action === 'users_info') {
       const ids = (url.searchParams.get('user_ids') || '').split(',').map((s) => s.trim()).filter(Boolean);
-      const r = await foxcoinUsersInfo(env, ids.length ? ids : (userId ? [userId] : []));
+      const requestedIds = ids.length ? ids : (userId ? [userId] : []);
+      if (!requestedIds.length) return json({ ok: false, error: 'At least one user_id is required' }, 400);
+      const r = await foxcoinUsersInfo(env, requestedIds);
       return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
     }
     if (action === 'sync_deposits') {
@@ -68,10 +74,10 @@ export async function onRequestGet(context) {
       if (!db) return json({ ok: false, error: 'DB is not configured (bind D1 as DB)' }, 500);
       await ensureSchema(db);
 
-      const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
-      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 100)));
+      const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset') || 0)));
+      const limit = Math.min(200, Math.max(1, Math.floor(Number(url.searchParams.get('limit') || 100))));
       const r = await foxcoinServiceHistory(env, { offset, limit });
-      if (!r.ok) return json({ ok: false, error: r.error || 'FoxCoin history request failed', foxcoin: r.data, status: r.status }, 502);
+      if (!r.ok) return json({ ok: false, error: r.error || r.data?.error || 'FoxCoin history request failed', foxcoin: r.data, status: r.status }, 502);
 
       const items = Array.isArray(r?.data?.data) ? r.data.data : [];
       let creditedCount = 0;
@@ -85,7 +91,8 @@ export async function onRequestGet(context) {
         const uid = Number(item?.user_id);
         const amount = Number(item?.sum);
         const uniqueId = item?.unique_id ? String(item.unique_id) : null;
-        if (side !== 'to_service' || !Number.isFinite(uid) || uid <= 0 || !Number.isFinite(amount) || amount <= 0 || !uniqueId) {
+        if (side !== 'to_service' || !Number.isFinite(uid) || uid <= 0 || !Number.isFinite(amount) || amount <= 0 || !uniqueId
+          || (env.FOXCOIN_SERVICE_ID && String(item?.service_id) !== String(env.FOXCOIN_SERVICE_ID))) {
           skipped++;
           continue;
         }
@@ -123,8 +130,12 @@ export async function onRequestPost(context) {
 
   try {
     if (action === 'set_callback') {
-      const callbackUrl = String(body.callback_url || body.url || '').trim();
-      if (!callbackUrl) return json({ ok: false, error: 'callback_url is required' }, 400);
+      const callbackUrl = String(body.callback_url || body.url || new URL('/api/deposit', request.url).toString()).trim();
+      let parsedCallbackUrl;
+      try { parsedCallbackUrl = new URL(callbackUrl); } catch { return json({ ok: false, error: 'callback_url must be a valid URL' }, 400); }
+      if (parsedCallbackUrl.protocol !== 'https:' && env.ENVIRONMENT !== 'development') {
+        return json({ ok: false, error: 'callback_url must use HTTPS' }, 400);
+      }
       const r = await foxcoinSetCallback(env, callbackUrl);
       return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
     }

@@ -41,7 +41,6 @@ export async function verifyTelegramInitData(initData, botToken, { maxAgeSeconds
 }
 
 export async function resolveTrustedUserId(request, body, env) {
-  // If BOT_TOKEN is configured, require valid initData and use its user_id.
   const botToken = env.BOT_TOKEN || env.TELEGRAM_BOT_TOKEN || '';
   const initData = body?.initData || body?.init_data || new URL(request.url).searchParams.get('initData') || request.headers.get('x-telegram-init-data') || '';
   if (botToken) {
@@ -49,7 +48,10 @@ export async function resolveTrustedUserId(request, body, env) {
     if (!v.ok) return { ok: false, status: 401, error: v.error };
     return { ok: true, userId: v.userId, telegramUser: v.user, trusted: true };
   }
-  // Fallback (not secure, but keeps local/dev usable): trust explicit user_id.
+  if (env.ENVIRONMENT !== 'development') {
+    return { ok: false, status: 503, error: 'BOT_TOKEN is not configured on the server' };
+  }
+
   const raw = body?.user_id ?? body?.userId ?? new URL(request.url).searchParams.get('user_id') ?? request.headers.get('x-user-id');
   const userId = Number(raw);
   if (!Number.isFinite(userId) || userId <= 0) return { ok: false, status: 400, error: 'Missing or invalid user_id (configure BOT_TOKEN for secure mode)' };

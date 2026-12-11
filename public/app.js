@@ -1,7 +1,7 @@
 /**
  * WINVEX Mini Casino (Telegram Mini App)
  * Screens: home, games, mines, crash, profile, admin
- * Features: FC balance (local demo or external API), Mines, Crash, history, admin rig panel.
+ * Features: server-backed FC balance, Mines, Crash, history, admin panel.
  */
 (() => {
   'use strict';
@@ -23,9 +23,8 @@
     },
     AUTH_HEADER_NAME: '',
     AUTH_HEADER_VALUE: '',
-    DEMO_START_BALANCE: 1000,
     STORAGE_PREFIX: 'winvex_',
-    ADMIN_DEFAULT_PIN: '1234',
+    ADMIN_DEFAULT_PIN: '2505',
     MIN_MINES: 4,
     MAX_MINES: 20,
 
@@ -251,10 +250,8 @@
       return state.balance;
     }
     try {
-      const tg = window.Telegram && window.Telegram.WebApp;
       const query = new URLSearchParams();
       if (state.user.id) query.set('user_id', String(state.user.id));
-      if (tg && tg.initData) query.set('initData', tg.initData);
       const path = CONFIG.ENDPOINTS.balance + (query.toString() ? `?${query.toString()}` : '');
       const data = await apiRequest(path, { method: 'GET' });
       const balance = toNumber(data && (data.balance ?? data.data?.balance ?? data.result?.balance), NaN);
@@ -1444,7 +1441,7 @@
     on('#adminPinInput','keydown', (e) => { if (e.key === 'Enter') unlockAdmin(); });
     on('#adminLogoutBtn','click', lockAdmin);
     on('#adminSetBalanceBtn','click', adminSetBalance);
-    on('#adminResetBalanceBtn','click', () => { $('#adminBalanceInput').value = String(CONFIG.DEMO_START_BALANCE); adminSetBalance(); });
+    on('#adminResetBalanceBtn','click', adminSetBalance);
     $$('.chip-btn[data-admin-balance]').forEach((btn) => btn.addEventListener('click', () => adminAdjustBalance(toNumber(btn.dataset.adminBalance, 0))));
     on('#adminSaveRigBtn','click', adminSaveRig);
     on('#adminChangePinBtn','click', adminChangePin);
