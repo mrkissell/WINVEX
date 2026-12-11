@@ -1,0 +1,599 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070707" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>WINVEX — Mini Casino</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-noise"></div>
+  <div class="bg-glow bg-glow-a"></div>
+  <div class="bg-glow bg-glow-b"></div>
+
+  <!-- Splash -->
+  <div id="splash" class="splash" aria-label="Welcome screen">
+    <div class="splash-inner">
+      <div class="splash-mark" id="splashMark">
+        <div class="splash-ring"></div>
+        <div class="splash-core">W</div>
+      </div>
+      <div class="splash-wordmark" id="splashWordmark" aria-label="WINVEX">
+        <span class="wm-letter">W</span><span class="wm-letter">I</span><span class="wm-letter">N</span><span class="wm-letter">V</span><span class="wm-letter">E</span><span class="wm-letter">X</span>
+      </div>
+      <div class="splash-line" id="splashLine"><span></span></div>
+      <p class="splash-sub" id="splashSub">MINI CASINO • FC</p>
+    </div>
+  </div>
+
+  <div id="app" class="app hidden">
+    <header class="header">
+      <div class="brand" id="brandHome" role="button" tabindex="0" title="На главную">
+        <span class="brand-mark">W</span>
+        <div class="brand-text">
+          <span class="brand-name">WINVEX</span>
+          <span class="brand-sub">mini casino</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="balance-pill" title="Ваш баланс">
+          <div class="balance-pill-icon">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M9 9.5h4.2a1.8 1.8 0 010 3.6H9V9.5Zm0 3.6h4.8a1.9 1.9 0 010 3.8H9v-3.8Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="balance-pill-text">
+            <span class="balance-label">Баланс</span>
+            <span class="balance-value"><span id="balanceValue">0.00</span> <small>FC</small></span>
+          </div>
+          <button class="balance-refresh" id="refreshBalanceBtn" aria-label="Обновить баланс" title="Обновить">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M20 12a8 8 0 00-13.66-5.66L4 8m0 4a8 8 0 0013.66 5.66L20 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+        <button class="avatar-btn" id="profileBtn" aria-label="Профиль">
+          <span id="avatarLetter">U</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- HOME -->
+      <section class="screen active" id="screen-home">
+        <div class="hero-card">
+          <div class="hero-card-top">
+            <div class="hero-eyebrow"><span class="eyebrow-line"></span><span>FC MINI APP</span></div>
+            <h1 class="hero-title">
+              <span class="hero-title-soft">Добро пожаловать в</span>
+              <span class="hero-title-main">WINVEX</span>
+            </h1>
+            <p class="hero-subtitle">Мини-казино в Telegram. Играй в Mines и Crash, управляй балансом FC и отслеживай историю.</p>
+            <div class="hero-actions">
+              <button class="btn-primary btn-primary-inline" id="heroPlayBtn"><span class="btn-primary-glow"></span><span class="btn-primary-text">Открыть игры</span></button>
+              <button class="btn-secondary btn-secondary-inline" id="heroProfileBtn">Профиль</button>
+            </div>
+          </div>
+          <div class="hero-stats">
+            <div class="stat-chip"><span class="stat-chip-label">Валюта</span><span class="stat-chip-value accent-mint">FC</span></div>
+            <div class="stat-chip"><span class="stat-chip-label">Игры</span><span class="stat-chip-value" id="gamesCountLabel">2</span></div>
+            <div class="stat-chip stat-chip-live"><span class="live-dot"></span><span class="stat-chip-label">Онлайн</span><span class="stat-chip-value" id="onlineCount">128</span></div>
+          </div>
+          <div class="hero-decor hero-decor-ring"></div>
+          <div class="hero-decor hero-decor-glow"></div>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Быстрый старт</h2>
+            <p class="section-subtitle">Популярные игры</p>
+          </div>
+          <button class="link-btn" id="homeAllGamesBtn">Все игры</button>
+        </div>
+
+        <div class="games-grid games-grid-home">
+          <button class="game-card" id="homeOpenMinesBtn">
+            <div class="game-card-bg"><div class="game-card-grid"></div><div class="game-card-glow game-card-glow-mines"></div></div>
+            <div class="game-card-content">
+              <div class="game-card-topline">
+                <div class="game-card-icon-wrap">
+                  <svg class="game-card-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="10" y="10" width="18" height="18" rx="4" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="1.5"/><rect x="36" y="10" width="18" height="18" rx="4" fill="currentColor" fill-opacity=".04" stroke="currentColor" stroke-width="1.5"/><rect x="10" y="36" width="18" height="18" rx="4" fill="currentColor" fill-opacity=".04" stroke="currentColor" stroke-width="1.5"/><rect x="36" y="36" width="18" height="18" rx="4" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="1.5"/><path d="M43 19l2 2 4-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.5 42.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </div>
+                <span class="game-badge">HOT</span>
+              </div>
+              <div class="game-card-meta">
+                <span class="game-tag">СТРАТЕГИЯ</span>
+                <h3 class="game-name">Mines</h3>
+                <p class="game-desc">Открывай безопасные клетки и забирай выигрыш до мины.</p>
+              </div>
+              <div class="game-card-footer"><span class="game-cta">Играть <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 12h10m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></div>
+            </div>
+          </button>
+
+          <button class="game-card" id="homeOpenCrashBtn">
+            <div class="game-card-bg"><div class="game-card-grid"></div><div class="game-card-glow game-card-glow-crash"></div></div>
+            <div class="game-card-content">
+              <div class="game-card-topline">
+                <div class="game-card-icon-wrap">
+                  <svg class="game-card-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M14 46c8-2 14-6 20-12s10-12 16-20c-8 2-14 6-20 12S20 38 14 46Z" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M26 38l-6 10 10-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="38.5" cy="25.5" r="3.5" stroke="currentColor" stroke-width="1.5"/><path d="M12 52l8-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </div>
+                <span class="game-badge game-badge-alt">NEW</span>
+              </div>
+              <div class="game-card-meta">
+                <span class="game-tag">РИСК</span>
+                <h3 class="game-name">Crash</h3>
+                <p class="game-desc">Лови множитель на ракете и успей забрать ставку до краша.</p>
+              </div>
+              <div class="game-card-footer"><span class="game-cta">Играть <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 12h10m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></div>
+            </div>
+          </button>
+        </div>
+
+        <div class="section-head section-head-row">
+          <div>
+            <h2 class="section-title">Быстрые действия</h2>
+            <p class="section-subtitle">Кошелек и помощь</p>
+          </div>
+        </div>
+
+        <div class="quick-actions">
+          <button class="quick-action-btn" id="quickDepositBtn">
+            <span class="qa-icon qa-icon-mint"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-5-9 5-5 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+            <span class="qa-text"><span class="qa-title">Пополнить</span><span class="qa-sub">Запросить FC</span></span>
+          </button>
+          <button class="quick-action-btn" id="quickWithdrawBtn">
+            <span class="qa-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-5 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+            <span class="qa-text"><span class="qa-title">Вывести</span><span class="qa-sub">Заявка на вывод</span></span>
+          </button>
+          <button class="quick-action-btn" id="quickHistoryBtn">
+            <span class="qa-icon qa-icon-violet"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 8h10M7 12h6M7 16h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><rect x="4" y="4" width="16" height="16" rx="4" stroke="currentColor" stroke-width="1.5"/></svg></span>
+            <span class="qa-text"><span class="qa-title">История</span><span class="qa-sub">Последние игры</span></span>
+          </button>
+          <button class="quick-action-btn" id="quickSupportBtn">
+            <span class="qa-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 18v-1m0-2.5a2.5 2.5 0 10-2.5-2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.5"/></svg></span>
+            <span class="qa-text"><span class="qa-title">Поддержка</span><span class="qa-sub">Связаться</span></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- GAMES -->
+      <section class="screen" id="screen-games">
+        <div class="screen-topbar">
+          <div class="screen-topbar-title">
+            <span class="screen-kicker">КАТАЛОГ</span>
+            <h2>Игры</h2>
+          </div>
+          <div class="screen-topbar-pill"><span class="pill-dot"></span><span id="gamesCountPill">2 игры</span></div>
+        </div>
+
+        <div class="games-catalog">
+          <button class="catalog-card" id="gamesOpenMinesBtn">
+            <div class="catalog-card-left">
+              <div class="catalog-icon catalog-icon-mint">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/></svg>
+              </div>
+              <div class="catalog-meta">
+                <div class="catalog-title-row"><h3>Mines</h3><span class="catalog-tag">Стратегия</span></div>
+                <p>Открывай клетки, избегай мин и забирай выигрыш вовремя.</p>
+              </div>
+            </div>
+            <span class="catalog-arrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+          </button>
+
+          <button class="catalog-card" id="gamesOpenCrashBtn">
+            <div class="catalog-card-left">
+              <div class="catalog-icon catalog-icon-violet">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 17c3-1 5.5-2.5 7.8-4.8C17 9.9 18.5 7.4 20 4c-3.4 1.5-5.9 3-8.2 5.2C9.5 11.5 8 14 7 17Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 14l-3 4 4-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </div>
+              <div class="catalog-meta">
+                <div class="catalog-title-row"><h3>Crash</h3><span class="catalog-tag catalog-tag-violet">Риск</span></div>
+                <p>Ракета летит вверх, множитель растет. Успей забрать до краша.</p>
+              </div>
+            </div>
+            <span class="catalog-arrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+          </button>
+        </div>
+
+        <div class="section-head section-head-row">
+          <div>
+            <h2 class="section-title">Скоро</h2>
+            <p class="section-subtitle">Можно будет добавить новые режимы</p>
+          </div>
+        </div>
+        <div class="soon-card">
+          <div class="soon-dot"></div>
+          <div>
+            <div class="soon-title">Новые игры будут здесь</div>
+            <div class="soon-text">Секция “Игры” автоматически подходит для расширения каталога.</div>
+          </div>
+        </div>
+      </section>
+      <!-- MINES -->
+      <section class="screen" id="screen-mines">
+        <div class="screen-topbar">
+          <button class="back-btn" data-back="games" aria-label="Назад">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 19l-7-7 7-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="screen-topbar-title">
+            <span class="screen-kicker">ИГРА</span>
+            <h2>Mines</h2>
+          </div>
+          <div class="screen-topbar-pill"><span class="pill-dot" id="minesStatusDot"></span><span id="minesStatusPill">Готово</span></div>
+        </div>
+
+        <div class="game-layout">
+          <div class="game-panel game-panel-main">
+            <div class="mines-board-wrap">
+              <div class="mines-board-header">
+                <div class="mines-meta">
+                  <span class="mines-meta-label">Следующий множитель</span>
+                  <span class="mines-meta-value" id="minesNextMult">1.00x</span>
+                </div>
+                <div class="mines-meta mines-meta-right">
+                  <span class="mines-meta-label">Открыто</span>
+                  <span class="mines-meta-value" id="minesOpened">0 / 21</span>
+                </div>
+              </div>
+              <div class="mines-grid" id="minesGrid"></div>
+              <div class="mines-board-footer">
+                <p class="mines-hint" id="minesHint">Выберите ставку и количество мин (от 4), затем нажмите «Начать игру».</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="game-panel game-panel-controls">
+            <div class="control-card">
+              <div class="control-card-head">
+                <h3>Настройки ставки</h3>
+                <p>Минимум 4 мины. Баланс списывается при старте.</p>
+              </div>
+
+              <label class="field-label" for="minesBet">Сумма ставки (FC)</label>
+              <div class="bet-input-row">
+                <button class="bet-adj" id="minesBetHalf" type="button">½</button>
+                <input class="field-input" id="minesBet" type="number" min="1" step="1" value="10" inputmode="numeric" />
+                <button class="bet-adj" id="minesBetDouble" type="button">2×</button>
+              </div>
+              <div class="bet-quick-row">
+                <button class="chip-btn" data-mines-quick="10">10</button>
+                <button class="chip-btn" data-mines-quick="25">25</button>
+                <button class="chip-btn" data-mines-quick="50">50</button>
+                <button class="chip-btn" data-mines-quick="100">100</button>
+                <button class="chip-btn" id="minesBetMax">MAX</button>
+              </div>
+
+              <label class="field-label" for="minesCount">Количество мин</label>
+              <div class="select-row">
+                <select class="field-input field-select" id="minesCount">
+                  <option value="4" selected>4 мины</option>
+                  <option value="5">5 мин</option>
+                  <option value="6">6 мин</option>
+                  <option value="7">7 мин</option>
+                  <option value="8">8 мин</option>
+                  <option value="10">10 мин</option>
+                  <option value="12">12 мин</option>
+                  <option value="15">15 мин</option>
+                  <option value="20">20 мин</option>
+                </select>
+              </div>
+
+              <div class="mines-summary">
+                <div class="summary-row"><span>Ставка</span><strong id="minesSummaryBet">10.00 FC</strong></div>
+                <div class="summary-row"><span>Текущий выигрыш</span><strong class="accent" id="minesSummaryWin">0.00 FC</strong></div>
+              </div>
+
+              <button class="btn-primary" id="minesActionBtn">
+                <span class="btn-primary-glow"></span>
+                <span class="btn-primary-text" id="minesActionText">Начать игру</span>
+              </button>
+              <button class="btn-secondary" id="minesRandomBtn">Открыть случайную</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CRASH -->
+      <section class="screen" id="screen-crash">
+        <div class="screen-topbar">
+          <button class="back-btn" data-back="games" aria-label="Назад">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 19l-7-7 7-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="screen-topbar-title">
+            <span class="screen-kicker">ИГРА</span>
+            <h2>Crash</h2>
+          </div>
+          <div class="screen-topbar-pill"><span class="pill-dot pill-dot-amber" id="crashStatusDot"></span><span id="crashStatusPill">Ожидание</span></div>
+        </div>
+
+        <div class="game-layout">
+          <div class="game-panel game-panel-main">
+            <div class="crash-stage">
+              <div class="crash-stage-top">
+                <div class="crash-live-badge"><span class="live-dot"></span><span id="crashModeLabel">РАКЕТА</span></div>
+                <div class="crash-history" id="crashHistory"></div>
+              </div>
+              <div class="crash-canvas-wrap">
+                <canvas id="crashCanvas" width="900" height="520" aria-label="Crash graph"></canvas>
+                <div class="crash-overlay">
+                  <div class="crash-multiplier-wrap">
+                    <div class="crash-multiplier" id="crashMultiplier">1.00x</div>
+                    <div class="crash-multiplier-sub" id="crashMultiplierSub">Готов к запуску</div>
+                  </div>
+                </div>
+              </div>
+              <div class="crash-stage-footer">
+                <div class="crash-footer-note">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8v5l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.5"/></svg>
+                  <span id="crashFooterNote">Сделай ставку и запусти раунд. Забери до краша.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="game-panel game-panel-controls">
+            <div class="control-card">
+              <div class="control-card-head">
+                <h3>Ставка на раунд</h3>
+                <p>Коэффициент растет до случайного краша.</p>
+              </div>
+
+              <label class="field-label" for="crashBet">Сумма ставки (FC)</label>
+              <div class="bet-input-row">
+                <button class="bet-adj" id="crashBetHalf" type="button">½</button>
+                <input class="field-input" id="crashBet" type="number" min="1" step="1" value="10" inputmode="numeric" />
+                <button class="bet-adj" id="crashBetDouble" type="button">2×</button>
+              </div>
+              <div class="bet-quick-row">
+                <button class="chip-btn" data-crash-quick="10">10</button>
+                <button class="chip-btn" data-crash-quick="25">25</button>
+                <button class="chip-btn" data-crash-quick="50">50</button>
+                <button class="chip-btn" data-crash-quick="100">100</button>
+                <button class="chip-btn" id="crashBetMax">MAX</button>
+              </div>
+
+              <label class="field-label" for="crashAutoCashout">Авто-вывод (x, необязательно)</label>
+              <div class="select-row">
+                <input class="field-input" id="crashAutoCashout" type="number" min="1.01" step="0.01" placeholder="Например 2.00" inputmode="decimal" />
+              </div>
+              <div class="bet-quick-row">
+                <button class="chip-btn" data-crash-auto="1.5">1.5x</button>
+                <button class="chip-btn" data-crash-auto="2">2x</button>
+                <button class="chip-btn" data-crash-auto="3">3x</button>
+                <button class="chip-btn" data-crash-auto="5">5x</button>
+                <button class="chip-btn" id="crashAutoClear">Сброс</button>
+              </div>
+
+              <div class="mines-summary">
+                <div class="summary-row"><span>Ставка</span><strong id="crashSummaryBet">10.00 FC</strong></div>
+                <div class="summary-row"><span>Возможный выигрыш</span><strong class="accent" id="crashSummaryWin">0.00 FC</strong></div>
+              </div>
+
+              <button class="btn-primary" id="crashActionBtn">
+                <span class="btn-primary-glow"></span>
+                <span class="btn-primary-text" id="crashActionText">Поставить и запустить</span>
+              </button>
+              <p class="control-note" id="crashControlNote">Во время раунда кнопка превратится в «Забрать».</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- PROFILE -->
+      <section class="screen" id="screen-profile">
+        <div class="screen-topbar">
+          <div class="screen-topbar-title">
+            <span class="screen-kicker">АККАУНТ</span>
+            <h2>Профиль</h2>
+          </div>
+          <div class="screen-topbar-pill"><span class="pill-dot"></span><span>FC</span></div>
+        </div>
+
+        <div class="profile-layout">
+          <div class="profile-card profile-card-main">
+            <div class="profile-user">
+              <div class="profile-avatar" id="profileAvatar">U</div>
+              <div class="profile-user-meta">
+                <div class="profile-name" id="profileName">Игрок</div>
+                <div class="profile-id" id="profileId">ID: —</div>
+              </div>
+              <button class="btn-ghost-small" id="copyIdBtn">Копировать ID</button>
+            </div>
+
+            <div class="profile-balance-box">
+              <span class="profile-balance-label">Текущий баланс</span>
+              <div class="profile-balance-value"><span id="profileBalance">0.00</span> <small>FC</small></div>
+              <div class="profile-balance-actions">
+                <button class="btn-mini" id="profileDepositBtn">Пополнить</button>
+                <button class="btn-mini btn-mini-outline" id="profileWithdrawBtn">Вывести</button>
+                <button class="btn-mini btn-mini-outline" id="profileRefreshBtn">Обновить</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="profile-card">
+            <div class="control-card-head">
+              <h3>История игр</h3>
+              <p>Локальная история последних раундов</p>
+            </div>
+            <div class="history-list" id="historyList">
+              <div class="empty-state">Пока нет игр. Сыграйте в Mines или Crash.</div>
+            </div>
+            <button class="btn-secondary btn-secondary-full" id="clearHistoryBtn">Очистить историю</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADMIN -->
+      <section class="screen" id="screen-admin">
+        <div class="screen-topbar">
+          <div class="screen-topbar-title">
+            <span class="screen-kicker">УПРАВЛЕНИЕ</span>
+            <h2>Админ-панель</h2>
+          </div>
+          <div class="screen-topbar-pill"><span class="pill-dot pill-dot-violet"></span><span>Admin</span></div>
+        </div>
+
+        <div class="admin-layout">
+          <div class="admin-card admin-card-wide">
+            <div class="admin-card-head">
+              <div>
+                <h3>Доступ</h3>
+                <p>Панель открывается по PIN (локальная защита для мини-аппа). Для продакшена добавьте серверную проверку.</p>
+              </div>
+              <span class="admin-status" id="adminStatusBadge">Заблокировано</span>
+            </div>
+
+            <div id="adminLockArea" class="admin-lock-area">
+              <label class="field-label" for="adminPinInput">PIN администратора</label>
+              <div class="admin-pin-row">
+                <input class="field-input" id="adminPinInput" type="password" inputmode="numeric" placeholder="Введите PIN" />
+                <button class="btn-primary btn-primary-inline" id="adminUnlockBtn"><span class="btn-primary-glow"></span><span class="btn-primary-text">Войти</span></button>
+              </div>
+              <p class="control-note control-note-left">PIN по умолчанию: <strong>1234</strong> (можно сменить после входа).</p>
+            </div>
+
+            <div id="adminPanelArea" class="admin-panel-area hidden">
+              <div class="admin-stats-grid">
+                <div class="admin-stat">
+                  <span class="admin-stat-label">Баланс (локально)</span>
+                  <strong class="admin-stat-value" id="adminBalanceStat">0.00 FC</strong>
+                </div>
+                <div class="admin-stat">
+                  <span class="admin-stat-label">Игр сыграно</span>
+                  <strong class="admin-stat-value" id="adminGamesStat">0</strong>
+                </div>
+                <div class="admin-stat">
+                  <span class="admin-stat-label">Режим API</span>
+                  <strong class="admin-stat-value" id="adminApiModeStat">Демо</strong>
+                </div>
+              </div>
+
+              <div class="admin-sections">
+                <div class="admin-subcard">
+                  <div class="control-card-head">
+                    <h3>Настройки экономики (локальный демо)</h3>
+                    <p>Для теста интерфейса. В реальном проекте баланс должен управляться сервером.</p>
+                  </div>
+                  <label class="field-label" for="adminBalanceInput">Установить баланс FC</label>
+                  <div class="admin-inline-row">
+                    <input class="field-input" id="adminBalanceInput" type="number" min="0" step="1" placeholder="Например 5000" />
+                    <button class="btn-secondary" id="adminSetBalanceBtn">Сохранить</button>
+                  </div>
+                  <div class="bet-quick-row">
+                    <button class="chip-btn" data-admin-balance="1000">+1000</button>
+                    <button class="chip-btn" data-admin-balance="5000">+5000</button>
+                    <button class="chip-btn" data-admin-balance="10000">+10000</button>
+                    <button class="chip-btn" id="adminResetBalanceBtn">Сброс</button>
+                  </div>
+                </div>
+
+                <div class="admin-subcard">
+                  <div class="control-card-head">
+                    <h3>Режим подкрутки (тест)</h3>
+                    <p>Работает локально в мини-аппе для тестов. Можно включать/выключать.</p>
+                  </div>
+
+                  <label class="switch-row">
+                    <input type="checkbox" id="rigEnabled" />
+                    <span class="switch-ui"></span>
+                    <span class="switch-text">
+                      <strong>Включить подкрутку</strong>
+                      <small>Применяется к следующим раундам</small>
+                    </span>
+                  </label>
+
+                  <div class="admin-rig-grid">
+                    <div>
+                      <label class="field-label" for="rigMinesMode">Mines</label>
+                      <select class="field-input field-select" id="rigMinesMode">
+                        <option value="random">Случайно</option>
+                        <option value="safe">Всегда безопасная клетка</option>
+                        <option value="bomb">Всегда мина</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="field-label" for="rigCrashMode">Crash</label>
+                      <select class="field-input field-select" id="rigCrashMode">
+                        <option value="random">Случайно</option>
+                        <option value="low">Ранний краш (1.00x - 1.50x)</option>
+                        <option value="high">Высокий полет (5x - 20x)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="admin-inline-row admin-inline-row-bottom">
+                    <button class="btn-secondary" id="adminSaveRigBtn">Сохранить настройки</button>
+                    <button class="btn-secondary" id="adminLogoutBtn">Выйти</button>
+                  </div>
+                </div>
+
+                <div class="admin-subcard">
+                  <div class="control-card-head">
+                    <h3>Безопасность панели</h3>
+                    <p>Смена PIN для входа в админ-панель на этом устройстве.</p>
+                  </div>
+                  <label class="field-label" for="adminNewPinInput">Новый PIN (4-8 цифр)</label>
+                  <div class="admin-inline-row">
+                    <input class="field-input" id="adminNewPinInput" type="password" inputmode="numeric" placeholder="Новый PIN" />
+                    <button class="btn-secondary" id="adminChangePinBtn">Сменить PIN</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom navigation (4 buttons) -->
+    <nav class="bottom-nav" aria-label="Навигация">
+      <button class="nav-btn active" data-nav="home">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 01-1 1h-4.5v-4.5h-5V21H5a1 1 0 01-1-1v-9.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+        <span class="nav-label">Главная</span>
+      </button>
+      <button class="nav-btn" data-nav="games">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 7h4v4H7V7Zm6 0h4v4h-4V7ZM7 13h4v4H7v-4Zm6 1h4v3h-4v-3Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <span class="nav-label">Игры</span>
+      </button>
+      <button class="nav-btn" data-nav="profile">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 12a3.5 3.5 0 100-7 3.5 3.5 0 000 7Zm-6 8a6 6 0 1112 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <span class="nav-label">Профиль</span>
+      </button>
+      <button class="nav-btn" data-nav="admin">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 5-3 7.5-7 9-4-1.5-7-4-7-9V6l7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 12 11 13.5l3.5-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <span class="nav-label">Админ</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-head">
+        <div>
+          <span class="screen-kicker" id="modalKicker">WINVEX</span>
+          <h3 class="modal-title" id="modalTitle">Модальное окно</h3>
+        </div>
+        <button class="modal-close" id="modalClose" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
