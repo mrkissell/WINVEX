@@ -260,13 +260,14 @@
       lsSet('balance_cache', state.balance);
       if (!silent) toast('Баланс обновлен', 'success');
     } catch (err) {
+      const errorMessage = err && err.message ? err.message : 'Нет ответа от сервера';
       const cached = lsGet('balance_cache', null);
       if (cached != null) {
         state.balance = Math.max(0, toNumber(cached, 0));
-        if (!silent) toast('Не удалось обновить баланс с сервера. Показан кэш.', 'warn');
+        if (!silent) toast(`Не удалось обновить баланс: ${errorMessage}. Показан кэш.`, 'warn');
       } else {
         state.balance = 0;
-        if (!silent) toast('Сервер баланса недоступен. Подключите API основного проекта.', 'warn');
+        if (!silent) toast(`Ошибка загрузки баланса: ${errorMessage}`, 'warn');
       }
       console.warn('[WINVEX] balance load failed:', err);
     } finally {
