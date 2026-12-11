@@ -159,8 +159,9 @@
     try {
       tg.ready();
       tg.expand();
-      if (tg.setHeaderColor) tg.setHeaderColor('#070707');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#070707');
+      const can = (ver) => (typeof tg.isVersionAtLeast === 'function' ? tg.isVersionAtLeast(ver) : false);
+      if (tg.setHeaderColor && can('6.1')) tg.setHeaderColor('#070707');
+      if (tg.setBackgroundColor && can('6.1')) tg.setBackgroundColor('#070707');
     } catch {}
     const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
     if (u) {
@@ -1101,7 +1102,7 @@
           <label class="field-label" for="withdrawDetails">Комментарий / реквизиты (необязательно)</label>
           <input class="field-input" id="withdrawDetails" type="text" placeholder="Например: комментарий" />
         </div>
-        <p class="modal-note" style="margin-top:12px;">В демо-режиме заявка обрабатывается локально (для проверки UI).</p>
+        <p class="modal-note" style="margin-top:12px;">Вывод работает только при подключенном API основного проекта.</p>
       `,
       actions: [
         { label: 'Отмена', className: 'btn-secondary' },
@@ -1201,16 +1202,36 @@
     const panel = $('#adminPanelArea');
     const allowed = isAdminUser();
     const unlocked = allowed && state.admin.unlocked;
+
     if (badge) {
       badge.textContent = !allowed ? 'Нет доступа' : (unlocked ? 'Открыто' : 'Заблокировано');
       badge.classList.toggle('is-open', unlocked);
     }
-    if (lock) lock.classList.toggle('hidden', unlocked || !allowed);
+    if (lock) lock.classList.toggle('hidden', unlocked);
     if (panel) panel.classList.toggle('hidden', !unlocked);
 
-    // If user is not admin, keep lock message simple.
-    if (!allowed && lock) {
-      lock.innerHTML = `<p class="control-note control-note-left">Админ-панель доступна только владельцу.</p>`;
+    // Toggle admin lock controls without destroying DOM nodes (important for event bindings)
+    if (lock) {
+      const pinLabel = lock.querySelector('label[for="adminPinInput"]');
+      const pinRow = lock.querySelector('.admin-pin-row');
+      const note = lock.querySelector('.control-note');
+      let denied = lock.querySelector('.admin-denied-msg');
+
+      if (pinLabel) pinLabel.style.display = allowed ? '' : 'none';
+      if (pinRow) pinRow.style.display = allowed ? '' : 'none';
+      if (note) note.style.display = allowed ? '' : 'none';
+
+      if (!allowed) {
+        if (!denied) {
+          denied = document.createElement('p');
+          denied.className = 'control-note control-note-left admin-denied-msg';
+          denied.textContent = 'Админ-панель доступна только владельцу.';
+          lock.appendChild(denied);
+        }
+        denied.style.display = '';
+      } else if (denied) {
+        denied.style.display = 'none';
+      }
     }
 
     const rigEnabled = $('#rigEnabled');
@@ -1308,62 +1329,69 @@
   // EVENTS
   // =========================================================
   function bindEvents() {
+    const on = (selectorOrId, event, handler) => {
+      const sel = String(selectorOrId);
+      const el = sel.startsWith('#') || sel.startsWith('.') || sel.includes('[') || sel.includes(' ')
+        ? document.querySelector(sel)
+        : document.getElementById(sel);
+      if (el) el.addEventListener(event, handler);
+    };
     // Brand/home
-    $('#brandHome').addEventListener('click', () => showScreen('home'));
-    $('#brandHome').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') showScreen('home'); });
+    on('#brandHome','click', () => showScreen('home'));
+    on('#brandHome','keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') showScreen('home'); });
 
     // Nav
     $$('.nav-btn[data-nav]').forEach((btn) => btn.addEventListener('click', () => showScreen(btn.dataset.nav)));
     $$('.back-btn[data-back]').forEach((btn) => btn.addEventListener('click', () => showScreen(btn.dataset.back)));
 
     // Header/profile
-    $('#profileBtn').addEventListener('click', () => showScreen('profile'));
-    $('#refreshBalanceBtn').addEventListener('click', async () => { await loadBalance({ silent: false }); });
+    on('#profileBtn','click', () => showScreen('profile'));
+    on('#refreshBalanceBtn','click', async () => { await loadBalance({ silent: false }); });
 
     // Home buttons
-    $('#heroPlayBtn').addEventListener('click', () => showScreen('games'));
-    $('#heroProfileBtn').addEventListener('click', () => showScreen('profile'));
-    $('#homeAllGamesBtn').addEventListener('click', () => showScreen('games'));
-    $('#homeOpenMinesBtn').addEventListener('click', () => showScreen('mines'));
-    $('#homeOpenCrashBtn').addEventListener('click', () => showScreen('crash'));
+    on('#heroPlayBtn','click', () => showScreen('games'));
+    on('#heroProfileBtn','click', () => showScreen('profile'));
+    on('#homeAllGamesBtn','click', () => showScreen('games'));
+    on('#homeOpenMinesBtn','click', () => showScreen('mines'));
+    on('#homeOpenCrashBtn','click', () => showScreen('crash'));
 
     // Games screen
-    $('#gamesOpenMinesBtn').addEventListener('click', () => showScreen('mines'));
-    $('#gamesOpenCrashBtn').addEventListener('click', () => showScreen('crash'));
+    on('#gamesOpenMinesBtn','click', () => showScreen('mines'));
+    on('#gamesOpenCrashBtn','click', () => showScreen('crash'));
 
     // Quick actions
-    $('#quickDepositBtn').addEventListener('click', openDepositModal);
-    $('#quickWithdrawBtn').addEventListener('click', openWithdrawModal);
-    $('#quickHistoryBtn').addEventListener('click', () => showScreen('profile'));
-    $('#quickSupportBtn').addEventListener('click', openSupportModal);
+    on('#quickDepositBtn','click', openDepositModal);
+    on('#quickWithdrawBtn','click', openWithdrawModal);
+    on('#quickHistoryBtn','click', () => showScreen('profile'));
+    on('#quickSupportBtn','click', openSupportModal);
 
     // Mines controls
-    $('#minesBetHalf').addEventListener('click', () => { const i = $('#minesBet'); i.value = String(Math.max(1, Math.floor(toNumber(i.value, 10) / 2))); syncMinesUI(); });
-    $('#minesBetDouble').addEventListener('click', () => { const i = $('#minesBet'); i.value = String(Math.max(1, Math.min(Math.floor(toNumber(i.value, 10) * 2), Math.max(1, Math.floor(state.balance || 1))))); syncMinesUI(); });
-    $('#minesBetMax').addEventListener('click', () => { $('#minesBet').value = String(Math.max(1, Math.floor(state.balance))); syncMinesUI(); });
+    on('#minesBetHalf','click', () => { const i = $('#minesBet'); i.value = String(Math.max(1, Math.floor(toNumber(i.value, 10) / 2))); syncMinesUI(); });
+    on('#minesBetDouble','click', () => { const i = $('#minesBet'); i.value = String(Math.max(1, Math.min(Math.floor(toNumber(i.value, 10) * 2), Math.max(1, Math.floor(state.balance || 1))))); syncMinesUI(); });
+    on('#minesBetMax','click', () => { $('#minesBet').value = String(Math.max(1, Math.floor(state.balance))); syncMinesUI(); });
     $$('.chip-btn[data-mines-quick]').forEach((btn) => btn.addEventListener('click', () => { $('#minesBet').value = String(toNumber(btn.dataset.minesQuick, 10)); syncMinesUI(); }));
-    $('#minesBet').addEventListener('input', syncMinesUI);
-    $('#minesCount').addEventListener('change', () => { state.mines.minesCount = clamp(Math.floor(toNumber($('#minesCount').value, 4)), CONFIG.MIN_MINES, CONFIG.MAX_MINES); syncMinesUI(); });
-    $('#minesActionBtn').addEventListener('click', async () => { if (state.mines.active) await cashoutMines(false); else await startMinesRound(); });
-    $('#minesRandomBtn').addEventListener('click', randomMinesPick);
+    on('#minesBet','input', syncMinesUI);
+    on('#minesCount','change', () => { state.mines.minesCount = clamp(Math.floor(toNumber($('#minesCount').value, 4)), CONFIG.MIN_MINES, CONFIG.MAX_MINES); syncMinesUI(); });
+    on('#minesActionBtn','click', async () => { if (state.mines.active) await cashoutMines(false); else await startMinesRound(); });
+    on('#minesRandomBtn','click', randomMinesPick);
 
     // Crash controls
-    $('#crashBetHalf').addEventListener('click', () => { const i = $('#crashBet'); i.value = String(Math.max(1, Math.floor(toNumber(i.value, 10) / 2))); syncCrashUI(); });
-    $('#crashBetDouble').addEventListener('click', () => { const i = $('#crashBet'); i.value = String(Math.max(1, Math.min(Math.floor(toNumber(i.value, 10) * 2), Math.max(1, Math.floor(state.balance || 1))))); syncCrashUI(); });
-    $('#crashBetMax').addEventListener('click', () => { $('#crashBet').value = String(Math.max(1, Math.floor(state.balance))); syncCrashUI(); });
+    on('#crashBetHalf','click', () => { const i = $('#crashBet'); i.value = String(Math.max(1, Math.floor(toNumber(i.value, 10) / 2))); syncCrashUI(); });
+    on('#crashBetDouble','click', () => { const i = $('#crashBet'); i.value = String(Math.max(1, Math.min(Math.floor(toNumber(i.value, 10) * 2), Math.max(1, Math.floor(state.balance || 1))))); syncCrashUI(); });
+    on('#crashBetMax','click', () => { $('#crashBet').value = String(Math.max(1, Math.floor(state.balance))); syncCrashUI(); });
     $$('.chip-btn[data-crash-quick]').forEach((btn) => btn.addEventListener('click', () => { $('#crashBet').value = String(toNumber(btn.dataset.crashQuick, 10)); syncCrashUI(); }));
     $$('.chip-btn[data-crash-auto]').forEach((btn) => btn.addEventListener('click', () => { $('#crashAutoCashout').value = String(btn.dataset.crashAuto); syncCrashUI(); }));
-    $('#crashAutoClear').addEventListener('click', () => { $('#crashAutoCashout').value = ''; syncCrashUI(); });
-    $('#crashBet').addEventListener('input', syncCrashUI);
-    $('#crashAutoCashout').addEventListener('input', syncCrashUI);
-    $('#crashActionBtn').addEventListener('click', async () => { if (state.crash.phase === 'running') await cashoutCrash(false); else await startCrashRound(); });
+    on('#crashAutoClear','click', () => { $('#crashAutoCashout').value = ''; syncCrashUI(); });
+    on('#crashBet','input', syncCrashUI);
+    on('#crashAutoCashout','input', syncCrashUI);
+    on('#crashActionBtn','click', async () => { if (state.crash.phase === 'running') await cashoutCrash(false); else await startCrashRound(); });
 
     // Profile
-    $('#profileDepositBtn').addEventListener('click', openDepositModal);
-    $('#profileWithdrawBtn').addEventListener('click', openWithdrawModal);
-    $('#profileRefreshBtn').addEventListener('click', async () => { await loadBalance({ silent: false }); });
-    $('#copyIdBtn').addEventListener('click', copyProfileId);
-    $('#clearHistoryBtn').addEventListener('click', () => {
+    on('#profileDepositBtn','click', openDepositModal);
+    on('#profileWithdrawBtn','click', openWithdrawModal);
+    on('#profileRefreshBtn','click', async () => { await loadBalance({ silent: false }); });
+    on('#copyIdBtn','click', copyProfileId);
+    on('#clearHistoryBtn','click', () => {
       openModal({
         kicker: 'ИСТОРИЯ',
         title: 'Очистить историю?',
@@ -1376,19 +1404,19 @@
     });
 
     // Admin
-    $('#adminUnlockBtn').addEventListener('click', unlockAdmin);
-    $('#adminPinInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlockAdmin(); });
-    $('#adminLogoutBtn').addEventListener('click', lockAdmin);
-    $('#adminSetBalanceBtn').addEventListener('click', adminSetBalance);
-    $('#adminResetBalanceBtn').addEventListener('click', () => { $('#adminBalanceInput').value = String(CONFIG.DEMO_START_BALANCE); adminSetBalance(); });
+    on('#adminUnlockBtn','click', unlockAdmin);
+    on('#adminPinInput','keydown', (e) => { if (e.key === 'Enter') unlockAdmin(); });
+    on('#adminLogoutBtn','click', lockAdmin);
+    on('#adminSetBalanceBtn','click', adminSetBalance);
+    on('#adminResetBalanceBtn','click', () => { $('#adminBalanceInput').value = String(CONFIG.DEMO_START_BALANCE); adminSetBalance(); });
     $$('.chip-btn[data-admin-balance]').forEach((btn) => btn.addEventListener('click', () => adminAdjustBalance(toNumber(btn.dataset.adminBalance, 0))));
-    $('#adminSaveRigBtn').addEventListener('click', adminSaveRig);
-    $('#adminChangePinBtn').addEventListener('click', adminChangePin);
-    $('#adminBalanceInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') adminSetBalance(); });
+    on('#adminSaveRigBtn','click', adminSaveRig);
+    on('#adminChangePinBtn','click', adminChangePin);
+    on('#adminBalanceInput','keydown', (e) => { if (e.key === 'Enter') adminSetBalance(); });
 
     // Modal
-    $('#modalBackdrop').addEventListener('click', closeModal);
-    $('#modalClose').addEventListener('click', closeModal);
+    on('#modalBackdrop','click', closeModal);
+    on('#modalClose','click', closeModal);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
     // Resize
