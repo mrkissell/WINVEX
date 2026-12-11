@@ -1,4 +1,4 @@
-﻿/**
+/**
  * WINVEX Mini Casino (Telegram Mini App)
  * Screens: home, games, mines, crash, profile, admin
  * Features: FC balance (local demo or external API), Mines, Crash, history, admin rig panel.
@@ -23,7 +23,16 @@
     STORAGE_PREFIX: 'winvex_',
     ADMIN_DEFAULT_PIN: '1234',
     MIN_MINES: 4,
-    MAX_MINES: 20
+    MAX_MINES: 20,
+
+    // Deposit redirect (main project)
+    DEPOSIT_URL: 'https://t.me/foxcoingame_bot/app?startapp=service_64a9c1b9030d',
+
+    // Admin access: ONLY these Telegram user IDs/usernames can see/use admin panel.
+    // Add your Telegram numeric ID here, e.g. [123456789]
+    ADMIN_IDS: [8716738710],
+    // Optional: usernames without @, e.g. ['your_username']
+    ADMIN_USERNAMES: []
   };
 
   const state = {
@@ -167,6 +176,14 @@
     return (base.trim().charAt(0) || 'U').toUpperCase();
   }
 
+  function isAdminUser() {
+    const ids = Array.isArray(CONFIG.ADMIN_IDS) ? CONFIG.ADMIN_IDS.map(String) : [];
+    const usernames = Array.isArray(CONFIG.ADMIN_USERNAMES) ? CONFIG.ADMIN_USERNAMES.map((u) => String(u).toLowerCase().replace(/^@/, '')) : [];
+    const uid = String(state.user.id ?? '');
+    const uname = String(state.user.username ?? '').toLowerCase().replace(/^@/, '');
+    return (uid && ids.includes(uid)) || (uname && usernames.includes(uname));
+  }
+
   // =========================================================
   // API / BALANCE
   // =========================================================
@@ -200,8 +217,10 @@
 
   function getLocalBalance() {
     const v = lsGet('balance', null);
-    if (v == null) { lsSet('balance', CONFIG.DEMO_START_BALANCE); return CONFIG.DEMO_START_BALANCE; }
-    return Math.max(0, toNumber(v, CONFIG.DEMO_START_BALANCE));
+    // No API mode: do not auto-grant balance to avoid fake "self top-up".
+    // Balance stays 0 until real backend is connected.
+    if (v == null) { lsSet('balance', 0); return 0; }
+    return Math.max(0, toNumber(v, 0));
   }
   function setLocalBalance(value) {
     const v = Math.max(0, toNumber(value, 0));
@@ -213,7 +232,8 @@
     state.balanceLoading = true;
     renderBalance();
     if (!hasRemoteApi()) {
-      state.balance = getLocalBalance();
+      // No local/demo balance to prevent client-side balance manipulation.
+      state.balance = 0;
       state.balanceLoading = false;
       renderBalance();
       return state.balance;
@@ -236,8 +256,8 @@
         state.balance = Math.max(0, toNumber(cached, 0));
         if (!silent) toast('Не удалось обновить баланс с сервера. Показан кэш.', 'warn');
       } else {
-        state.balance = getLocalBalance();
-        if (!silent) toast('Сервер баланса недоступен. Включен локальный режим.', 'warn');
+        state.balance = 0;
+        if (!silent) toast('Сервер баланса недоступен. Подключите API основного проекта.', 'warn');
       }
       console.warn('[WINVEX] balance load failed:', err);
     } finally {
@@ -251,11 +271,8 @@
     const amount = Math.abs(toNumber(delta, 0));
     if (!amount) return { ok: true, balance: state.balance };
     if (!hasRemoteApi()) {
-      const next = state.balance + toNumber(delta, 0);
-      if (next < 0) return { ok: false, error: 'Недостаточно FC на балансе' };
-      state.balance = setLocalBalance(next);
-      renderBalance();
-      return { ok: true, balance: state.balance, local: true };
+      // Prevent fake balance from client-side localStorage when API is not connected.
+      return { ok: false, error: 'API не подключен. Баланс управляется только основным проектом.' };
     }
     try {
       const isDebit = delta < 0;
@@ -279,29 +296,33 @@
     }
   }
 
+  function getDepositUrl() {
+    return CONFIG.DEPOSIT_URL || 'https://t.me/foxcoingame_bot/app?startapp=service_64a9c1b9030d';
+  }
+
+  function openDepositLink() {
+    const url = getDepositUrl();
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+    else if (tg && tg.openLink) tg.openLink(url);
+    else window.open(url, '_blank');
+  }
+
   async function requestDeposit(amount) {
-    if (!hasRemoteApi()) {
-      state.balance = setLocalBalance(state.balance + amount);
-      renderBalance();
-      renderAdminStats();
-      return { ok: true, local: true, message: `Демо-баланс пополнен на ${fmtMoney(amount)} FC.` };
-    }
-    const data = await apiRequest(CONFIG.ENDPOINTS.deposit, { method: 'POST', body: { amount, currency: CONFIG.CURRENCY, user_id: state.user.id } });
-    return { ok: true, data, message: (data && (data.message || data.status)) || 'Заявка на пополнение отправлена.' };
+    // Deposit is handled by the main project (external bot/webapp).
+    openDepositLink();
+    return { ok: true, redirect: true, message: 'Открываю страницу пополнения...' };
   }
   async function requestWithdraw(amount, details) {
     if (!hasRemoteApi()) {
-      if (amount > state.balance) return { ok: false, error: 'Недостаточно FC на балансе' };
-      state.balance = setLocalBalance(state.balance - amount);
-      renderBalance();
-      renderAdminStats();
-      return { ok: true, local: true, message: `Демо-вывод ${fmtMoney(amount)} FC оформлен (локально).` };
+      return { ok: false, error: 'Вывод недоступен: подключите API основного проекта (списание должно выполняться на сервере).' };
     }
     const data = await apiRequest(CONFIG.ENDPOINTS.withdraw, { method: 'POST', body: { amount, currency: CONFIG.CURRENCY, details, user_id: state.user.id } });
     if (data && typeof data.balance === 'number') {
-      state.balance = Math.max(0, data.balance);
+      state.balance = Math.max(0, toNumber(data.balance, state.balance));
       lsSet('balance_cache', state.balance);
       renderBalance();
+      renderAdminStats();
     }
     return { ok: true, data, message: (data && (data.message || data.status)) || 'Заявка на вывод отправлена.' };
   }
@@ -321,7 +342,11 @@
   // NAV / SCREENS
   // =========================================================
   function showScreen(name) {
-    const screenName = ['home', 'games', 'mines', 'crash', 'profile', 'admin'].includes(name) ? name : 'home';
+    let screenName = ['home', 'games', 'mines', 'crash', 'profile', 'admin'].includes(name) ? name : 'home';
+    if (screenName === 'admin' && !isAdminUser()) {
+      toast('Админ-панель недоступна', 'error');
+      screenName = 'home';
+    }
     state.currentScreen = screenName;
     $$('.screen').forEach((s) => s.classList.toggle('active', s.id === `screen-${screenName}`));
     $$('.nav-btn[data-nav]').forEach((btn) => btn.classList.toggle('active', btn.dataset.nav === screenName));
@@ -1050,24 +1075,15 @@
       kicker: 'КОШЕЛЕК',
       title: 'Пополнение FC',
       body: `
-        <p>Пополнение баланса FC выполняется через основной проект (ваш бот/сервер), к которому подключен этот мини-апп.</p>
-        <div class="modal-form">
-          <label class="field-label" for="depositAmount">Сумма пополнения (FC)</label>
-          <input class="field-input" id="depositAmount" type="number" min="1" step="1" value="100" inputmode="numeric" />
-        </div>
-        <p class="modal-note" style="margin-top:12px;">В демо-режиме (без API) кнопка увеличит локальный баланс для теста интерфейса.</p>
+        <p>Пополнение FC выполняется через основной проект.</p>
+        <p class="modal-note" style="margin-top:12px;">Сейчас вы будете перенаправлены на страницу пополнения в Telegram.</p>
       `,
       actions: [
         { label: 'Отмена', className: 'btn-secondary' },
-        { label: 'Пополнить', className: 'btn-primary', closeOnClick: false, onClick: async () => {
-          const amount = Math.floor(toNumber($('#depositAmount')?.value, 0));
-          if (amount < 1) return toast('Введите сумму пополнения', 'error');
-          try {
-            const res = await requestDeposit(amount);
-            if (!res.ok) return toast(res.error || 'Ошибка пополнения', 'error');
-            toast(res.message || 'Пополнение выполнено', 'success');
-            closeModal();
-          } catch (e) { toast(e.message || 'Ошибка пополнения', 'error'); }
+        { label: 'Перейти к пополнению', className: 'btn-primary', closeOnClick: false, onClick: async () => {
+          const res = await requestDeposit();
+          if (!res.ok) return toast(res.error || 'Не удалось открыть пополнение', 'error');
+          closeModal();
         }}
       ]
     });
@@ -1171,25 +1187,46 @@
     if (mode) mode.textContent = hasRemoteApi() ? 'API' : 'Демо';
   }
 
+  function applyAdminAccessUI() {
+    const allowed = isAdminUser();
+    const adminNav = document.querySelector('.nav-btn[data-nav="admin"]');
+    if (adminNav) adminNav.classList.toggle('hidden', !allowed);
+    const adminScreen = $('#screen-admin');
+    if (adminScreen && !allowed) adminScreen.classList.remove('active');
+  }
+
   function renderAdmin() {
     const badge = $('#adminStatusBadge');
     const lock = $('#adminLockArea');
     const panel = $('#adminPanelArea');
-    const unlocked = state.admin.unlocked;
+    const allowed = isAdminUser();
+    const unlocked = allowed && state.admin.unlocked;
     if (badge) {
-      badge.textContent = unlocked ? 'Открыто' : 'Заблокировано';
+      badge.textContent = !allowed ? 'Нет доступа' : (unlocked ? 'Открыто' : 'Заблокировано');
       badge.classList.toggle('is-open', unlocked);
     }
-    if (lock) lock.classList.toggle('hidden', unlocked);
+    if (lock) lock.classList.toggle('hidden', unlocked || !allowed);
     if (panel) panel.classList.toggle('hidden', !unlocked);
 
-    $('#rigEnabled').checked = !!state.admin.rigEnabled;
-    $('#rigMinesMode').value = state.admin.rigMinesMode;
-    $('#rigCrashMode').value = state.admin.rigCrashMode;
+    // If user is not admin, keep lock message simple.
+    if (!allowed && lock) {
+      lock.innerHTML = `<p class="control-note control-note-left">Админ-панель доступна только владельцу.</p>`;
+    }
+
+    const rigEnabled = $('#rigEnabled');
+    const rigMinesMode = $('#rigMinesMode');
+    const rigCrashMode = $('#rigCrashMode');
+    if (rigEnabled) rigEnabled.checked = !!state.admin.rigEnabled;
+    if (rigMinesMode) rigMinesMode.value = state.admin.rigMinesMode;
+    if (rigCrashMode) rigCrashMode.value = state.admin.rigCrashMode;
     renderAdminStats();
   }
 
   function unlockAdmin() {
+    if (!isAdminUser()) {
+      vibrate('error');
+      return toast('Админ-панель доступна только владельцу', 'error');
+    }
     const pin = String($('#adminPinInput')?.value || '').trim();
     if (!pin) return toast('Введите PIN', 'warn');
     if (pin !== getAdminPin()) {
@@ -1209,25 +1246,19 @@
   }
 
   function adminSetBalance() {
-    if (!state.admin.unlocked) return;
-    const val = Math.floor(toNumber($('#adminBalanceInput').value, NaN));
-    if (!Number.isFinite(val) || val < 0) return toast('Введите корректный баланс', 'error');
-    state.balance = setLocalBalance(val);
-    renderBalance();
-    renderAdminStats();
-    toast('Баланс обновлен (локально)', 'success');
+    if (!isAdminUser() || !state.admin.unlocked) return;
+    if (hasRemoteApi()) return toast('При подключенном API баланс меняется в основном проекте', 'warn');
+    toast('Локальное изменение баланса отключено. Подключите API основного проекта.', 'warn');
   }
 
   function adminAdjustBalance(delta) {
-    if (!state.admin.unlocked) return;
-    state.balance = setLocalBalance(state.balance + delta);
-    renderBalance();
-    renderAdminStats();
-    toast(`Баланс изменен на ${delta > 0 ? '+' : ''}${delta} FC`, 'success');
+    if (!isAdminUser() || !state.admin.unlocked) return;
+    if (hasRemoteApi()) return toast('При подключенном API баланс меняется в основном проекте', 'warn');
+    toast('Локальное изменение баланса отключено. Подключите API основного проекта.', 'warn');
   }
 
   function adminSaveRig() {
-    if (!state.admin.unlocked) return;
+    if (!isAdminUser() || !state.admin.unlocked) return;
     state.admin.rigEnabled = !!$('#rigEnabled').checked;
     state.admin.rigMinesMode = $('#rigMinesMode').value || 'random';
     state.admin.rigCrashMode = $('#rigCrashMode').value || 'random';
@@ -1236,7 +1267,7 @@
   }
 
   function adminChangePin() {
-    if (!state.admin.unlocked) return;
+    if (!isAdminUser() || !state.admin.unlocked) return;
     const newPin = String($('#adminNewPinInput').value || '').trim();
     if (!/^\d{4,8}$/.test(newPin)) return toast('PIN должен быть из 4-8 цифр', 'error');
     setAdminPin(newPin);
@@ -1403,6 +1434,7 @@
     renderAdmin();
 
     bindEvents();
+    applyAdminAccessUI();
     handleHashRoute();
 
     // Online count small dynamic touch
@@ -1422,7 +1454,7 @@
     await balancePromise;
 
     if (!hasRemoteApi()) {
-      toast('Демо-режим: баланс локальный. Подключите API основного проекта в config.', 'warn', 3800);
+      toast('Подключите API основного проекта: без API ставки и пополнение баланса отключены.', 'warn', 4200);
     }
   }
 
