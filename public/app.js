@@ -9,13 +9,17 @@
   const CONFIG = {
     APP_NAME: 'WINVEX',
     CURRENCY: 'FC',
-    API_BASE_URL: '', // set your main project URL here
+    // Same-origin API by default (Cloudflare Pages Functions in /functions/api).
+    // Set to full URL only if API is hosted on another domain.
+    API_BASE_URL: '',
+    USE_API: true,
     ENDPOINTS: {
       balance: '/api/balance',
       bet: '/api/bet',
       win: '/api/win',
       deposit: '/api/deposit',
-      withdraw: '/api/withdraw'
+      withdraw: '/api/withdraw',
+      foxcoin: '/api/foxcoin'
     },
     AUTH_HEADER_NAME: '',
     AUTH_HEADER_VALUE: '',
@@ -25,7 +29,7 @@
     MIN_MINES: 4,
     MAX_MINES: 20,
 
-    // Deposit redirect (main project)
+    // Deposit redirect (main project / FoxCoin service)
     DEPOSIT_URL: 'https://t.me/foxcoingame_bot/app?startapp=service_64a9c1b9030d',
 
     // Admin access: ONLY these Telegram user IDs/usernames can see/use admin panel.
@@ -60,6 +64,7 @@
       autoCashout: null,
       history: []
     },
+    withdrawIdempotencyKey: null,
     history: [],
     admin: {
       unlocked: false,
@@ -188,8 +193,9 @@
   // =========================================================
   // API / BALANCE
   // =========================================================
-  function hasRemoteApi() {
-    return typeof CONFIG.API_BASE_URL === 'string' && CONFIG.API_BASE_URL.trim().length > 0;
+    function hasRemoteApi() {
+    if (typeof CONFIG.API_BASE_URL === 'string' && CONFIG.API_BASE_URL.trim().length > 0) return true;
+    return CONFIG.USE_API === true;
   }
   function buildApiUrl(path) {
     const base = (CONFIG.API_BASE_URL || '').replace(/\/+$/, '');
@@ -204,8 +210,13 @@
     if (body != null) headers['Content-Type'] = 'application/json';
     if (CONFIG.AUTH_HEADER_NAME && CONFIG.AUTH_HEADER_VALUE) headers[CONFIG.AUTH_HEADER_NAME] = CONFIG.AUTH_HEADER_VALUE;
     const tg = window.Telegram && window.Telegram.WebApp;
+    const initData = (tg && tg.initData) ? String(tg.initData) : '';
+    if (initData) headers['X-Telegram-Init-Data'] = initData;
     const requestBody = body ? { ...body } : null;
-    if (requestBody && tg && tg.initData) requestBody.initData = tg.initData;
+    if (requestBody) {
+      if (requestBody.user_id == null && state.user && state.user.id) requestBody.user_id = state.user.id;
+      if (initData && !requestBody.initData) requestBody.initData = initData;
+    }
     try {
       const res = await fetch(url, { method, headers, body: requestBody ? JSON.stringify(requestBody) : undefined, signal: controller.signal });
       const text = await res.text();
@@ -309,16 +320,38 @@
     else window.open(url, '_blank');
   }
 
+  let depositRefreshTimer = null;
+  function scheduleBalanceRefreshAfterDeposit() {
+    if (depositRefreshTimer) clearInterval(depositRefreshTimer);
+    let tries = 0;
+    depositRefreshTimer = setInterval(async () => {
+      tries += 1;
+      try { await loadBalance({ silent: true }); } catch {}
+      if (tries >= 12) { clearInterval(depositRefreshTimer); depositRefreshTimer = null; }
+    }, 5000);
+  }
+
   async function requestDeposit(amount) {
-    // Deposit is handled by the main project (external bot/webapp).
+    // Deposit is handled by FoxCoin/main project. Our server credits balance via webhook.
     openDepositLink();
-    return { ok: true, redirect: true, message: 'Открываю страницу пополнения...' };
+    scheduleBalanceRefreshAfterDeposit();
+    return { ok: true, redirect: true, message: 'Открываю пополнение. После оплаты баланс обновится автоматически.' };
   }
   async function requestWithdraw(amount, details) {
     if (!hasRemoteApi()) {
       return { ok: false, error: 'Вывод недоступен: подключите API основного проекта (списание должно выполняться на сервере).' };
     }
-    const data = await apiRequest(CONFIG.ENDPOINTS.withdraw, { method: 'POST', body: { amount, currency: CONFIG.CURRENCY, details, user_id: state.user.id } });
+    if (!state.withdrawIdempotencyKey) state.withdrawIdempotencyKey = `wd_${uid()}`;
+    const data = await apiRequest(CONFIG.ENDPOINTS.withdraw, {
+      method: 'POST',
+      body: {
+        amount,
+        currency: CONFIG.CURRENCY,
+        details,
+        user_id: state.user.id,
+        idempotency_key: state.withdrawIdempotencyKey
+      }
+    });
     if (data && typeof data.balance === 'number') {
       state.balance = Math.max(0, toNumber(data.balance, state.balance));
       lsSet('balance_cache', state.balance);
@@ -1076,14 +1109,15 @@
       kicker: 'КОШЕЛЕК',
       title: 'Пополнение FC',
       body: `
-        <p>Пополнение FC выполняется через основной проект.</p>
-        <p class="modal-note" style="margin-top:12px;">Сейчас вы будете перенаправлены на страницу пополнения в Telegram.</p>
+        <p>Пополнение открывается через FoxCoin / основной проект.</p>
+        <p class="modal-note" style="margin-top:12px;">После успешной оплаты сервер зачислит баланс на этот же Telegram аккаунт на ту же сумму. Баланс в приложении обновится автоматически.</p>
       `,
       actions: [
         { label: 'Отмена', className: 'btn-secondary' },
         { label: 'Перейти к пополнению', className: 'btn-primary', closeOnClick: false, onClick: async () => {
           const res = await requestDeposit();
           if (!res.ok) return toast(res.error || 'Не удалось открыть пополнение', 'error');
+          toast(res.message || 'Открываю пополнение...', 'success');
           closeModal();
         }}
       ]
@@ -1091,6 +1125,7 @@
   }
 
   function openWithdrawModal() {
+    state.withdrawIdempotencyKey = `wd_${uid()}`;
     openModal({
       kicker: 'КОШЕЛЕК',
       title: 'Вывод FC',
@@ -1105,7 +1140,7 @@
         <p class="modal-note" style="margin-top:12px;">Вывод работает только при подключенном API основного проекта.</p>
       `,
       actions: [
-        { label: 'Отмена', className: 'btn-secondary' },
+        { label: 'Отмена', className: 'btn-secondary', onClick: () => { state.withdrawIdempotencyKey = null; } },
         { label: 'Создать заявку', className: 'btn-primary', closeOnClick: false, onClick: async () => {
           const amount = Math.floor(toNumber($('#withdrawAmount')?.value, 0));
           const details = ($('#withdrawDetails')?.value || '').trim();
@@ -1115,6 +1150,7 @@
             const res = await requestWithdraw(amount, details);
             if (!res.ok) return toast(res.error || 'Ошибка вывода', 'error');
             toast(res.message || 'Заявка создана', 'success');
+            state.withdrawIdempotencyKey = null;
             closeModal();
           } catch (e) { toast(e.message || 'Ошибка вывода', 'error'); }
         }}
@@ -1480,10 +1516,6 @@
     const balancePromise = loadBalance({ silent: true });
     await runSplash();
     await balancePromise;
-
-    if (!hasRemoteApi()) {
-      toast('Подключите API основного проекта: без API ставки и пополнение баланса отключены.', 'warn', 4200);
-    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

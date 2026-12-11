@@ -1,0 +1,139 @@
+import { json, readJson, getUserIdFromRequest, requireUserId, isAdminRequest } from './_lib/common.js';
+import { foxcoinServiceInfo, foxcoinServiceStat, foxcoinServiceHistory, foxcoinSetCallback, foxcoinSetMaintenance, foxcoinUsersInfo } from './_lib/foxcoin.js';
+import { getDb, ensureSchema, getBalance, creditBalance, recordDeposit, hasDepositUniqueId } from './_lib/store.js';
+
+export async function onRequestOptions() {
+  return json({ ok: true });
+}
+
+export async function onRequestGet(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const action = (url.searchParams.get('action') || 'health').toLowerCase();
+  const userId = getUserIdFromRequest({ url, request });
+
+  if (action === 'health') {
+    const db = getDb(env);
+    let dbOk = false;
+    try { if (db) { await ensureSchema(db); dbOk = true; } } catch {}
+    return json({
+      ok: true,
+      service: 'winvex-api',
+      hasDb: !!db,
+      dbOk,
+      hasFoxcoinKey: !!(env.FOXCOIN_ACCESS_KEY || env.FOXCOIN_SERVICE_KEY),
+      foxcoinBase: env.FOXCOIN_API_BASE || 'https://foxcoin-185-200-243-220.sslip.io',
+      adminTokenConfigured: !!env.ADMIN_API_TOKEN,
+      time: new Date().toISOString()
+    });
+  }
+
+  // Public (per-user) balance read (used by mini app)
+  if (action === 'balance') {
+    const id = userId;
+    if (!id) return json({ ok: false, error: 'Missing or invalid user_id' }, 400);
+    const db = getDb(env);
+    if (!db) return json({ ok: false, error: 'DB is not configured (bind D1 as DB)' }, 500);
+    const balance = await getBalance(db, id);
+    return json({ ok: true, user_id: id, balance });
+  }
+
+  // Admin-only diagnostics/actions
+  if (!isAdminRequest(request, env)) {
+    return json({ ok: false, error: 'Unauthorized admin action' }, 401);
+  }
+
+  try {
+    if (action === 'service_info') {
+      const r = await foxcoinServiceInfo(env);
+      return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
+    }
+    if (action === 'service_stat') {
+      const r = await foxcoinServiceStat(env);
+      return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
+    }
+    if (action === 'service_history') {
+      const offset = Number(url.searchParams.get('offset') || 0);
+      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 50)));
+      const r = await foxcoinServiceHistory(env, { offset, limit });
+      return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
+    }
+    if (action === 'users_info') {
+      const ids = (url.searchParams.get('user_ids') || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const r = await foxcoinUsersInfo(env, ids.length ? ids : (userId ? [userId] : []));
+      return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
+    }
+    if (action === 'sync_deposits') {
+      const db = getDb(env);
+      if (!db) return json({ ok: false, error: 'DB is not configured (bind D1 as DB)' }, 500);
+      await ensureSchema(db);
+
+      const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
+      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 100)));
+      const r = await foxcoinServiceHistory(env, { offset, limit });
+      if (!r.ok) return json({ ok: false, error: r.error || 'FoxCoin history request failed', foxcoin: r.data, status: r.status }, 502);
+
+      const items = Array.isArray(r?.data?.data) ? r.data.data : [];
+      let creditedCount = 0;
+      let creditedSum = 0;
+      let duplicates = 0;
+      let skipped = 0;
+      const details = [];
+
+      for (const item of items) {
+        const side = String(item?.side || '').toLowerCase();
+        const uid = Number(item?.user_id);
+        const amount = Number(item?.sum);
+        const uniqueId = item?.unique_id ? String(item.unique_id) : null;
+        if (side !== 'to_service' || !Number.isFinite(uid) || uid <= 0 || !Number.isFinite(amount) || amount <= 0 || !uniqueId) {
+          skipped++;
+          continue;
+        }
+        const exists = await hasDepositUniqueId(db, uniqueId);
+        if (exists) { duplicates++; continue; }
+        const balance = await creditBalance(db, uid, amount, { kind: 'deposit', game: 'deposit', unique_id: uniqueId, source: 'foxcoin_history_sync' });
+        await recordDeposit(db, { userId: uid, amount, uniqueId, status: 'credited', raw: item });
+        creditedCount++;
+        creditedSum += amount;
+        details.push({ user_id: uid, amount, unique_id: uniqueId, balance });
+      }
+
+      return json({
+        ok: true,
+        synced: { creditedCount, creditedSum, duplicates, skipped, scanned: items.length, offset, limit },
+        next_offset: r?.data?.next_offset ?? null,
+        items: details.slice(0, 50)
+      });
+    }
+    return json({ ok: false, error: 'Unknown action' }, 400);
+  } catch (e) {
+    return json({ ok: false, error: e?.message || 'Internal error' }, 500);
+  }
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const body = await readJson(request);
+  const action = (url.searchParams.get('action') || body.action || '').toLowerCase();
+
+  if (!isAdminRequest(request, env)) {
+    return json({ ok: false, error: 'Unauthorized admin action' }, 401);
+  }
+
+  try {
+    if (action === 'set_callback') {
+      const callbackUrl = String(body.callback_url || body.url || '').trim();
+      if (!callbackUrl) return json({ ok: false, error: 'callback_url is required' }, 400);
+      const r = await foxcoinSetCallback(env, callbackUrl);
+      return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
+    }
+    if (action === 'maintenance') {
+      const r = await foxcoinSetMaintenance(env, !!body.on);
+      return json({ ok: r.ok, foxcoin: r.data, status: r.status, error: r.error || null }, r.ok ? 200 : 502);
+    }
+    return json({ ok: false, error: 'Unknown action' }, 400);
+  } catch (e) {
+    return json({ ok: false, error: e?.message || 'Internal error' }, 500);
+  }
+}

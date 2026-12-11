@@ -1,55 +1,38 @@
-﻿/**
- * WINVEX Cloudflare Pages Function - Win endpoint (stub)
- * POST { amount, user_id, game, meta, initData }
- *
- * Replace with real server-side validation and balance credit in your main project.
- */
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'POST,OPTIONS',
-      'access-control-allow-headers': 'Content-Type, Authorization'
-    }
-  });
-}
-
-const memoryStore = globalThis.__WINVEX_DEMO_STORE__ || (globalThis.__WINVEX_DEMO_STORE__ = new Map());
-function getBalance(userId) {
-  const key = String(userId || 'local');
-  if (!memoryStore.has(key)) memoryStore.set(key, 1000);
-  return Number(memoryStore.get(key));
-}
-function setBalance(userId, value) {
-  const key = String(userId || 'local');
-  const v = Math.max(0, Number(value) || 0);
-  memoryStore.set(key, v);
-  return v;
-}
+import { json, readJson, normalizeAmount } from './_lib/common.js';
+import { getDb, ensureSchema, creditBalance, settleBetWin } from './_lib/store.js';
+import { resolveTrustedUserId } from './_lib/telegram.js';
 
 export async function onRequestOptions() {
   return json({ ok: true });
 }
 
 export async function onRequestPost(context) {
-  let body = {};
-  try { body = await context.request.json(); } catch {}
-  const userId = body.user_id || 'local';
-  const amount = Math.max(0, Number(body.amount || 0));
-  if (amount <= 0) return json({ ok: false, error: 'Invalid amount' }, 400);
+  const { request, env } = context;
+  const body = await readJson(request);
+  const auth = await resolveTrustedUserId(request, body, env);
+  if (!auth.ok) return json({ ok: false, error: auth.error }, auth.status || 401);
 
-  const balance = getBalance(userId);
-  const next = setBalance(userId, balance + amount);
+  const amount = normalizeAmount(body.amount);
+  if (!(amount > 0)) return json({ ok: false, error: 'Invalid amount' }, 400);
 
-  return json({
-    ok: true,
-    balance: next,
-    currency: 'FC',
-    mode: 'cloudflare-demo-stub',
-    operation: 'win',
-    game: body.game || null
-  });
+  const db = getDb(env);
+  if (!db) return json({ ok: false, error: 'DB is not configured (bind D1 as DB)' }, 500);
+  await ensureSchema(db);
+
+  try {
+    const game = body.game || 'casino';
+    const settledBetId = await settleBetWin(db, { userId: auth.userId, game, amount, meta: body.meta || {} });
+    if (!settledBetId) {
+      return json({ ok: false, error: 'No open bet to settle for this win' }, 400);
+    }
+    const balance = await creditBalance(db, auth.userId, amount, {
+      kind: 'win',
+      game,
+      reason: body.reason || 'win',
+      meta: { ...(body.meta || {}), settled_bet_id: settledBetId }
+    });
+    return json({ ok: true, balance, user_id: auth.userId, settled_bet_id: settledBetId });
+  } catch (e) {
+    return json({ ok: false, error: e?.message || 'Win credit failed' }, 500);
+  }
 }
