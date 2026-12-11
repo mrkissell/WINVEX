@@ -5,62 +5,64 @@ export function getDb(env) {
   return db;
 }
 
+const schemaStatements = [
+  `CREATE TABLE IF NOT EXISTS balances (
+    user_id TEXT PRIMARY KEY,
+    balance REAL NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS deposits (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    amount REAL NOT NULL,
+    unique_id TEXT,
+    status TEXT NOT NULL DEFAULT 'credited',
+    raw_json TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(unique_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS withdrawals (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    amount REAL NOT NULL,
+    status TEXT NOT NULL,
+    idempotency_key TEXT,
+    foxcoin_unique_id TEXT,
+    details TEXT,
+    error_text TEXT,
+    raw_json TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(idempotency_key)
+  )`,
+  `CREATE TABLE IF NOT EXISTS game_ledger (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    game TEXT,
+    amount REAL NOT NULL,
+    balance_after REAL,
+    meta_json TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS bets (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    game TEXT,
+    amount REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    win_amount REAL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    settled_at TEXT
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_game_ledger_user_created ON game_ledger(user_id, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_deposits_user_created ON deposits(user_id, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_withdrawals_user_created ON withdrawals(user_id, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_bets_user_created ON bets(user_id, created_at DESC)'
+];
+
 export async function ensureSchema(db) {
   if (!db) return;
-  await db.exec(`
-    CREATE TABLE IF NOT EXISTS balances (
-      user_id TEXT PRIMARY KEY,
-      balance REAL NOT NULL DEFAULT 0,
-      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
-    CREATE TABLE IF NOT EXISTS deposits (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      amount REAL NOT NULL,
-      unique_id TEXT,
-      status TEXT NOT NULL DEFAULT 'credited',
-      raw_json TEXT,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE(unique_id)
-    );
-    CREATE TABLE IF NOT EXISTS withdrawals (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      amount REAL NOT NULL,
-      status TEXT NOT NULL,
-      idempotency_key TEXT,
-      foxcoin_unique_id TEXT,
-      details TEXT,
-      error_text TEXT,
-      raw_json TEXT,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE(idempotency_key)
-    );
-    CREATE TABLE IF NOT EXISTS game_ledger (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      kind TEXT NOT NULL,
-      game TEXT,
-      amount REAL NOT NULL,
-      balance_after REAL,
-      meta_json TEXT,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
-    CREATE TABLE IF NOT EXISTS bets (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      game TEXT,
-      amount REAL NOT NULL,
-      status TEXT NOT NULL DEFAULT 'open',
-      win_amount REAL,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      settled_at TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_game_ledger_user_created ON game_ledger(user_id, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_deposits_user_created ON deposits(user_id, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_withdrawals_user_created ON withdrawals(user_id, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_bets_user_created ON bets(user_id, created_at DESC);
-  `);
+  await db.batch(schemaStatements.map((statement) => db.prepare(statement)));
 }
 
 export async function getBalance(db, userId) {
