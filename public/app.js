@@ -227,7 +227,7 @@
     return base ? `${base}${p}` : p;
   }
   async function apiRequest(path, { method = 'GET', body = null, timeoutMs = 10000 } = {}) {
-    const url = buildApiUrl(path);
+    let url = buildApiUrl(path);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const headers = { 'Accept': 'application/json' };
@@ -236,6 +236,15 @@
     const tg = window.Telegram && window.Telegram.WebApp;
     const initData = (tg && tg.initData) ? String(tg.initData) : '';
     if (initData) headers['X-Telegram-Init-Data'] = initData;
+
+    // Ensure user_id is always available (GET query / POST body) for fallback mode when BOT_TOKEN is not configured.
+    try {
+      const full = new URL(url, window.location.origin);
+      if (state.user && state.user.id && !full.searchParams.get('user_id')) full.searchParams.set('user_id', String(state.user.id));
+      if (initData && !full.searchParams.get('initData')) full.searchParams.set('initData', initData);
+      url = (url.startsWith('http://') || url.startsWith('https://')) ? full.toString() : (full.pathname + full.search);
+    } catch {}
+
     const requestBody = body ? { ...body } : null;
     if (requestBody) {
       if (requestBody.user_id == null && state.user && state.user.id) requestBody.user_id = state.user.id;
@@ -1430,7 +1439,7 @@
 
     // Header/profile
     on('#profileBtn','click', () => showScreen('profile'));
-    on('#refreshBalanceBtn','click', async () => {
+        on('#refreshBalanceBtn','click', async () => {
     const sync = await syncMyDeposits({ silent: true });
     await loadBalance({ silent: false });
     if (sync && sync.ok && sync.data && sync.data.synced && sync.data.synced.creditedCount > 0) {
