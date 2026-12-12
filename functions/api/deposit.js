@@ -77,7 +77,7 @@ async function handleDepositRequest(request, env, body = {}, source = 'webhook')
   if (!secretAuthenticated) {
     if (!suppliedPayload.uniqueId) return json({ ok: false, error: 'Missing unique_id for FoxCoin callback verification' }, 400);
     const verification = await findFoxcoinTransfer(env, suppliedPayload.uniqueId);
-    if (!verification.ok) return json({ ok: false, error: verification.error }, 502);
+    if (!verification.ok) return json({ ok: false, error: `FoxCoin verification failed: ${verification.error}` }, 502);
     if (!verification.item) return json({ ok: false, error: 'Transfer not found in FoxCoin service history' }, 401);
 
     const verifiedItem = verification.item;

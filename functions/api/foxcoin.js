@@ -60,7 +60,10 @@ export async function onRequestGet(context) {
 
     for (let page = 0; page < maxPages; page++) {
       const r = await foxcoinServiceHistory(env, { offset, limit });
-      if (!r.ok) return json({ ok: false, error: r.error || r.data?.error || 'FoxCoin history request failed', foxcoin: r.data, status: r.status }, 502);
+      if (!r.ok) {
+        const msg = r.data?.error || r.data?.message || r.error || 'FoxCoin history request failed';
+        return json({ ok: false, error: `FoxCoin history error (${r.status}): ${msg}`, foxcoin_status: r.status, foxcoin: r.data }, 502);
+      }
       const items = Array.isArray(r?.data?.data) ? r.data.data : [];
       scanned += items.length;
       for (const item of items) {

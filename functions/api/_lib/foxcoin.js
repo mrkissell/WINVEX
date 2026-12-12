@@ -1,10 +1,11 @@
 const FOXCOIN_BASE = (env) => (env.FOXCOIN_API_BASE || 'https://foxcoin-185-200-243-220.sslip.io').replace(/\/+$/, '');
 
 export function getFoxcoinConfig(env = {}) {
+  const rawKey = env.FOXCOIN_ACCESS_KEY || env.FOXCOIN_SERVICE_KEY || '';
   return {
     baseUrl: FOXCOIN_BASE(env),
-    accessKey: env.FOXCOIN_ACCESS_KEY || env.FOXCOIN_SERVICE_KEY || '',
-    serviceId: env.FOXCOIN_SERVICE_ID || ''
+    accessKey: String(rawKey).trim(),
+    serviceId: String(env.FOXCOIN_SERVICE_ID || '').trim()
   };
 }
 
