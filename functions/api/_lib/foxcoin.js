@@ -6,34 +6,23 @@ export function getFoxcoinConfig(env = {}) {
   return {
     baseUrl: FOXCOIN_BASE(env),
     accessKey: String(rawKey).trim(),
-    serviceId: String(env.FOXCOIN_SERVICE_ID || '64a9c1b9030d').trim()
+    serviceId: String(env.FOXCOIN_SERVICE_ID || '').trim()
   };
 }
 
-export function foxcoinAuthHeaders(env = {}) {
-  const { accessKey } = getFoxcoinConfig(env);
+export function foxcoinAuthHeaders(accessKey) {
   return {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
     // Docs: Authorization: Bearer <access_key> (recommended) or X-Access-Key
     'Authorization': `Bearer ${accessKey}`,
     'X-Access-Key': accessKey,
-    // Kept for compatibility with existing project code/callback format
+    // Compatibility
     'access_key': accessKey
   };
 }
 
-export async function foxcoinFetch(env, path, { method = 'GET', body, query } = {}) {
-  const { baseUrl, accessKey } = getFoxcoinConfig(env);
-  if (!accessKey) {
-    return {
-      ok: false,
-      status: 500,
-      error: 'FOXCOIN_ACCESS_KEY is not configured',
-      data: null
-    };
-  }
-
+async function foxcoinFetchOnce({ baseUrl, accessKey, path, method = 'GET', body, query }) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
 
@@ -49,7 +38,7 @@ export async function foxcoinFetch(env, path, { method = 'GET', body, query } = 
 
     const init = {
       method,
-      headers: foxcoinAuthHeaders(env),
+      headers: foxcoinAuthHeaders(accessKey),
       signal: controller.signal
     };
 
@@ -95,6 +84,15 @@ export async function foxcoinFetch(env, path, { method = 'GET', body, query } = 
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export async function foxcoinFetch(env, path, { method = 'GET', body, query } = {}) {
+  const { baseUrl, accessKey } = getFoxcoinConfig(env);
+  if (!accessKey) {
+    return { ok: false, status: 500, error: 'FOXCOIN_ACCESS_KEY is not configured', data: null };
+  }
+
+  return foxcoinFetchOnce({ baseUrl, accessKey, path, method, body, query });
 }
 
 export async function foxcoinServiceInfo(env) {
