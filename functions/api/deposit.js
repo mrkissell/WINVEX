@@ -61,20 +61,15 @@ export async function onRequestOptions() {
 }
 
 // GET is a safe status endpoint (no mutation)
-export async function onRequestGet() {
-  return json({ ok: true, endpoint: '/api/deposit', mode: 'webhook', message: 'Use POST webhook from FoxCoin/main project to credit balance.' });
-}
-
-export async function onRequestPost(context) {
-  const { request, env } = context;
+async function handleDepositRequest(request, env, body = {}, source = 'webhook') {
   const url = new URL(request.url);
-  const body = await readJson(request);
 
   const configuredSecret = env.DEPOSIT_WEBHOOK_SECRET || env.FOXCOIN_WEBHOOK_SECRET || '';
   const headerSecret = request.headers.get('x-webhook-secret') || request.headers.get('x-foxcoin-secret') || '';
   const bearer = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
-  const bodySecret = String(body?.secret || body?.webhook_secret || '');
-  const provided = headerSecret || bearer || bodySecret;
+  const bodySecret = String(body?.secret || body?.webhook_secret || body?.access_key || '');
+  const querySecret = url.searchParams.get('secret') || url.searchParams.get('webhook_secret') || url.searchParams.get('key') || '';
+  const provided = headerSecret || bearer || bodySecret || querySecret;
   const suppliedPayload = extractDepositPayload(body, url);
   const secretAuthenticated = !!configuredSecret && provided === configuredSecret;
 
@@ -110,12 +105,10 @@ export async function onRequestPost(context) {
   }
 
   // Idempotency by unique transfer id (prevents double-credit on retries)
-  if (payload.uniqueId) {
-    const exists = await hasDepositUniqueId(db, payload.uniqueId);
-    if (exists) {
-      const balance = await getBalance(db, payload.userId);
-      return json({ ok: true, duplicate: true, user_id: payload.userId, balance, credited: 0, unique_id: payload.uniqueId });
-    }
+  const exists = await hasDepositUniqueId(db, payload.uniqueId);
+  if (exists) {
+    const balance = await getBalance(db, payload.userId);
+    return json({ ok: true, duplicate: true, user_id: payload.userId, balance, credited: 0, unique_id: payload.uniqueId });
   }
 
   const balance = await creditBalance(db, payload.userId, payload.amount, {
@@ -123,7 +116,7 @@ export async function onRequestPost(context) {
     game: 'deposit',
     unique_id: payload.uniqueId,
     service_id: payload.serviceId,
-    source: 'foxcoin_webhook'
+    source
   });
 
   await recordDeposit(db, {
@@ -131,7 +124,7 @@ export async function onRequestPost(context) {
     amount: payload.amount,
     uniqueId: payload.uniqueId,
     status: 'credited',
-    raw: body
+    raw: body && Object.keys(body).length ? body : Object.fromEntries(new URL(request.url).searchParams.entries())
   });
 
   return json({
@@ -142,4 +135,19 @@ export async function onRequestPost(context) {
     unique_id: payload.uniqueId,
     message: 'Deposit credited'
   });
+}
+
+export async function onRequestGet(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  // Allow GET callback if it contains deposit payload params (some webhook setups use GET).
+  const hasPayload = url.searchParams.get('unique_id') || url.searchParams.get('sum') || url.searchParams.get('amount') || url.searchParams.get('user_id');
+  if (hasPayload) return handleDepositRequest(request, env, {}, 'webhook_get');
+  return json({ ok: true, endpoint: '/api/deposit', mode: 'webhook', message: 'Use POST webhook from FoxCoin/main project to credit balance. GET also supported with payload params.' });
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const body = await readJson(request);
+  return handleDepositRequest(request, env, body, 'webhook_post');
 }

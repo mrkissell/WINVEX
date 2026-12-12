@@ -349,15 +349,40 @@
     let tries = 0;
     depositRefreshTimer = setInterval(async () => {
       tries += 1;
-      try { await loadBalance({ silent: true }); } catch {}
+      try {
+        // Sync from FoxCoin history first (works even if webhook wasn't configured),
+        // then reload balance from our DB.
+        await syncMyDeposits({ silent: true });
+        await loadBalance({ silent: true });
+      } catch {}
       if (tries >= 12) { clearInterval(depositRefreshTimer); depositRefreshTimer = null; }
     }, 5000);
+  }
+
+  async function syncMyDeposits({ silent = true } = {}) {
+    if (!hasRemoteApi()) return { ok: false, skipped: true, error: 'API not configured' };
+    try {
+      const data = await apiRequest('/api/foxcoin?action=sync_my_deposits&limit=100&pages=3', { method: 'GET', timeoutMs: 15000 });
+      if (data && typeof data.balance === 'number') {
+        state.balance = Math.max(0, toNumber(data.balance, state.balance));
+        lsSet('balance_cache', state.balance);
+        renderBalance();
+        renderAdminStats();
+      }
+      return { ok: true, data };
+    } catch (e) {
+      if (!silent) console.warn('[WINVEX] deposit sync failed:', e);
+      return { ok: false, error: e?.message || 'sync failed' };
+    }
   }
 
   async function requestDeposit(amount) {
     // Deposit is handled by FoxCoin/main project. Our server credits balance via webhook.
     openDepositLink();
     scheduleBalanceRefreshAfterDeposit();
+    // Fallback: if webhook is not configured, pull own history and credit missing deposits.
+    setTimeout(() => { syncMyDeposits({ silent: true }); }, 4000);
+    setTimeout(() => { syncMyDeposits({ silent: true }); }, 12000);
     return { ok: true, redirect: true, message: 'Открываю пополнение. После оплаты баланс обновится автоматически.' };
   }
   async function requestWithdraw(amount, details) {
@@ -1132,7 +1157,8 @@
       title: 'Пополнение FC',
       body: `
         <p>Пополнение открывается через FoxCoin / основной проект.</p>
-        <p class="modal-note" style="margin-top:12px;">После успешной оплаты сервер зачислит баланс на этот же Telegram аккаунт на ту же сумму. Баланс в приложении обновится автоматически.</p>
+        <p class="modal-note" style="margin-top:12px;">После успешной оплаты сервер зачислит баланс на этот же Telegram аккаунт на ту же сумму.</p>
+        <p class="modal-note" style="margin-top:8px;">Если баланс не появился сразу, нажмите «Обновить».</p>
       `,
       actions: [
         { label: 'Отмена', className: 'btn-secondary' },
@@ -1404,7 +1430,13 @@
 
     // Header/profile
     on('#profileBtn','click', () => showScreen('profile'));
-    on('#refreshBalanceBtn','click', async () => { await loadBalance({ silent: false }); });
+    on('#refreshBalanceBtn','click', async () => {
+    const sync = await syncMyDeposits({ silent: true });
+    await loadBalance({ silent: false });
+    if (sync && sync.ok && sync.data && sync.data.synced && sync.data.synced.creditedCount > 0) {
+      toast('Зачислено пополнений: ' + sync.data.synced.creditedCount + ' на ' + fmtMoney(sync.data.synced.creditedSum) + ' FC', 'success');
+    }
+  });
 
     // Home buttons
     on('#heroPlayBtn','click', () => showScreen('games'));
@@ -1447,7 +1479,13 @@
     // Profile
     on('#profileDepositBtn','click', openDepositModal);
     on('#profileWithdrawBtn','click', openWithdrawModal);
-    on('#profileRefreshBtn','click', async () => { await loadBalance({ silent: false }); });
+    on('#profileRefreshBtn','click', async () => {
+      const sync = await syncMyDeposits({ silent: true });
+      await loadBalance({ silent: false });
+      if (sync && sync.ok && sync.data && sync.data.synced && sync.data.synced.creditedCount > 0) {
+        toast('Зачислено пополнений: ' + sync.data.synced.creditedCount + ' на ' + fmtMoney(sync.data.synced.creditedSum) + ' FC', 'success');
+      }
+    });
     on('#copyIdBtn','click', copyProfileId);
     on('#clearHistoryBtn','click', () => {
       openModal({
@@ -1522,6 +1560,23 @@
     bindEvents();
     applyAdminAccessUI();
     handleHashRoute();
+
+    // Auto-sync deposits from FoxCoin history (fallback when callback is not configured)
+    setTimeout(async () => {
+      try {
+        const sync = await syncMyDeposits({ silent: true });
+        await loadBalance({ silent: true });
+        if (sync && sync.ok && sync.data && sync.data.synced && sync.data.synced.creditedCount > 0) {
+          toast('Зачислено пополнений: ' + sync.data.synced.creditedCount + ' на ' + fmtMoney(sync.data.synced.creditedSum) + ' FC', 'success');
+        }
+      } catch {}
+    }, 1200);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        syncMyDeposits({ silent: true }).then(() => loadBalance({ silent: true })).catch(() => {});
+      }
+    });
 
     // Online count small dynamic touch
     const onlineEl = $('#onlineCount');

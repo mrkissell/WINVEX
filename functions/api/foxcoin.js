@@ -42,6 +42,50 @@ export async function onRequestGet(context) {
     return json({ ok: true, user_id: auth.userId, balance });
   }
 
+  // User-authenticated: sync only own deposits from FoxCoin history.
+  if (action === 'sync_my_deposits') {
+    const auth = await resolveTrustedUserId(request, {}, env);
+    if (!auth.ok) return json({ ok: false, error: auth.error }, auth.status || 401);
+    const db = getDb(env);
+    if (!db) return json({ ok: false, error: 'DB is not configured (bind D1 as DB)' }, 500);
+    await ensureSchema(db);
+
+    const limit = Math.min(200, Math.max(1, Math.floor(Number(url.searchParams.get('limit') || 100))));
+    const maxPages = Math.min(10, Math.max(1, Math.floor(Number(url.searchParams.get('pages') || 3))));
+    let offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset') || 0)));
+    let creditedCount = 0;
+    let creditedSum = 0;
+    let duplicates = 0;
+    let scanned = 0;
+
+    for (let page = 0; page < maxPages; page++) {
+      const r = await foxcoinServiceHistory(env, { offset, limit });
+      if (!r.ok) return json({ ok: false, error: r.error || r.data?.error || 'FoxCoin history request failed', foxcoin: r.data, status: r.status }, 502);
+      const items = Array.isArray(r?.data?.data) ? r.data.data : [];
+      scanned += items.length;
+      for (const item of items) {
+        const side = String(item?.side || '').toLowerCase();
+        const uid = Number(item?.user_id);
+        const amount = Number(item?.sum);
+        const uniqueId = item?.unique_id ? String(item.unique_id) : null;
+        if (side !== 'to_service' || uid !== auth.userId || !Number.isFinite(amount) || amount <= 0 || !uniqueId) continue;
+        if (env.FOXCOIN_SERVICE_ID && String(item?.service_id) !== String(env.FOXCOIN_SERVICE_ID)) continue;
+        const exists = await hasDepositUniqueId(db, uniqueId);
+        if (exists) { duplicates++; continue; }
+        await creditBalance(db, uid, amount, { kind: 'deposit', game: 'deposit', unique_id: uniqueId, source: 'foxcoin_history_sync_user' });
+        await recordDeposit(db, { userId: uid, amount, uniqueId, status: 'credited', raw: item });
+        creditedCount++;
+        creditedSum += amount;
+      }
+      if (items.length < limit) break;
+      const nextOffset = Number(r?.data?.next_offset);
+      offset = Number.isInteger(nextOffset) && nextOffset > offset ? nextOffset : offset + items.length;
+    }
+
+    const balance = await getBalance(db, auth.userId);
+    return json({ ok: true, user_id: auth.userId, balance, synced: { creditedCount, creditedSum, duplicates, scanned } });
+  }
+
   // Admin-only diagnostics/actions
   if (!isAdminRequest(request, env)) {
     return json({ ok: false, error: 'Unauthorized admin action' }, 401);
