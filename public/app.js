@@ -277,15 +277,16 @@
     state.balanceLoading = true;
     renderBalance();
     if (!hasRemoteApi()) {
-      // No local/demo balance to prevent client-side balance manipulation.
       state.balance = 0;
       state.balanceLoading = false;
       renderBalance();
       return state.balance;
     }
     try {
+      const tg = window.Telegram && window.Telegram.WebApp;
       const query = new URLSearchParams();
       if (state.user.id) query.set('user_id', String(state.user.id));
+      if (tg && tg.initData) query.set('initData', tg.initData);
       const path = CONFIG.ENDPOINTS.balance + (query.toString() ? `?${query.toString()}` : '');
       const data = await apiRequest(path, { method: 'GET' });
       const balance = toNumber(data && (data.balance ?? data.data?.balance ?? data.result?.balance), NaN);
@@ -294,14 +295,19 @@
       lsSet('balance_cache', state.balance);
       if (!silent) toast('Баланс обновлен', 'success');
     } catch (err) {
-      const errorMessage = err && err.message ? err.message : 'Нет ответа от сервера';
       const cached = lsGet('balance_cache', null);
+      const msg = String((err && err.message) || err || '');
       if (cached != null) {
         state.balance = Math.max(0, toNumber(cached, 0));
-        if (!silent) toast(`Не удалось обновить баланс: ${errorMessage}. Показан кэш.`, 'warn');
+        if (!silent) toast('Не удалось обновить баланс: ' + msg, 'warn', 4500);
       } else {
         state.balance = 0;
-        if (!silent) toast(`Ошибка загрузки баланса: ${errorMessage}`, 'warn');
+        if (!silent) {
+          if (/BOT_TOKEN/i.test(msg)) toast('Сервер не настроен: добавьте BOT_TOKEN в Cloudflare Secrets.', 'error', 5000);
+          else if (/DB is not configured|D1/i.test(msg)) toast('Сервер не настроен: привяжите D1 базу (binding DB) в Cloudflare.', 'error', 5000);
+          else if (/HTTP 404/i.test(msg)) toast('API не найден (404). Проверьте деплой Cloudflare Pages + папку functions/.', 'error', 6000);
+          else toast('Ошибка баланса: ' + msg, 'error', 5000);
+        }
       }
       console.warn('[WINVEX] balance load failed:', err);
     } finally {
@@ -381,6 +387,8 @@
       return { ok: true, data };
     } catch (e) {
       if (!silent) console.warn('[WINVEX] deposit sync failed:', e);
+      // Keep a small hint for admins/debugging
+      try { lsSet('last_sync_error', String((e && e.message) || e || 'sync failed')); } catch {}
       return { ok: false, error: e?.message || 'sync failed' };
     }
   }
@@ -1444,6 +1452,8 @@
     await loadBalance({ silent: false });
     if (sync && sync.ok && sync.data && sync.data.synced && sync.data.synced.creditedCount > 0) {
       toast('Зачислено пополнений: ' + sync.data.synced.creditedCount + ' на ' + fmtMoney(sync.data.synced.creditedSum) + ' FC', 'success');
+    } else if (sync && !sync.ok && !sync.skipped) {
+      toast('Синхронизация пополнений не удалась: ' + (sync.error || 'ошибка'), 'warn', 5000);
     }
   });
 
@@ -1493,6 +1503,8 @@
       await loadBalance({ silent: false });
       if (sync && sync.ok && sync.data && sync.data.synced && sync.data.synced.creditedCount > 0) {
         toast('Зачислено пополнений: ' + sync.data.synced.creditedCount + ' на ' + fmtMoney(sync.data.synced.creditedSum) + ' FC', 'success');
+      } else if (sync && !sync.ok && !sync.skipped) {
+        toast('Синхронизация пополнений не удалась: ' + (sync.error || 'ошибка'), 'warn', 5000);
       }
     });
     on('#copyIdBtn','click', copyProfileId);

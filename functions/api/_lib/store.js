@@ -129,10 +129,18 @@ export async function hasDepositUniqueId(db, uniqueId) {
 export async function recordDeposit(db, { userId, amount, uniqueId = null, status = 'credited', raw = null }) {
   await ensureSchema(db);
   const id = makeId('dep');
-  await db.prepare('INSERT INTO deposits (id, user_id, amount, unique_id, status, raw_json) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(id, String(userId), Number(amount) || 0, uniqueId ? String(uniqueId) : null, String(status), raw ? JSON.stringify(raw) : null)
-    .run();
-  return id;
+  try {
+    await db.prepare('INSERT INTO deposits (id, user_id, amount, unique_id, status, raw_json) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, String(userId), Number(amount) || 0, uniqueId ? String(uniqueId) : null, String(status), raw ? JSON.stringify(raw) : null)
+      .run();
+    return { id, inserted: true };
+  } catch (e) {
+    const msg = String((e && e.message) || e || '');
+    if (uniqueId && /UNIQUE|constraint/i.test(msg)) {
+      return { id: null, inserted: false, duplicate: true };
+    }
+    throw e;
+  }
 }
 
 export async function recordWithdrawal(db, { userId, amount, status, idempotencyKey = null, foxcoinUniqueId = null, details = '', errorText = '', raw = null }) {

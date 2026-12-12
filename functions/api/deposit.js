@@ -119,13 +119,18 @@ async function handleDepositRequest(request, env, body = {}, source = 'webhook')
     source
   });
 
-  await recordDeposit(db, {
+  const rec = await recordDeposit(db, {
     userId: payload.userId,
     amount: payload.amount,
     uniqueId: payload.uniqueId,
     status: 'credited',
     raw: body && Object.keys(body).length ? body : Object.fromEntries(new URL(request.url).searchParams.entries())
   });
+  if (rec && rec.duplicate) {
+    // Race condition: already credited by parallel request. Return current balance without double-crediting.
+    const current = await getBalance(db, payload.userId);
+    return json({ ok: true, duplicate: true, user_id: payload.userId, balance: current, credited: 0, unique_id: payload.uniqueId });
+  }
 
   return json({
     ok: true,
