@@ -1,3 +1,4 @@
+import {applyReceipt} from '../receipts.js'
 const OWNER=8716738710, SERVICE='64a9c1b9030d', UNIT=1000000
 const bytes=s=>new TextEncoder().encode(s)
 async function key(secret,usage){
@@ -58,7 +59,7 @@ export function play(s,c,now){
 }
 async function sync(uid,s,token){
   let offset=0
-  const seen=new Set(s.receipts.map(r=>r[2]))
+
   for(let page=0;page<40;page++){
     const controller=new AbortController()
     const timer=setTimeout(()=>controller.abort(),7000)
@@ -73,17 +74,7 @@ async function sync(uid,s,token){
       throw Error(e instanceof SyntaxError?'format':'network')
     }finally{clearTimeout(timer)}
     if(body.status!=='ok'||!Array.isArray(body.data))throw Error()
-    for(const r of body.data){
-      const t=Date.parse(r.created_at),id=r.unique_id
-      if(r.side!=='to_service'||r.service_id!==SERVICE||r.user_id!==uid||!(t>=s.joined)||
-         typeof id!=='string'||!id.trim()||seen.has(id))continue
-      const amount=Math.round(r.sum*UNIT)
-      if(!Number.isSafeInteger(amount)||amount<=0||amount/UNIT!==r.sum||!Number.isSafeInteger(s.total+amount))throw Error()
-      seen.add(id)
-      s.receipts.push([String(r.sum),t/1000,id])
-      s.score+=amount
-      s.total+=amount
-    }
+    for(const r of body.data)await applyReceipt(s,uid,r)
     if(body.next_offset==null)return
     if(!Number.isInteger(body.next_offset)||body.next_offset<=offset)throw Error()
     offset=body.next_offset
@@ -110,13 +101,18 @@ export async function onRequestPost({request,env}){
       const init={joined:Math.floor(Date.now()/1000)*1000,version:0,score:0,total:0,receipts:[],game:null,result:'',checked:0,ok:false}
       await q('INSERT OR IGNORE INTO winvex_v2 VALUES(?,?)',uid,JSON.stringify(init)).run()
     }
+    let relay=false
+    try{
+      const heartbeat=await db.prepare('SELECT stamp FROM winvex_sync WHERE id=1').first()
+      relay=!!heartbeat&&Math.abs(Date.now()-heartbeat.stamp)<65000
+    }catch(e){if(!String(e).includes('no such table'))throw e}
     for(let retry=0;retry<4;retry++){
       if(!row)row=await q('SELECT data FROM winvex_v2 WHERE uid=?',uid).first()
       let s=JSON.parse(row.data)
       const game=play(s,c,Date.now())
       const manual=c.action==='sync'
       const interval=s.issue==='limit'?60000:manual?5000:s.ok?15000:60000
-      if(token&&(manual||c.action==='view')&&!game&&Date.now()-s.checked>=interval){
+      if(!relay&&token&&(manual||c.action==='view')&&!game&&Date.now()-s.checked>=interval){
         const copy=structuredClone(s)
         try{await sync(uid,copy,token);s=copy;s.ok=true;s.issue=null}
         catch(e){s.ok=false;s.issue=['auth','limit','network'].includes(e.message)?e.message:'format'}
@@ -134,7 +130,7 @@ export async function onRequestPost({request,env}){
       }
       return reply({uid,admin:uid===OWNER,stats,version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
-        syncIssue:uid===OWNER?(token?s.issue:'config'):null,enabled:Boolean(token&&s.ok),demo:false})
+        syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }
     return reply({},409)
   }catch{return reply({},400)}

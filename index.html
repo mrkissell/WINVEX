@@ -172,7 +172,7 @@ function draw(){
     format:'Не удалось проверить историю переводов FoxCoin.'
   }
   $('help').textContent=state.demo?'В деморежиме платежи отключены.':
-    state.enabled?'После оплаты вернитесь сюда и обновите баланс.':
+    state.relay?'Резервная сверка активна. После оплаты подождите до 30 секунд.':state.enabled?'После оплаты вернитесь сюда и обновите баланс.':
     'Зачисление пока не подтверждается. Не переводите FC до восстановления сверки. '+(reason[state.syncIssue]||'')
   $('history').textContent=state.payments.length?'':'Пока нет операций'
   for(const [amount,t] of state.payments){

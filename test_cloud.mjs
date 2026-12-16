@@ -47,3 +47,23 @@ test('FoxCoin link stays active when reconciliation is unavailable',async()=>{
   get('pay').onclick({currentTarget:{href:url},preventDefault(){}})
   assert.equal(opened,url)
 })
+import {onRequestPost as reconcile} from './functions/reconcile.js'
+import {sign} from 'node:crypto'
+test('signed receipt batch, duplicate, tamper and wrong service',{skip:!process.env.SIGN_TEST},async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec("CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)")
+  db.prepare("INSERT INTO winvex_v2 VALUES(?,?)").run(42,JSON.stringify({score:0,total:0,receipts:[],joined:1}))
+  const env={DB:{prepare(sql){
+    const stmt=db.prepare(sql)
+    return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}},run:()=>stmt.run()}
+  }}}
+  const r={user_id:42,service_id:'64a9c1b9030d',unique_id:'synthetic',side:'to_service',sum:10,created_at:new Date().toISOString()}
+  const body=JSON.stringify({at:Date.now(),records:[r,r,{...r,unique_id:'b',service_id:'x'}]})
+  const signature=sign('sha256',Buffer.from(body),{key:readFileSync('../winvex-sync.pem'),dsaEncoding:'ieee-p1363'}).toString('base64')
+  const send=b=>reconcile({env,request:new Request('https://example.org/reconcile',{method:'POST',headers:{'X-Receipt-Signature':signature},body:b})})
+  assert.equal((await send(body+' ')).status,403)
+  assert.equal((await (await send(body)).json()).credited,1)
+  assert.equal((await (await send(body)).json()).credited,0)
+  assert.equal(JSON.parse(db.prepare('SELECT data FROM winvex_v2').get().data).score,10000000)
+})
