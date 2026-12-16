@@ -28,8 +28,8 @@ nav .on{color:white;border-bottom:2px solid #aeff68}
 #space svg{width:100%;height:100%}
 #factor{position:absolute;top:16%;left:7%;font-size:clamp(42px,13vw,68px);letter-spacing:-3px;font-weight:800;font-variant-numeric:tabular-nums}
 #caption{position:absolute;top:8%;left:8%;color:#c1b6ff;font:600 11px system-ui;letter-spacing:2px}
-#ship{filter:drop-shadow(0 0 12px #9585ff);transition:transform .15s linear}
-#board{display:grid;grid-template-columns:repeat(4,1fr);padding:12px;gap:8px;background:#151827}
+#ship{filter:drop-shadow(0 0 9px #9585ff)}
+#board{display:grid;grid-template-columns:repeat(5,1fr);padding:12px;gap:8px;background:#151827}
 #board button{aspect-ratio:1;background:linear-gradient(#353b5a,#262b45);box-shadow:inset 0 -4px #1e2238;color:#7c85a9;font-size:22px;padding:0}
 #board .gem{background:#1a494b;opacity:1}
 small,p{color:#a7acc6;line-height:1.55}
@@ -40,6 +40,48 @@ h2{font-size:20px;margin:0 0 12px}
 [hidden]{display:none!important}
 #amount{width:100%;min-width:0;font:inherit;font-size:18px;border-radius:14px;background:#090b13;color:white;padding:14px;border:1px solid #414963}
 #withdrawNotice{color:#ffca82}
+input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;border:1px solid #394160;border-radius:12px;font:inherit;font-size:16px}
+.controls{display:flex;gap:6px;margin:10px 0}
+.controls button{padding:10px 12px}
+#stake{flex:1}
+#mineChoice{max-width:110px;padding:8px}
+@media(max-width:430px){
+  main{padding:12px}
+  nav{margin:10px 0}
+  .panel{padding:12px}
+  .controls{gap:4px}
+  #play .controls button{padding:9px}
+  #play .controls{flex-wrap:wrap}
+  #stake{min-width:100px;padding:9px}
+  #board{max-width:330px;margin:auto}
+  #action{margin-top:8px}
+  #play .controls #mineChoice{max-width:93px}
+}
+@media(max-width:350px){#play .controls #mineChoice{order:-1;max-width:none}}
+#board{gap:6px;padding:9px}
+#board .gem{animation:pop .24s ease-out}
+@keyframes pop{from{transform:scale(.7)}}
+#ship{will-change:transform}
+#flame{transform-origin:0 24px;animation:fire .13s infinite alternate}
+@keyframes fire{to{transform:scale(.88,1.23)}}
+#space.flying{box-shadow:inset 0 -35px 65px #6637ea44}
+#space.burst{animation:flash .46s}
+#space.burst:after{content:'';position:absolute;left:var(--impact-x);top:var(--impact-y);width:18px;height:18px;border-radius:50%;border:3px solid #ffb58b;box-shadow:0 0 22px #ff7755,inset 0 0 10px #fff6ce;animation:ripple .65s ease-out forwards}
+@keyframes ripple{from{opacity:1;transform:translate(-50%,-50%) scale(.25)}to{opacity:0;transform:translate(-50%,-50%) scale(6)}}
+@keyframes flash{15%{box-shadow:inset 0 0 120px #ff715b}}
+#space.burst #ship,#space.burst #tail{opacity:0}
+#space.burst #factor{color:#ff9b89}
+#result:empty{display:none}
+#rules{display:block;margin-top:10px}
+#stats{padding:14px}
+#stats article{border-bottom:1px solid #323850;padding:13px 0;overflow-wrap:anywhere}
+#stats article button{font-size:13px;padding:8px}
+#stats article small{display:block}
+#stats .on{color:#b4ff76}
+#stats strong{color:#b4ff76}
+#stats .controls button{flex:1}
+#summary{font-size:13px}
+#action{touch-action:manipulation}
 </style>
 <main>
 <header><div>WIN<span>VEX</span></div><div id="score">•••</div></header>
@@ -54,28 +96,32 @@ h2{font-size:20px;margin:0 0 12px}
 <pattern id="stars" width="97" height="78" patternUnits="userSpaceOnUse"><path fill="#fff" opacity=".5" d="M12 18h2v2h-2zM76 54h1v1h-1zM42 63h2v2h-2zM85 11h1v1h-1z"/></pattern>
 <linearGradient id="trail"><stop stop-color="#8365ff" stop-opacity="0"/><stop offset="1" stop-color="#edb6ff"/></linearGradient>
 </defs>
-<rect width="360" height="270" fill="url(#stars)"/>
+<rect id="sky" x="-97" y="-78" width="554" height="426" fill="url(#stars)"/>
 <circle cx="327" cy="317" r="115" fill="#392870" stroke="#8962ed" stroke-width="3"/>
 <path d="M0 260 Q160 245 325 55" stroke="#baaaff" stroke-opacity=".32" stroke-dasharray="4 7" fill="none"/>
 <path id="tail" fill="none" stroke="url(#trail)" stroke-width="6"/>
-<g id="ship"><g transform="rotate(40)">
+<g id="ship"><g id="flame">
 <path d="M-9 24Q-17 43 0 66Q17 43 9 24" fill="#ff9466"/>
 <path d="M-6 24L0 50L6 24" fill="#fff2aa"/>
-<path d="M-11-3Q-33 12-27 34L0 20L27 34Q33 12 11-3" fill="#a78aff"/>
+</g><path d="M-11-3Q-33 12-27 34L0 20L27 34Q33 12 11-3" fill="#a78aff"/>
 <path d="M0-47Q-27-19-13 25H13Q27-19 0-47" fill="#eeeaff"/>
 <path d="M0-47Q27-19 13 25H0" fill="#b9bcff"/>
 <circle cy="-7" r="11" fill="#292257"/><circle cy="-7" r="7" fill="#71eafa"/>
-</g></g>
+</g>
 </svg>
 <div id="caption">ПЕРЕД СТАРТОМ</div><div id="factor">1.00×</div>
 </div>
 <div id="board" hidden></div>
 <div class="panel">
-<div class="row"><small>Ставка · 10 FC</small><strong id="gain"></strong></div>
+<div class="row"><label for="stake">Ставка · FC</label><strong id="gain"></strong></div>
+<div class="controls">
+<input id="stake" value="1" inputmode="decimal" maxlength="17" autocomplete="off">
+<select aria-label="Количество мин" id="mineChoice" hidden><option value="1" >1 мина</option><option value="2" >2 мины</option><option value="3" selected>3 мины</option><option value="4" >4 мины</option><option value="5" >5 мин</option><option value="6" >6 мин</option><option value="7" >7 мин</option><option value="8" >8 мин</option><option value="9" >9 мин</option><option value="10" >10 мин</option><option value="11" >11 мин</option><option value="12" >12 мин</option><option value="13" >13 мин</option><option value="14" >14 мин</option><option value="15" >15 мин</option><option value="16" >16 мин</option><option value="17" >17 мин</option><option value="18" >18 мин</option><option value="19" >19 мин</option><option value="20" >20 мин</option><option value="21" >21 мина</option><option value="22" >22 мины</option><option value="23" >23 мины</option><option value="24" >24 мины</option></select>
+<button id="half">½</button><button id="double">×2</button><button id="allIn">Все</button></div>
 <button class="cta" id="action"></button>
 <p id="result"></p><small id="rules"></small>
 </div>
-<p>Ставка списывается сразу. При проигрыше она сгорает. Выигрыш остаётся в WINVEX. Вывод целых FC доступен в кошельке после подтверждения владельцем сервиса.</p>
+<p>Вывод целых FC доступен в кошельке после подтверждения владельцем сервиса.</p>
 </section>
 <section id="funds" hidden>
 <small id="user"></small>
@@ -98,7 +144,12 @@ h2{font-size:20px;margin:0 0 12px}
 </div>
 <div class="panel"><h2>Последние пополнения</h2><div id="history"></div></div>
 </section>
-<section id="stats" class="panel" hidden></section>
+<section id="stats" class="panel" hidden>
+<div id="summary"></div>
+<div class="controls"><button id="players">Игроки</button><button id="bets">Все ставки</button></div>
+<form id="lookup" class="controls"><input type="search" id="query" placeholder="@username или ID" maxlength="64"><button>Найти</button></form>
+<div id="records"></div><div class="controls"><button id="back">Назад</button><button id="next">Далее</button></div>
+</section>
 </div>
 </main>
 <script>
@@ -106,6 +157,9 @@ const $=id=>document.getElementById(id), tg=window.Telegram?.WebApp
 tg?.ready()
 tg?.expand()
 let state, mode='crash', page='games', busy=false, received=0, polling=false
+let flight=0,crashedUntil=0,lockUntil=0,section='players',offset=0,renderedBoard=''
+const money=n=>(Math.round(n*1e6)/1e6).toFixed(6).replace(/\.?0+$/,'')
+const wager=()=>Number($('stake').value.replace(',','.'))
 function tab(name){
   page=name
   for(const [key,value] of Object.entries({games:'play',wallet:'funds',admin:'stats'})){
@@ -118,7 +172,8 @@ async function api(action='view',cell,extra={}){
   if(busy||(poll&&polling))return
   if(poll)polling=true
   else busy=true
-  $('notice').textContent=''
+  if(!poll)$('notice').textContent=''
+  const sent=performance.now()
   try{
     const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action,cell,...extra,version:state?.version,auth:tg?.initData||''})})
@@ -126,18 +181,28 @@ async function api(action='view',cell,extra={}){
     const next=await response.json()
     if(next.error)throw Error(next.error)
     if(poll&&(busy||next.version<state.version))return
+    if(action==='admin'&&next.stats){
+      $('summary').textContent='Игроков: '+next.stats[0]+' · Активные раунды: '+next.stats[1]
+      tab('admin')
+      return
+    }
+    if(action==='admin'||action==='ban'){showAdmin(next);return}
+    const previous=state?.game
+    const now=performance.now()
+    if(next.game?.kind==='crash'){
+      crashedUntil=0
+      const candidate=now-next.game.elapsed-Math.min(350,(now-sent)/2)
+      flight=previous?.kind==='crash'?Math.min(flight,candidate):candidate
+    }
+    if(previous&&!next.game)lockUntil=now+500
+    if((previous?.kind==='crash'||action==='crash')&&!next.game&&next.lastRound?.lost){
+      crashedUntil=now+1600
+      lockUntil=now+700
+      $('space').classList.add('burst')
+    }
     state=next
     received=performance.now()
     if(state.game)mode=state.game.kind
-    if(state.stats){
-      $('stats').replaceChildren()
-      state.stats.forEach((number,i)=>{
-        const p=document.createElement('p')
-        p.textContent=['Игроков','Открытых раундов','Пополнений','Всего FC'][i]+' · '+number
-        $('stats').append(p)
-      })
-      tab('admin')
-    }
     draw()
     
   }catch(e){$('notice').textContent=e.message}
@@ -155,17 +220,23 @@ function draw(){
     $(k).disabled=!!g&&mode!==k
   }
   $('caption').textContent=g?'В ПОЛЁТЕ':'ПЕРЕД СТАРТОМ'
-  $('gain').textContent=flying?'До 10×':'3 мины · '+((g?.x||100)/100).toFixed(2)+'×'
-  $('action').disabled=!!g&&!flying&&!g.opened.length
-  $('action').textContent=!g?'Начать за 10 FC':$('action').disabled?'Откройте клетку':'Забрать '+(g.x/10).toFixed(1)+' FC'
-  if(!g&&Number(state.score)<10){
-    $('action').textContent='Открыть кошелёк'
+  $('mineChoice').hidden=flying
+  for(const k of ['stake','mineChoice','half','double','allIn'])$(k).disabled=!!g
+  if(g){
+    $('stake').value=money(g.stake)
+    if(!flying)$('mineChoice').value=g.mines
   }
-  $('rules').textContent=flying?'На временном сервере возможна задержка в несколько секунд. Нажатие может прийти после краша. Возможен мгновенный проигрыш. Расчёт по времени сервера, с точностью до 0,1 FC.':'Ищите кристаллы. Каждый повышает выплату. Мина завершает раунд без выигрыша.'
+  $('gain').textContent=flying?'До 10×':((g?.x||100)/100).toFixed(2)+'×'
+  $('action').disabled=g?!flying&&!g.opened.length:state.banned
+  $('action').textContent=!g?(state.banned?'Ставки заблокированы':Number(state.score)>0?'Сделать ставку':'Открыть кошелёк'):$('action').disabled?'Откройте клетку':'Забрать '+money(g.payout)+' FC'
+  $('rules').textContent=flying?'Заберите выигрыш до краша. Коэффициент рассчитывается в момент обработки запроса сервером.':'Открывайте кристаллы или заберите выигрыш. Мина завершает раунд.'
   $('result').textContent=state.result
-  if(!flying){
+  const boardKey=JSON.stringify([flying,!!g,g?.size,g?.opened])
+  if(!flying&&boardKey!==renderedBoard){
+    renderedBoard=boardKey
+    $('board').style.gridTemplateColumns='repeat('+(g?.size===16?4:5)+',1fr)'
     $('board').replaceChildren()
-    for(let i=0;i<16;i++){
+    for(let i=0;i<(g?.size||25);i++){
       const b=document.createElement('button'), open=g?.opened.includes(i)
       b.textContent=open?'💎':'✦'
       b.className=open?'gem':''
@@ -212,21 +283,103 @@ function draw(){
   }
 }
 function animate(t){
-  if(mode==='crash'&&page==='games'){
-    const g=state?.game, x=g?Math.min(1000,g.x+Math.max(0,Math.min(6,(t-received)/100))):100
-    const p=g?Math.min(.88,.2+.22*Math.log(x/100)):.75
-    const y=260-30*p-175*p*p+Math.sin(t/340)*3
-    $('ship').setAttribute('transform','translate('+(320*p+5*p*p)+' '+y+')')
-    $('tail').setAttribute('d','M0 260 Q'+(160*p)+' '+(260-15*p)+' '+(320*p+5*p*p)+' '+y)
-    $('factor').textContent=(x/100).toFixed(2)+'×'
-    if(g)$('action').textContent='Забрать '+(Math.floor(x)/10).toFixed(1)+' FC'
+  if(mode==='crash'&&page==='games'&&!document.hidden){
+    const g=state?.game, active=g?.kind==='crash'
+    const burst=!active&&t<crashedUntil
+    $('space').classList.toggle('burst',burst)
+    $('space').classList.toggle('flying',active)
+    const elapsed=active?Math.max(0,Math.min(t,received+1500)-flight):0
+    const x=active?Math.min(1000,100+Math.floor(elapsed/100)):burst?state.lastRound.x:100
+    const a=active?1-Math.exp(-elapsed/4400):0
+    const p=active ? .14+.71*a : .74
+    const y=232-220*p*p+Math.sin(t/430)*4+Math.sin(t/900)*3
+    const left=18+310*p+Math.cos(t/710)*3
+    const angle=active?62-30*a+Math.cos(t/450)*3:40
+    $('sky').setAttribute('transform','translate('+(-((t/35+elapsed/8)%97))+' '+((t/60+elapsed/13)%78)+')')
+    if(active){
+      $('space').style.setProperty('--impact-x',left/3.6+'%')
+      $('space').style.setProperty('--impact-y',y/2.7+'%')
+    }
+    $('ship').setAttribute('transform','translate('+left+' '+y+') rotate('+angle+')')
+    $('tail').setAttribute('d','M-8 250 Q'+(left*.64)+' 234 '+left+' '+y)
+    const label=(x/100).toFixed(2)+'×'
+    if($('factor').textContent!==label)$('factor').textContent=label
+    if(!active){
+      const caption=burst?'КРАШ':'ПЕРЕД СТАРТОМ'
+      if($('caption').textContent!==caption)$('caption').textContent=caption
+    }
+    if(active){
+      const caption=t-received>1500?'ПРОВЕРЯЕМ СВЯЗЬ':'В ПОЛЁТЕ'
+      if($('caption').textContent!==caption)$('caption').textContent=caption
+      const text='Забрать '+money(Math.floor(Math.round(g.stake*1e6)*x/100)/1e6)+' FC'
+      if($('action').textContent!==text)$('action').textContent=text
+    }
   }
   requestAnimationFrame(animate)
 }
+function loadAdmin(start=0,extra={}){
+  api(extra.target?'ban':'admin',undefined,{section,search:$('query').value,offset:start,...extra})
+}
+function showAdmin(data){
+  tab('admin')
+  offset=data.offset
+  const n=data.counts
+  $('summary').textContent=n.n+' игроков · '+n.active+' в игре · пополнено '+money(n.total/1e6)+' FC'
+  $('players').classList.toggle('on',!data.bets)
+  $('bets').classList.toggle('on',data.bets)
+  $('back').disabled=!offset
+  $('next').disabled=!data.more
+  const list=$('records')
+  list.textContent=data.rows.length?'':'Ничего не найдено'
+  for(const r of data.rows){
+    const item=document.createElement('article')
+    const title=document.createElement('b'),detail=document.createElement('small'),info=document.createElement('div')
+    title.textContent=r.username?'@'+r.username:'Без юзернейма'
+    detail.textContent='ID '+r.uid
+    item.append(title,detail,info)
+    if(data.bets){
+      detail.textContent+=' · '+new Date(r.started).toLocaleString('ru')
+      info.textContent=(r.kind==='crash'?'🚀 Краш':'💣 Мины ('+r.mines+')')+' · '+money(r.stake/1e6)+' FC'
+      const result=document.createElement('small')
+      result.textContent=r.payout===null?'В игре':r.payout===0?'Проигрыш':'Выплата '+money(r.payout/1e6)+' FC · '+r.multiplier/100+'×'
+      item.append(result)
+    }else{
+      info.className='row'
+      const value=document.createElement('strong')
+      value.textContent=money(r.score/1e6)+' FC'+(r.held?' · резерв '+r.held:'')
+      info.append(value)
+      if(r.uid!==state.uid){
+        const button=document.createElement('button')
+        button.textContent=r.banned?'Разбанить':'Забанить'
+        button.onclick=()=>{if(confirm(button.textContent+' ID '+r.uid+'?'))loadAdmin(offset,{target:r.uid,banned:!r.banned})}
+        info.append(button)
+      }
+    }
+    list.append(item)
+  }
+}
 for(const key of ['games','wallet'])$(key).onclick=()=>tab(key)
-for(const key of ['crash','mines'])$(key).onclick=()=>{mode=key;draw()}
-$('admin').onclick=()=>api('admin')
-$('action').onclick=()=>{if(!state.game&&Number(state.score)<10)return tab('wallet');if(!state.game&&!state.demo&&!confirm('Списать 10 FC с баланса WINVEX? Ставку можно потерять.'))return;api(state.game?'cash':mode)}
+for(const key of ['crash','mines'])$(key).onclick=()=>{if(state&&!busy){mode=key;draw()}}
+$('admin').onclick=()=>loadAdmin()
+for(const k of ['players','bets'])$(k).onclick=()=>{section=k;loadAdmin()}
+$('lookup').onsubmit=e=>{e.preventDefault();loadAdmin()}
+$('next').onclick=()=>loadAdmin(offset+20)
+$('back').onclick=()=>loadAdmin(Math.max(0,offset-20))
+$('half').onclick=()=>{$('stake').value=money(Math.floor(wager()*5e5)/1e6)}
+$('double').onclick=()=>{$('stake').value=money(Math.min(Number(state.score),2*wager()))}
+$('allIn').onclick=()=>{$('stake').value=money(Number(state.score))}
+$('action').onclick=()=>{
+  if(!state||busy)return
+  if(state.game)return api('cash')
+  if(performance.now()<lockUntil)return
+  if(Number(state.score)<=0)return tab('wallet')
+  const stake=$('stake').value.trim()
+  if(!/^\d{1,10}([.,]\d{1,6})?$/.test(stake)||!(wager()>0&&wager()<=Number(state.score))){
+    $('result').textContent='Укажите сумму от 0,000001 FC до '+state.score+' FC'
+    return
+  }
+  api(mode,undefined,{stake,mines:Number($('mineChoice').value)})
+}
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{
   if(busy||state.pending)return
@@ -275,6 +428,7 @@ async function boot(){
     return
   }
   await api()
+  setInterval(()=>{if(!document.hidden&&state?.game?.kind==='crash'&&!busy)api()},350)
   setInterval(()=>{if(!document.hidden&&state?.game?.kind!=='crash'&&!busy)api()},5000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)api()})
 }

@@ -33,8 +33,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.go('mines')['score'],'90')
         self.go('open',1,cell=0)
         self.assertEqual(self.go('open',1,cell=1)['game']['opened'],[0])
-        self.assertEqual(self.go('cash',2)['score'],'101.9')
-        self.assertEqual(self.go('cash',2)['score'],'101.9')
+        self.assertEqual(self.go('cash',2)['score'],'101')
+        self.assertEqual(self.go('cash',2)['score'],'101')
 
     def test_crash(self):
         with patch('app.secrets.randbelow',return_value=484999),patch('app.time.time') as clock:

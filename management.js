@@ -1,0 +1,44 @@
+let ready
+export async function ensure(db){
+  if(ready===db)return
+  await db.prepare('CREATE TABLE IF NOT EXISTS winvex_bets(id TEXT PRIMARY KEY,uid INTEGER,username TEXT,kind TEXT,stake INTEGER,mines INTEGER,started INTEGER,payout INTEGER,multiplier INTEGER)').run()
+  await db.prepare('CREATE INDEX IF NOT EXISTS bet_time ON winvex_bets(started DESC)').run()
+  ready=db
+}
+export async function save(db,uid,row,s,event){
+  const data=JSON.stringify(s)
+  if(data===row.data)return true
+  const update=db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(data,uid,row.data)
+  const g=event.round
+  if(!g)return (await update.run()).meta.changes>0
+  await ensure(db)
+  const log=db.prepare(`INSERT INTO winvex_bets(id,uid,username,kind,stake,mines,started,payout,multiplier)
+    SELECT ?,?,?,?,?,?,?,?,? FROM winvex_v2 WHERE uid=? AND data=?
+    ON CONFLICT(id) DO UPDATE SET payout=excluded.payout,multiplier=excluded.multiplier`)
+    .bind(g.id||'legacy-'+uid+'-'+g.start,uid,s.username||'',g.kind,g.stake||10000000,g.bombs?.length??null,g.start,event.payout??null,event.x??null,uid,row.data)
+  const result=await db.batch([log,update])
+  return result[1].meta.changes>0
+}
+export async function dashboard(db,c,owner){
+  await ensure(db)
+  if(c.action==='ban'){
+    if(!Number.isSafeInteger(c.target)||c.target===owner||typeof c.banned!=='boolean')return {error:'Недопустимый пользователь'}
+    const result=await db.prepare("UPDATE winvex_v2 SET data=json_set(data,'$.banned',json(?)) WHERE uid=?").bind(String(c.banned),c.target).run()
+    if(!result.meta.changes)return {error:'Игрок не найден'}
+  }
+  const term=String(c.search||'').trim().replace(/^@/,'').toLowerCase().slice(0,64)
+  const offset=Number.isSafeInteger(c.offset)&&c.offset>=0?c.offset:0
+  const bets=c.section==='bets'
+  const sql=bets?
+    `SELECT b.uid,coalesce(nullif(b.username,''),json_extract(u.data,'$.username')) username,b.stake,b.kind,b.mines,b.started,b.payout,b.multiplier
+     FROM winvex_bets b JOIN winvex_v2 u ON u.uid=b.uid
+     WHERE instr(lower(b.username),?) OR instr(lower(json_extract(u.data,'$.username')),?) OR cast(b.uid AS TEXT)=? OR ?=''
+     ORDER BY b.started DESC,b.id LIMIT 21 OFFSET ?`:
+    `SELECT uid,json_extract(data,'$.username') username,json_extract(data,'$.score') score,json_extract(data,'$.pending.amount') held,json_extract(data,'$.banned') banned
+     FROM winvex_v2 WHERE instr(lower(json_extract(data,'$.username')),?) OR cast(uid AS TEXT)=? OR ?=''
+     ORDER BY uid LIMIT 21 OFFSET ?`
+  const query=db.prepare(sql)
+  const {results}=await (bets?query.bind(term,term,term,term,offset):query.bind(term,term,term,offset)).all()
+  const counts=await db.prepare("SELECT count(*) n,count(json_extract(data,'$.game')) active,sum(json_array_length(data,'$.receipts')) payments,sum(json_extract(data,'$.total')) total FROM winvex_v2").first()
+  return {rows:results.slice(0,20),more:results.length>20,offset,bets,counts}
+}

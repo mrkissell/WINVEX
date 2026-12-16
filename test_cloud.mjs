@@ -6,7 +6,7 @@ import {onRequestPost} from './functions/api.js'
 test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const db=new DatabaseSync(':memory:')
   t.after(()=>db.close())
-  const env={BOT_TOKEN:'testing',FOXCOIN_KEY:'testing',DB:{prepare(sql){
+  const env={BOT_TOKEN:'testing',FOXCOIN_KEY:'testing',DB:{batch:qs=>qs.map(q=>q.run()),prepare(sql){
     const stmt=db.prepare(sql)
     return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}},
       run:()=>stmt.run(),first:()=>stmt.get()}
@@ -17,7 +17,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const auth=new URLSearchParams({auth_date,user,hash}).toString()
   const row={user_id:42,service_id:'64a9c1b9030d',unique_id:'pay',side:'to_service',sum:12.25,created_at:new Date(Date.now()+1000).toISOString()}
   t.mock.method(globalThis,'fetch',async()=>Response.json({status:'ok',data:[row,row,{...row,user_id:7,unique_id:'other'}]}))
-  const send=(action,version=0)=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version})})})
+  const send=(action,version=0)=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,stake:"10",mines:3})})})
   assert.equal((await send('admin')).status,403)
   assert.equal((await (await send('view')).json()).score,'12.25')
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.checked',0)")
@@ -113,4 +113,75 @@ test('mock transfer retries preserve payment key and verify recipient',async t=>
   await assert.rejects(transfer(job,'test'),/Unconfirmed/)
   assert.equal(await transfer(job,'test'),'out')
   for(const req of requests)assert.deepEqual(req,{user_id:42,sum:5,idempotency_key:'winvex-order-123'})
+})
+import {play,parseStake,multiplier} from './games.js'
+import {dashboard,save} from './management.js'
+test('stake precision, all mine counts, automatic payout, hidden tiles and replay',()=>{
+  for(const invalid of ['1e5','0','-1','0.0000001','Infinity',null])assert.equal(parseStake(invalid),0)
+  assert.equal(parseStake('1,234567'),1234567)
+  for(let mines=1;mines<=24;mines++){
+    const s={version:0,score:1250000}
+    const start={action:'mines',stake:'1.25',mines,version:0}
+    const view=play(s,start,100)
+    assert.equal(view.size,25)
+    assert.equal(view.bombs,undefined)
+    assert.equal(new Set(s.game.bombs).size,mines)
+    assert.equal(s.score,0)
+    for(let i=0;i<25&&s.game;i++){
+      if(!s.game.bombs.includes(i))play(s,{action:'open',cell:i,version:s.version},101)
+    }
+    assert.equal(s.game,null)
+    assert.equal(s.score,12500*multiplier(25,mines,25-mines))
+    play(s,start,102)
+    assert.equal(s.game,null)
+  }
+})
+test('crash uses server time, legacy minefield can finish and banned players cannot start',()=>{
+  const s={game:{kind:'crash',limit:150,start:1000,opened:[],stake:2500000},score:0,version:1}
+  assert.equal(play(s,{action:'view'},5900).x,149)
+  play(s,{action:'cash',version:1},6000)
+  assert.equal(s.score,0)
+  s.game={kind:'mines',start:6000,bombs:[1,2,3],opened:[]}
+  assert.equal(play(s,{action:'open',cell:0,version:2},6100).size,16)
+  play(s,{action:'cash',version:3},6200)
+  assert.equal(s.score,11900000)
+  s.banned=true
+  for(const action of ['mines','crash']){
+    const event={}
+    play(s,{action,stake:'2',mines:5,version:s.version},6300,event)
+    assert.ok(event.error)
+    assert.equal(s.score,11900000)
+  }
+})
+test('admin search, pagination, bans and atomic bet log',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const bound=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:bound,...bound()}
+  },batch:qs=>qs.map(q=>q.run())}
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const data=JSON.stringify({version:0,username:'FoxPlayer',score:15000000,total:15000000,receipts:[]})
+  db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(42,data)
+  for(let i=1;i<=20;i++)db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(i,'{}')
+  assert.ok((await dashboard(d1,{},1)).more)
+  assert.equal((await dashboard(d1,{offset:20},1)).rows[0].uid,42)
+  assert.equal((await dashboard(d1,{search:'@foxpl'},1)).rows[0].score,15000000)
+  assert.ok((await dashboard(d1,{action:'ban',target:1,banned:true},1)).error)
+  const ban=banned=>dashboard(d1,{action:'ban',target:42,banned,search:'42'},1)
+  assert.equal((await ban(true)).rows[0].banned,1)
+  assert.equal((await ban(false)).rows[0].banned,0)
+  const read=()=>db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get()
+  const row=read(),s=JSON.parse(row.data),event={}
+  play(s,{action:'mines',version:0,stake:'2.75',mines:4},100,event)
+  assert.ok(await save(d1,42,row,s,event))
+  assert.ok(!await save(d1,42,row,s,event))
+  const next=read(),result={}
+  play(s,{action:'open',version:1,cell:s.game.bombs[0]},101,result)
+  assert.ok(await save(d1,42,next,s,result))
+  const {rows}=await dashboard(d1,{section:'bets',search:'@foxplayer'},1)
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].stake,2750000)
+  assert.equal(rows[0].payout,0)
 })

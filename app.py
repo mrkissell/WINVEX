@@ -110,43 +110,51 @@ def play(db, uid, cmd):
         g = json.loads(raw) if raw else None
         valid = cmd.get('version')==v
         if valid and not g and action in ('crash','mines'):
-            if score < 10:
-                return {'error':'Для ставки нужно 10 FC'}
-            g = dict(kind=action,start=now,opened=[])
+            stake=Decimal(str(cmd.get('stake',10)).replace(',','.'))
+            mines=cmd.get('mines',3)
+            if not stake.is_finite() or not 0<stake<=score or stake.as_tuple().exponent < -6:
+                return {'error':'Проверьте сумму ставки'}
+            if type(mines)!=int or not 1<=mines<=24:
+                return {'error':'Выберите от 1 до 24 мин'}
+            g = dict(kind=action,start=now,opened=[],stake=str(stake),size=25)
             if action=='mines':
-                g['bombs'] = secrets.SystemRandom().sample(range(16),3)
+                g['bombs'] = secrets.SystemRandom().sample(range(25),mines)
             else:
                 g['limit'] = min(1000,max(100,97000000//(secrets.randbelow(1000000)+1)))
-            score -= 10
-            db.execute('INSERT INTO ledger VALUES(?,?,?,?)',(uid,'-10',action,now))
+            score -= stake
+            db.execute('INSERT INTO ledger VALUES(?,?,?,?)',(uid,str(-stake),action,now))
             result = ''
         visible = None
         if g:
             flying = g['kind']=='crash'
+            size=g.get('size',16)
+            bombs=len(g.get('bombs',[]))
+            stake=Decimal(g.get('stake','10'))
             lost = False
             if flying:
                 x = 100+int(max(0,now-g['start'])*10)
                 lost = x>=g['limit']
             else:
                 i = cmd.get('cell')
-                if valid and action=='open' and type(i)==int and 0<=i<16 and i not in g['opened']:
+                if valid and action=='open' and type(i)==int and 0<=i<size and i not in g['opened']:
                     lost = i in g['bombs']
                     if not lost:
                         g['opened'].append(i)
                 n = len(g['opened'])
-                x = 97*math.comb(16,n)//math.comb(13,n) if n else 100
+                x = 97*math.comb(size,n)//math.comb(size-bombs,n) if n else 100
+            payout=Decimal(int(stake*x*10000))/1000000
             if lost:
-                result = (f"Краш на {g['limit']/100:.2f}×" if flying else 'Мина')+' · −10 FC'
+                result = (f"Краш на {g['limit']/100:.2f}×" if flying else 'Мина')+f' · −{stake} FC'
                 g = None
-            elif (valid and action=='cash' and (flying or g['opened'])) or len(g['opened'])==13:
-                payout = Decimal(x)/10
+            elif (valid and action=='cash' and (flying or g['opened'])) or len(g['opened'])==size-bombs:
                 score += payout
                 db.execute('INSERT INTO ledger VALUES(?,?,?,?)',(uid,str(payout),'payout',now))
                 result = f'Забрали {payout} FC при {x/100:.2f}×'
                 g = None
             else:
-                visible = dict(kind=g['kind'],opened=g['opened'],x=x)
-        if DEMO and not g and score<10:
+                visible = dict(kind=g['kind'],opened=g['opened'],x=x,stake=float(stake),
+                               size=size,mines=bombs,elapsed=int((now-g['start'])*1000),payout=float(payout))
+        if DEMO and not g and score<=0:
             score = 100
             result += ' · Запас восстановлен до 100'
         encoded = json.dumps(g) if g else None
