@@ -9,7 +9,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const env={BOT_TOKEN:'testing',FOXCOIN_KEY:'testing',DB:{batch:qs=>qs.map(q=>q.run()),prepare(sql){
     const stmt=db.prepare(sql)
     return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}},
-      run:()=>stmt.run(),first:()=>stmt.get()}
+      all:()=>({results:stmt.all()}),run:()=>stmt.run(),first:()=>stmt.get()}
   }}}
   const user=JSON.stringify({id:42}),auth_date=String(Math.floor(Date.now()/1000))
   const key=createHmac('sha256','WebAppData').update(env.BOT_TOKEN).digest()
@@ -17,17 +17,23 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const auth=new URLSearchParams({auth_date,user,hash}).toString()
   const row={user_id:42,service_id:'64a9c1b9030d',unique_id:'pay',side:'to_service',sum:12.25,created_at:new Date(Date.now()+1000).toISOString()}
   t.mock.method(globalThis,'fetch',async()=>Response.json({status:'ok',data:[row,row,{...row,user_id:7,unique_id:'other'}]}))
-  const send=(action,version=0,rate=60)=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,rate,stake:"10",mines:3})})})
+  const send=(action,version=0,rate=60)=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,rate,limitRevision:2,stake:"10",mines:3})})})
   assert.equal((await send('admin')).status,403)
   assert.equal((await send('grantTest')).status,403)
   assert.equal((await send('scenario')).status,403)
   assert.equal((await send('rates')).status,403)
   assert.equal((await send('treasury')).status,403)
   assert.equal((await send('setRate')).status,403)
+  assert.equal((await send('risk')).status,403)
+  assert.equal((await send('setRisk')).status,403)
   assert.equal((await (await send('view')).json()).score,'12.25')
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.checked',0)")
   assert.equal((await (await send('view')).json()).score,'12.25')
   assert.ok((await (await send('mines',0,97)).json()).error)
+  assert.ok((await (await send('mines')).json()).error)
+  await writeTreasury(env.DB,{at:Date.now(),service:'64a9c1b9030d',balance:100,hold:0})
+  const rule={enabled:true,stake:'10',payout:'30'}
+  await riskPanel(env.DB,{action:'setRisk',revision:1,reserve:'10',crash:rule,mines:rule})
   for(let i=0;i<2;i++){
     const state=await (await send('mines')).json()
     assert.equal(state.score,'2.25')
@@ -340,4 +346,80 @@ test('treasury snapshots replace previous balance once, reject foreign and stale
   assert.ok(!await writeTreasury(d1,deposit))
   assert.equal((await readTreasury(d1)).balance,125.5)
   assert.equal((await readTreasury(d1)).hold,2)
+})
+import {capacity,setupRisk,riskPanel} from './risk.js'
+import {boundedRound} from './games.js'
+test('real exposure is locked across users, pending withdrawals and stale snapshots',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const bound=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:bound,...bound()}
+  },batch:qs=>{db.exec('BEGIN IMMEDIATE');try{const out=qs.map(q=>q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
+  await setupRates(d1)
+  await setupRisk(d1)
+  const initial={version:0,score:10e6,practice:{score:999e6},pending:{amount:2}}
+  const row={data:JSON.stringify(initial)}
+  for(const id of [1,2])db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(id,row.data)
+  const first=await capacity(d1)
+  assert.ok(first.reason)
+  assert.equal(first.config.crash.enabled,false)
+  const rule={enabled:true,stake:1,payout:3}
+  const change={action:'setRisk',revision:1,crash:rule,mines:rule,reserve:10}
+  const {risk}=await riskPanel(d1,change)
+  assert.equal(risk.revision,2)
+  assert.ok((await riskPanel(d1,change)).error)
+  const stamp=Date.now()
+  const tryBet=async uid=>{
+    const s=JSON.parse(row.data)
+    // Test the SQL reservation before either player can consume the same funds.
+    const g={id:crypto.randomUUID(),kind:'crash',limit:999,stake:1e6,rtp:60,exposure:3e6,ceiling:300,start:stamp,opened:[]}
+    s.game=g
+    s.score-=g.stake
+    return save(d1,uid,row,s,{round:g,start:true,risk:{revision:2,needed:2e6}})
+  }
+  assert.equal(await tryBet(1),false)
+  await writeTreasury(d1,{at:stamp,service:'64a9c1b9030d',balance:37,hold:1})
+  assert.equal((await capacity(d1)).free,2e6)
+  assert.equal(await tryBet(1),true)
+  assert.equal(await tryBet(2),false)
+  assert.equal(db.prepare('SELECT count(*) n FROM winvex_bets').get().n,1)
+  const check=await capacity(d1)
+  assert.deepEqual([check.free,check.wallets,check.pending,check.exposure],[0,19e6,4e6,3e6])
+  db.exec('UPDATE winvex_treasury SET balance=500,stamp=1')
+  assert.equal(await tryBet(2),false)
+  db.prepare('UPDATE winvex_treasury SET stamp=?').run(stamp)
+  db.prepare("UPDATE winvex_v2 SET data=json_set(data,'$.lastPaid',?) WHERE uid=1").run(stamp)
+  assert.equal(await tryBet(2),false)
+  assert.ok((await capacity(d1)).reason)
+})
+test('early cashout boundaries, per-game pause, stale revision and isolated test mode',()=>{
+  const limits={revision:3,crash:{enabled:true,stake:1e6,payout:3e6},mines:{enabled:false,stake:1e6,payout:3e6}}
+  const s={version:0,score:5e6,practice:{score:1e6}}
+  const c={action:'mines',version:0,mines:3,stake:1,limitRevision:3}
+  for(const cmd of [c,{...c,action:'crash',limitRevision:2},{...c,action:'crash',stake:2}]){
+    const event={}
+    play(s,cmd,0,event,undefined,limits)
+    assert.ok(event.error)
+    assert.equal(s.score,5e6)
+  }
+  const testState=structuredClone(s)
+  assert.ok(play(testState,{...c,test:true},0,{},undefined,limits).test)
+  assert.equal(testState.score,5e6)
+  const bounds=boundedRound('crash',1e6,0,60,limits.crash)
+  assert.deepEqual(bounds,{ceiling:300,exposure:3000000})
+  s.game={...bounds,rtp:60,kind:'crash',limit:301,stake:1e6,opened:[],start:0}
+  play(s,{action:'view'},20000)
+  assert.equal(s.score,8e6)
+  limits.mines.enabled=true
+  const game=play(s,{...c,version:s.version},100,{},undefined,limits)
+  assert.ok(game.steps>0&&game.steps<22)
+  assert.ok(game.exposure<=3e6)
+  assert.ok(mineQuote(25,3,game.steps+1,60,1e6).payout>3e6)
+  for(let i=0;s.game&&i<25;i++){
+    if(!s.game.bombs.includes(i))play(s,{action:'open',cell:i,version:s.version},200)
+  }
+  assert.equal(s.score,7e6+game.exposure)
 })

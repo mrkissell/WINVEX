@@ -1,3 +1,4 @@
+import {capacityGuard,guardArgs} from './risk.js'
 import {parseStake} from './games.js'
 let ready
 export async function ensure(db){
@@ -10,8 +11,12 @@ export async function save(db,uid,row,s,event){
   const data=JSON.stringify(s)
   if(data===row.data)return true
   const g=event.round
-  const guard=event.start?' AND (SELECT rate FROM winvex_rates WHERE kind=? ORDER BY id DESC LIMIT 1)=?':''
+  let guard=event.start?' AND (SELECT rate FROM winvex_rates WHERE kind=? ORDER BY id DESC LIMIT 1)=?':''
   const params=event.start?[g.kind,g.rtp]:[]
+  if(event.risk){
+    guard+=capacityGuard
+    params.push(...guardArgs(event.risk.revision,event.risk.needed,Date.now()))
+  }
   const update=db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?'+guard).bind(data,uid,row.data,...params)
   if(!g)return (await update.run()).meta.changes>0
   await ensure(db)

@@ -1,3 +1,4 @@
+import {setupRisk,riskPanel,clientLimits,capacity} from '../risk.js'
 import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
 import {play} from '../games.js'
@@ -52,8 +53,9 @@ export async function onRequestPost({request,env}){
     const raw=await request.text()
     if(raw.length>16384)return reply({},400)
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
-    const adminAction=['admin','ban','grantTest','scenario','rates','setRate','treasury'].includes(c.action)
+    const adminAction=['admin','ban','grantTest','scenario','rates','setRate','treasury','risk','setRisk'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&uid!==OWNER))return reply({},403)
+    if(['risk','setRisk'].includes(c.action))return reply(await riskPanel(db,c))
     if(c.action==='treasury')return reply({treasury:await readTreasury(db),now:Date.now()})
     if(['rates','setRate'].includes(c.action))return reply(await ratesPanel(db,c))
     if(adminAction)return reply(await dashboard(db,c,OWNER))
@@ -62,7 +64,8 @@ export async function onRequestPost({request,env}){
     const now=Date.now()
     const q=(sql,...args)=>db.prepare(sql).bind(...args)
     await setupRates(db)
-    const userRow=()=>q(`SELECT data,
+    await setupRisk(db)
+    const userRow=()=>q(`SELECT data,(SELECT config FROM winvex_limits WHERE id=1) config,(SELECT revision FROM winvex_limits WHERE id=1) revision,
       (SELECT rate FROM winvex_rates WHERE kind='crash' ORDER BY id DESC LIMIT 1) crash,
       (SELECT rate FROM winvex_rates WHERE kind='mines' ORDER BY id DESC LIMIT 1) mines
       FROM winvex_v2 WHERE uid=?`,uid).first()
@@ -89,15 +92,14 @@ export async function onRequestPost({request,env}){
         if(error)return reply({error})
       }
       if(s.username!==username)s.username=username
-      if(!s.game&&!s.practice?.game&&c.test!==true&&['crash','mines'].includes(c.action))
-        return reply({error:'Новые ставки на FC приостановлены. Доступен тестовый баланс.'})
+      const limits=clientLimits(row.config,row.revision)
       const event={}
       const rates={crash:row.crash,mines:row.mines}
       if(['crash','mines'].includes(c.action)&&c.rate!==rates[c.action]){
         return reply({error:'RTP изменился. Проверьте новый процент и повторите ставку. Если значение не видно, перезапустите приложение.',rates})
       }
-      const game=play(s,c,now,event,rates)
-      if(event.error)return reply({error:event.error})
+      const game=play(s,c,now,event,rates,limits)
+      if(event.error)return reply({error:event.error,limits})
       const manual=c.action==='sync'
       const interval=s.issue==='limit'?60000:manual?5000:s.ok?15000:60000
       if(!event.round&&!relay&&token&&(manual||c.action==='view')&&!game&&Date.now()-s.checked>=interval){
@@ -106,8 +108,14 @@ export async function onRequestPost({request,env}){
         catch(e){s.ok=false;s.issue=['auth','limit','network'].includes(e.message)?e.message:'format'}
         s.checked=Date.now()
       }
-      if(!await save(db,uid,row,s,event)){row=null;continue}
-      return reply({rates,scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:uid===OWNER,version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      if(!await save(db,uid,row,s,event)){
+        if(event.risk){
+          const check=await capacity(db)
+          if(check.reason||check.free<event.risk.needed)return reply({error:'Ставка не принята. Не хватает подтверждённого резерва. FC не списаны.'})
+        }
+        row=null;continue
+      }
+      return reply({limits,rates,scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:uid===OWNER,version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

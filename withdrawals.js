@@ -36,6 +36,7 @@ export async function processJob(db,c){
       p.status='processing'
       s.version++
     }else if(c.op==='paid'&&p.status==='processing'&&typeof c.tx==='string'&&c.tx.trim()){
+      s.lastPaid=Date.now()
       finish(s,'paid',c.tx)
     }else if(c.op==='decline'&&p.status==='queued'){
       finish(s,'cancelled')

@@ -126,6 +126,19 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 #treasury button{padding:8px 10px;font-size:13px;background:#284135}
 #treasury .row{flex-wrap:wrap}
 #treasury[hidden]{display:none}
+#riskNotice{display:block;color:#ffd595;margin:8px 0}
+#riskBoard{padding:14px;background:#171e2c;border-radius:16px;margin:12px 0}
+#riskBoard .row{margin:6px 0}
+#riskBoard strong{font-variant-numeric:tabular-nums}
+#riskBoard .bad{color:#ff998e}
+#riskConfig label{display:block;color:#c4cae0;font-size:13px;flex:1;min-width:0}
+#riskConfig input{margin-top:6px}
+#riskConfig input[type=checkbox]{width:21px;height:21px;accent-color:#b4ff76;vertical-align:middle}
+#riskConfig h3{margin:0}
+#riskConfig article{margin-top:12px}
+#riskConfig .row{margin-top:8px}
+#pauseAll{width:100%;color:#ffbeb6;background:#442534}
+#stats .adminTabs button{padding:12px 5px;font-size:14px}
 </style>
 <main>
 <header><div>WIN<span>VEX</span></div><div id="score">•••</div></header>
@@ -169,7 +182,7 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 <input id="stake" value="1" inputmode="decimal" maxlength="17" autocomplete="off">
 <select aria-label="Количество мин" id="mineChoice" hidden><option value="1" >1 мина</option><option value="2" >2 мины</option><option value="3" selected>3 мины</option><option value="4" >4 мины</option><option value="5" >5 мин</option><option value="6" >6 мин</option><option value="7" >7 мин</option><option value="8" >8 мин</option><option value="9" >9 мин</option><option value="10" >10 мин</option><option value="11" >11 мин</option><option value="12" >12 мин</option><option value="13" >13 мин</option><option value="14" >14 мин</option><option value="15" >15 мин</option><option value="16" >16 мин</option><option value="17" >17 мин</option><option value="18" >18 мин</option><option value="19" >19 мин</option><option value="20" >20 мин</option><option value="21" >21 мина</option><option value="22" >22 мины</option><option value="23" >23 мины</option><option value="24" >24 мины</option></select>
 <button id="half">½</button><button id="double">×2</button><button id="allIn">Все</button></div>
-<small id="odds" hidden></small>
+<small id="odds" hidden></small><small id="riskNotice" hidden></small>
 <button class="cta" id="action"></button>
 <p id="result"></p><small id="rules"></small>
 </div>
@@ -198,7 +211,12 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 </section>
 <section id="stats" class="panel" hidden>
 <div id="summary"></div>
-<div class="controls"><button id="players">Игроки</button><button id="bets">Ставки</button><button id="rates">RTP</button></div>
+<div class="controls adminTabs"><button id="players">Игроки</button><button id="bets">Ставки</button><button id="rates">RTP</button><button id="risk">Риски</button></div>
+<div id="riskPanel" hidden>
+<div id="riskBoard"></div>
+<button id="pauseAll">Пауза обеих игр на реальные FC</button>
+<form id="riskConfig"></form>
+</div>
 <div id="ratePanel" hidden></div>
 <form id="lookup" class="controls"><input type="search" id="query" placeholder="@username или ID" maxlength="64"><button>Найти</button></form>
 <div id="records"></div><div class="controls" id="pager"><button id="back">Назад</button><button id="next">Далее</button></div>
@@ -236,8 +254,15 @@ async function api(action='view',cell,extra={}){
     if(!response.ok)throw Error(response.status===403?'Откройте приложение заново через Telegram':'Запрос не выполнен. Проверьте подключение и повторите.')
     const next=await response.json()
     if(next.error){
+      if(['crash','mines'].includes(action))$('result').textContent=next.error
+      if(next.limits&&state){state.limits=next.limits;draw()}
       if(next.rates&&state){state.rates=next.rates;draw()}
       throw Error(next.error)
+    }
+    if(action==='risk'||action==='setRisk'){
+      showRisk(next.risk)
+      if(action==='setRisk')$('notice').textContent='Лимиты для новых ставок сохранены.'
+      return
     }
     if(action==='rates'||action==='setRate'){
       showRates(next.rates)
@@ -247,6 +272,7 @@ async function api(action='view',cell,extra={}){
     if(poll&&(busy||next.version<state.version))return
     if(action==='admin'&&next.stats){
       $('rates').hidden=true
+      $('risk').hidden=true
       $('summary').textContent='Игроков: '+next.stats[0]+' · Активные раунды: '+next.stats[1]
       tab('admin')
       return
@@ -280,7 +306,57 @@ async function api(action='view',cell,extra={}){
   }catch(e){$('notice').textContent=e.message}
   finally{if(poll)polling=false;else busy=false}
 }
+function maxStake(){
+  return Math.min(balance(),testMode||!state.limits?Infinity:state.limits[mode].stake/1e6)
+}
+function limitsPreview(){
+  const g=state.game
+  const label=$('riskNotice')
+  const rule=state.limits?.[mode]
+  label.hidden=testMode||!rule
+  if(label.hidden)return
+  if(g){
+    label.hidden=g.exposure==null
+    if(!label.hidden)label.textContent='Автовыплата '+money(g.exposure/1e6)+' FC · '+(g.ceiling?g.ceiling/100+'×':g.steps+' 💎')
+    return
+  }
+  $('action').disabled=state.banned||!rule.enabled
+  $('action').textContent=state.banned?'Ставки заблокированы':!rule.enabled?'Приём ставок на паузе':balance()>0?'Сделать ставку':'Открыть кошелёк'
+  $('allIn').textContent='Макс.'
+  label.textContent='Ставка до '+money(rule.stake/1e6)+' FC · выплата до '+money(rule.payout/1e6)+' FC'
+  if(!rule.enabled){
+    label.textContent+=' · Доступен тестовый режим'
+    return
+  }
+  const stake=Math.round(wager()*1e6)
+  if(!Number.isSafeInteger(stake)||stake<=0||stake>rule.stake){
+    if(balance()>0)$('action').disabled=true
+    return
+  }
+  let peak=0,unit=''
+  if(mode==='crash'){
+    const x=Math.min(1000,Number(BigInt(rule.payout)*100n/BigInt(stake)))
+    peak=Number(BigInt(stake)*BigInt(x)/100n)
+    unit=x/100+'×'
+    $('gain').textContent='До '+unit
+  }else{
+    const mines=Number($('mineChoice').value)
+    let a=BigInt(state.rates.mines)*BigInt(stake),b=100n
+    for(let n=1;n<=25-mines;n++){
+      a*=BigInt(26-n);b*=BigInt(26-mines-n)
+      const pay=Number(a/b)
+      if(pay>rule.payout)break
+      peak=pay;unit=n+' 💎'
+    }
+  }
+  if(peak<=stake){
+    if(balance()>0)$('action').disabled=true
+    label.textContent+=' · Уменьшите ставку, чтобы возможная выплата была выше ставки.'
+  }else label.textContent+=' · Автовыплата '+money(peak/1e6)+' FC при '+unit
+}
 function drawOdds(){
+  $('allIn').textContent='Все'
+  limitsPreview()
   const g=state.game,rate=g?.rtp??state.rates?.[mode]
   const note=$('odds')
   note.hidden=!rate
@@ -288,7 +364,7 @@ function drawOdds(){
   const scripted=testMode&&(g?g.scenario:state.scenarios?.[mode])
   const label=scripted&&scripted!=='normal'?'Тестовый сценарий':('RTP '+rate+'%')
   if(mode==='crash'){
-    note.textContent=label+(scripted&&scripted!=='normal'?'':' · Мгновенный краш '+(100-rate)+'% · Автовыплата на 10×')
+    note.textContent=label+(scripted&&scripted!=='normal'?'':' · Мгновенный краш '+(100-rate)+'%'+(testMode||!state.limits?' · Автовыплата на 10×':''))
     return
   }
   const size=g?.size||25, mines=g?.mines||Number($('mineChoice').value)
@@ -296,6 +372,7 @@ function drawOdds(){
   for(let i=0;i<=(g?.opened.length||0);i++)factor*=(size-i)/(size-mines-i)
   note.textContent=label+' · Следующий кристалл ≈ '+factor.toFixed(3)+'×'+(factor<1?' · Меньше ставки':'')
 }
+$('stake').oninput=()=>{if(state)drawOdds()}
 $('mineChoice').onchange=()=>{if(state)drawOdds()}
 let treasuryLoading=false,treasuryStarted=false,treasuryData=null,treasuryAge=0
 function showTreasury(){
@@ -363,7 +440,7 @@ function draw(){
     $('stake').value=money(g.stake)
     if(!flying)$('mineChoice').value=g.mines
   }
-  $('gain').textContent=flying?'До 10×':g?.opened.length?'≈ '+(g.payout/g.stake).toFixed(3)+'×':'Поле 5×5'
+  $('gain').textContent=flying?'До '+((g?.ceiling||1000)/100)+'×':g?.opened.length?'≈ '+(g.payout/g.stake).toFixed(3)+'×':'Поле 5×5'
   $('action').disabled=g?!flying&&!g.opened.length:state.banned||(testMode&&balance()<=0)
   $('action').textContent=!g?(state.banned?'Ставки заблокированы':balance()>0?(testMode?'Тестовая ставка':'Сделать ставку'):testMode?'Нет тестовых FC':'Открыть кошелёк'):$('action').disabled?'Откройте клетку':'Забрать '+money(g.payout)+' FC'
   $('rules').textContent=flying?'Заберите выигрыш до краша. Коэффициент рассчитывается в момент обработки запроса сервером.':'Открывайте кристаллы или заберите выигрыш. Мина завершает раунд.'
@@ -427,7 +504,7 @@ function animate(t){
     $('space').classList.toggle('burst',burst)
     $('space').classList.toggle('flying',active)
     const elapsed=active?Math.max(0,Math.min(t,received+1500)-flight):0
-    const x=active?Math.min(1000,100+Math.floor(elapsed/100)):burst?state.lastRound.x:100
+    const x=active?Math.min(g.ceiling||1000,100+Math.floor(elapsed/100)):burst?state.lastRound.x:100
     const a=active?1-Math.exp(-elapsed/4400):0
     const p=active ? .14+.71*a : .74
     const y=232-220*p*p+Math.sin(t/430)*4+Math.sin(t/900)*3
@@ -465,7 +542,69 @@ function make(tag,cls='',text=''){
 function loadAdmin(start=0,extra={}){
   api(extra.target?'ban':'admin',undefined,{section,search:$('query').value,offset:start,...extra})
 }
+let riskData
+function riskSummary(r){
+  const box=$('riskBoard')
+  box.replaceChildren()
+  for(const [label,n] of [['Казна',r.balance],['Удержано FoxCoin',r.held],['На счетах игроков',r.wallets],['Заявки на вывод',r.pending],['Открытые игры · максимум',r.exposure],['Минимальный резерв',r.config.reserve],['Свободно для риска',r.unknown?null:r.free]]){
+    const line=make('div','row')
+    line.append(make('small','',label),make('strong',n<0?'bad':'',n==null?'—':money(n/1e6)+' FC'))
+    box.append(line)
+  }
+  const enabled=['crash','mines'].filter(k=>r.config[k].enabled).map(k=>k==='crash'?'Краш':'Мины')
+  box.append(make('p',r.reason?'bad':'',r.reason?'Автопауза · '+r.reason:enabled.length?'Разрешено: '+enabled.join(', '):'Обе игры на паузе.'))
+  box.append(make('small','',r.stamp?'Сверка казны · '+new Date(r.stamp).toLocaleString('ru'):'Сверка ещё не выполнена'))
+  const refresh=make('button','','Обновить расчёт')
+  refresh.onclick=()=>api('risk')
+  box.append(refresh)
+}
+function showRisk(r){
+  tab('admin')
+  rateVisibility(true)
+  $('rates').classList.remove('on')
+  $('ratePanel').hidden=true
+  $('riskPanel').hidden=false
+  $('risk').classList.add('on')
+  riskData=r
+  state.limits={revision:r.revision,crash:r.config.crash,mines:r.config.mines}
+  riskSummary(r)
+  const form=$('riskConfig')
+  form.replaceChildren()
+  function field(label,value,key){
+    const wrap=make('label','',label)
+    const input=make('input')
+    input.name=key;input.value=money(value/1e6);input.inputMode='decimal';input.required=true
+    wrap.append(input)
+    return wrap
+  }
+  form.append(make('p','','Общие лимиты в FC. Выплата включает ставку. Лимиты меняются только для новых раундов.'),field('Минимальный резерв',r.config.reserve,'reserve'))
+  for(const kind of ['crash','mines']){
+    const rule=r.config[kind],card=make('article'),toggle=make('input'),label=make('label'),line=make('div','row')
+    toggle.type='checkbox';toggle.name=kind;toggle.checked=rule.enabled
+    label.append(toggle,' Разрешить реальные ставки')
+    line.append(field('Макс. ставка',rule.stake,kind+'Stake'),field('Макс. выплата',rule.payout,kind+'Payout'))
+    card.append(make('h3','',kind==='crash'?'🚀 Краш':'💣 Мины'),label,line)
+    form.append(card)
+  }
+  form.append(make('button','cta','Сохранить лимиты'))
+}
+$('risk').onclick=()=>api('risk')
+$('pauseAll').onclick=()=>{
+  if(!busy&&riskData){
+    const {revision,config}=riskData
+    const disabled=k=>({enabled:false,stake:money(config[k].stake/1e6),payout:money(config[k].payout/1e6)})
+    api('setRisk',undefined,{revision,reserve:money(config.reserve/1e6),crash:disabled('crash'),mines:disabled('mines')})
+  }
+}
+$('riskConfig').onsubmit=e=>{
+  e.preventDefault()
+  const data=new FormData(e.currentTarget)
+  const rule=k=>({enabled:data.has(k),stake:data.get(k+'Stake'),payout:data.get(k+'Payout')})
+  if(!busy&&confirm('Применить лимиты ко всем новым ставкам?'))api('setRisk',undefined,{revision:riskData.revision,reserve:data.get('reserve'),crash:rule('crash'),mines:rule('mines')})
+}
 function rateVisibility(active){
+  $('riskPanel').hidden=true
+  $('risk').classList.remove('on')
   $('ratePanel').hidden=!active
   $('rates').classList.toggle('on',active)
   for(const id of ['summary','lookup','records'])$(id).hidden=active
@@ -637,9 +776,9 @@ for(const id of ['realBank','practiceBank'])$(id).onclick=()=>{
   $('stake').value='1'
   draw()
 }
-$('half').onclick=()=>{$('stake').value=money(Math.floor(wager()*5e5)/1e6)}
-$('double').onclick=()=>{$('stake').value=money(Math.min(balance(),2*wager()))}
-$('allIn').onclick=()=>{$('stake').value=money(balance())}
+$('half').onclick=()=>{$('stake').value=money(Math.floor(wager()*5e5)/1e6);drawOdds()}
+$('double').onclick=()=>{$('stake').value=money(Math.min(maxStake(),2*wager()));drawOdds()}
+$('allIn').onclick=()=>{$('stake').value=money(maxStake());drawOdds()}
 $('action').onclick=()=>{
   if(!state||busy)return
   if(state.game)return api('cash')
@@ -650,7 +789,7 @@ $('action').onclick=()=>{
     $('result').textContent='Укажите сумму от 0,000001 FC до '+balance()+' FC'
     return
   }
-  api(mode,undefined,{stake,rate:state.rates?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
+  api(mode,undefined,{stake,limitRevision:state.limits?.revision,rate:state.rates?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
 }
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{
