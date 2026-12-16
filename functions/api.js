@@ -3,7 +3,7 @@ import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
 import {play} from '../games.js'
 import {dashboard,save} from '../management.js'
-import {reserve} from '../withdrawals.js'
+import {reserve,autoOnline} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
 const OWNER=8716738710, SERVICE='64a9c1b9030d', UNIT=1000000
 const bytes=s=>new TextEncoder().encode(s)
@@ -87,6 +87,10 @@ export async function onRequestPost({request,env}){
     for(let retry=0;retry<4;retry++){
       if(!row)row=await userRow()
       let s=JSON.parse(row.data)
+      if(c.action==='withdraw'){
+        if(c.auto!==true)return reply({error:'Перезапустите приложение для автоматического вывода.'})
+        if(!await autoOnline(db))return reply({error:'Автовывод временно недоступен. Средства не списаны.'})
+      }
       if(['withdraw','cancelWithdrawal'].includes(c.action)){
         const error=reserve(s,c)
         if(error)return reply({error})

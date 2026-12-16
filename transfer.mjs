@@ -5,7 +5,11 @@ export async function transfer(job,token){
     method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:JSON.stringify({user_id:uid,sum:amount,idempotency_key:'winvex-'+id}),
     redirect:'error',signal:AbortSignal.timeout(15000)})
-  if(!res.ok)throw Error('FoxCoin HTTP '+res.status)
+  if(!res.ok){
+    const error=Error('FoxCoin HTTP '+res.status)
+    error.http=res.status
+    throw error
+  }
   const {status,data}=await res.json()
   if(status!=='ok'||data?.user_id!==uid||data.sum!==amount||typeof data.unique_id!=='string'||!data.unique_id.trim())
     throw Error('Unconfirmed payment')

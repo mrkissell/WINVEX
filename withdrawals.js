@@ -12,19 +12,39 @@ export function reserve(s,c){
   if(!Number.isSafeInteger(c.amount)||c.amount<1||!Number.isSafeInteger(cost)||cost>s.score)
     return 'Введите целую сумму от 1 FC в пределах баланса.'
   s.score-=cost
-  s.pending={id:crypto.randomUUID(),amount:c.amount,status:'queued',at:Date.now()}
+  s.pending={auto:c.auto===true,id:crypto.randomUUID(),amount:c.amount,status:'queued',at:Date.now()}
   s.version++
 }
 function finish(s,status,tx){
   const p=s.pending
-  if(status==='cancelled')s.score+=p.amount*unit
+  if(['cancelled','empty','rejected'].includes(status))s.score+=p.amount*unit
   s.withdrawals=[{...p,status,tx,finished:Date.now()},...(s.withdrawals||[])].slice(0,30)
   delete s.pending
   s.version++
 }
+export async function autoOnline(db){
+  try{
+    const row=await db.prepare('SELECT stamp FROM winvex_payout_worker WHERE id=1').first()
+    return !!row&&Math.abs(Date.now()-row.stamp)<45000
+  }catch(e){
+    if(String(e).includes('no such table'))return false
+    throw e
+  }
+}
 export async function processJob(db,c){
+  if(c.op==='autoList'){
+    await db.prepare('CREATE TABLE IF NOT EXISTS winvex_payout_worker(id INTEGER PRIMARY KEY,stamp INTEGER)').run()
+    await db.prepare('INSERT OR REPLACE INTO winvex_payout_worker VALUES(1,?)').bind(c.at).run()
+    const rows=await db.prepare(`SELECT uid,json_extract(data,'$.pending') AS job FROM winvex_v2
+      WHERE json_extract(data,'$.pending.auto')=1
+      AND (json_extract(data,'$.pending.status')='queued' OR
+        (json_extract(data,'$.pending.status')='processing' AND json_extract(data,'$.pending.retryAt')<=?
+         AND json_extract(data,'$.pending.attempts')<3 AND json_extract(data,'$.pending.at')>?))
+      ORDER BY json_extract(data,'$.pending.at') LIMIT 10`).bind(Date.now(),Date.now()-600000).all()
+    return {jobs:rows.results.map(r=>({uid:r.uid,...JSON.parse(r.job)}))}
+  }
   if(c.op==='list'){
-    const rows=await db.prepare("SELECT uid,json_extract(data,'$.pending') AS job FROM winvex_v2 WHERE json_extract(data,'$.pending.id') IS NOT NULL ORDER BY json_extract(data,'$.pending.at') LIMIT 100").all()
+    const rows=await db.prepare("SELECT uid,json_extract(data,'$.pending') AS job FROM winvex_v2 WHERE json_extract(data,'$.pending.id') IS NOT NULL AND coalesce(json_extract(data,'$.pending.auto'),0)=0 ORDER BY json_extract(data,'$.pending.at') LIMIT 100").all()
     return {jobs:rows.results.map(r=>({uid:r.uid,...JSON.parse(r.job)}))}
   }
   for(let n=0;n<5;n++){
@@ -32,7 +52,20 @@ export async function processJob(db,c){
     if(!row)return {ok:false}
     const s=JSON.parse(row.data), p=s.pending
     if(!p||p.id!==c.id||p.amount!==c.amount)return {ok:false}
-    if(c.op==='claim'&&p.status==='queued'){
+    if(!!p.auto!==(c.auto===true))return {ok:false}
+    if(c.op==='autoClaim'&&p.auto){
+      const now=Date.now()
+      if(p.status==='queued'){
+        if(now-p.at>120000)return {ok:false}
+      }else if(p.status!=='processing'||!(p.retryAt<=now)||!(p.attempts<3)||now-p.at>=600000)return {ok:false}
+      p.status='processing'
+      p.attempts=(p.attempts||0)+1
+      p.retryAt=now+45000
+      s.version++
+    }else if(c.op==='autoReject'&&p.auto&&
+      (p.status==='queued'||(p.status==='processing'&&p.attempts===1&&c.first===true))){
+      finish(s,c.empty===true?'empty':'rejected')
+    }else if(c.op==='claim'&&!p.auto&&p.status==='queued'){
       p.status='processing'
       s.version++
     }else if(c.op==='paid'&&p.status==='processing'&&typeof c.tx==='string'&&c.tx.trim()){
@@ -42,7 +75,7 @@ export async function processJob(db,c){
       finish(s,'cancelled')
     }else return {ok:false}
     const write=await db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(JSON.stringify(s),c.uid,row.data).run()
-    if(write.meta.changes)return {ok:true}
+    if(write.meta.changes)return {ok:true,attempt:p.attempts}
   }
   return {ok:false}
 }

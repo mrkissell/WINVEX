@@ -262,8 +262,8 @@ main::-webkit-scrollbar{display:none}
 <div id="withdrawForm">
 <label for="amount">Сумма в FC · целое число от 1</label>
 <div class="row"><input id="amount" type="text" inputmode="numeric" placeholder="0" autocomplete="off"><button id="maximum">Максимум</button></div>
-<small>Сумма резервируется сразу. Владелец сервиса вручную подтверждает перевод на ваш Telegram ID.</small>
-<button class="cta" id="withdraw">Создать заявку</button>
+<small>Перевод на ваш Telegram ID выполняется автоматически после проверки казны.</small>
+<button class="cta" id="withdraw">Вывести в FoxCoin</button>
 </div>
 <p id="withdrawNotice" role="status"></p>
 <button id="cancelWithdrawal" hidden>Отменить и вернуть на баланс</button>
@@ -548,11 +548,18 @@ function draw(){
     $('withdrawForm').hidden=!!pending
     $('withdraw').disabled=!!g||Number(state.score)<1
     $('cancelWithdrawal').hidden=pending?.status!=='queued'
-    $('withdrawNotice').textContent=pending?pending.amount+' FC · '+(pending.status==='queued'?'Ждёт подтверждения':'Обрабатывается. Не отправляйте повторно.'):(g?'Сначала завершите игру.':Number(state.score)<1?'Для вывода нужен минимум 1 FC.':'')
+    const last=state.withdrawals?.[0]
+    const message=last?.status==='empty'?'Казна сейчас пуста. Сумма возвращена на баланс.':
+      last?.status==='rejected'?'FoxCoin недоступен или отклонил перевод. Сумма возвращена на баланс.':
+      last?.status==='paid'?'Переведено '+last.amount+' FC в FoxCoin.':''
+    $('withdrawNotice').textContent=pending?pending.amount+' FC · '+(pending.status==='queued'?
+      pending.auto?'Проверяем казну…':'Старая заявка на ручной вывод':
+      pending.attempts>=3?'Проверяем результат перевода. Обратитесь к владельцу.':'Перевод обрабатывается. Не повторяйте вывод.'):
+      g?'Сначала завершите игру.':message||(Number(state.score)<1?'Для вывода нужен минимум 1 FC.':'')
     $('withdrawHistory').replaceChildren()
     for(const w of state.withdrawals||[]){
       const item=document.createElement('p')
-      item.textContent=new Date(w.finished).toLocaleString('ru')+' · '+w.amount+' FC · '+(w.status==='paid'?'Выплачено':'Возвращено на баланс')
+      item.textContent=new Date(w.finished).toLocaleString('ru')+' · '+w.amount+' FC · '+(w.status==='paid'?'Выплачено':w.status==='empty'?'Казна сейчас пуста · возврат':'Возвращено на баланс')
       $('withdrawHistory').append(item)
     }
   }
@@ -914,8 +921,8 @@ $('withdraw').onclick=async()=>{
     alert('Введите целое число от 1 до '+Math.floor(Number(state.score))+' FC.')
     return
   }
-  if(!confirm('Зарезервировать '+amount+' FC для вывода в FoxCoin на ID '+state.uid+'?'))return
-  await api('withdraw',undefined,{amount})
+  if(!confirm('Вывести '+amount+' FC в FoxCoin на ваш ID '+state.uid+'? Перевод выполняется автоматически.'))return
+  await api('withdraw',undefined,{amount,auto:true})
   if(state.pending)$('amount').value=''
   if($('notice').textContent)alert($('notice').textContent)
 }
@@ -956,7 +963,8 @@ async function boot(){
   }
   await api()
   setInterval(()=>{if(!document.hidden&&state?.game?.kind==='crash'&&!busy)api()},350)
-  setInterval(()=>{if(!document.hidden&&state?.game?.kind!=='crash'&&!busy)api()},5000)
+  setInterval(()=>{if(!document.hidden&&state?.game?.kind!=='crash'&&!busy&&!state?.pending?.auto)api()},5000)
+  setInterval(()=>{if(!document.hidden&&state?.pending?.auto&&state.game?.kind!=='crash'&&!busy)api()},2000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)api()})
 }
 boot().catch(()=>$('notice').textContent='Сервер недоступен. Обновите страницу.')

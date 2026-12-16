@@ -461,3 +461,57 @@ test('pause button sends independent request even when busy and only confirms su
   assert.equal(fields.crash.checked,false)
   assert.match(get('pauseStatus').textContent,/Пауза подтверждена/)
 })
+import {settle} from './auto-payout.mjs'
+import {autoOnline} from './withdrawals.js'
+test('automatic withdrawals: isolated queue, empty treasury, timeout, duplicate, settlement',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const wrap=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:wrap,...wrap()}
+  }}
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const read=()=>JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data)
+  const write=s=>db.prepare('INSERT OR REPLACE INTO winvex_v2 VALUES(42,?)').run(JSON.stringify(s))
+  const queue=(op,job,extra)=>processJob(d1,{...job,...extra,auto:true,op,at:Date.now()})
+  const start=async()=>{
+    const s={version:0,score:12000000,practice:{score:300000000}}
+    reserve(s,{action:'withdraw',amount:10,version:0,auto:true})
+    write(s)
+    return (await queue('autoList')).jobs[0]
+  }
+  assert.equal(await autoOnline(d1),false)
+  const job=await start()
+  assert.equal(await autoOnline(d1),true)
+  assert.equal((await processJob(d1,{op:'list'})).jobs.length,0)
+  let sent=0
+  const send=async()=>{sent++;return 'receipt'}
+  await settle(job,queue,'test',async()=>9,send)
+  assert.equal(sent,0)
+  assert.equal(read().score,12000000)
+  assert.equal(read().withdrawals[0].status,'empty')
+  const j=await start()
+  await Promise.all([settle(j,queue,'test',async()=>10,send),settle(j,queue,'test',async()=>10,send)])
+  assert.equal(sent,1)
+  assert.equal(read().score,2000000)
+  assert.equal(read().withdrawals[0].status,'paid')
+  assert.equal(read().practice.score,300000000)
+  const cancelled=await start()
+  const user=read()
+  reserve(user,{action:'cancelWithdrawal',id:cancelled.id,version:user.version})
+  write(user)
+  await settle(cancelled,queue,'test',async()=>99,send)
+  assert.equal(sent,1)
+  const timeout=await start()
+  await assert.rejects(settle(timeout,queue,'test',async()=>11,async()=>{throw Error('timeout')}))
+  assert.equal(read().pending.status,'processing')
+  assert.equal(read().score,2000000)
+  assert.equal((await queue('autoList')).jobs.length,0)
+  const retry=read()
+  retry.pending.retryAt=0
+  write(retry)
+  await settle((await queue('autoList')).jobs[0],queue,'test',async()=>0,async r=>{assert.equal(r.id,timeout.id);return 'tx'})
+  assert.equal(read().withdrawals[0].tx,'tx')
+  assert.equal(read().score,2000000)
+})
