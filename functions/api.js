@@ -1,3 +1,4 @@
+import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
 import {play} from '../games.js'
 import {dashboard,save} from '../management.js'
@@ -51,8 +52,9 @@ export async function onRequestPost({request,env}){
     const raw=await request.text()
     if(raw.length>16384)return reply({},400)
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
-    const adminAction=['admin','ban','grantTest','scenario','rates','setRate'].includes(c.action)
+    const adminAction=['admin','ban','grantTest','scenario','rates','setRate','treasury'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&uid!==OWNER))return reply({},403)
+    if(c.action==='treasury')return reply({treasury:await readTreasury(db),now:Date.now()})
     if(['rates','setRate'].includes(c.action))return reply(await ratesPanel(db,c))
     if(adminAction)return reply(await dashboard(db,c,OWNER))
     const user=JSON.parse(new URLSearchParams(c.auth).get('user'))

@@ -119,9 +119,21 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 .rateBox .row button{min-width:42px}
 #stats .rateBox .cta{padding:12px}
 #rateInfo{color:#b1bad6;font-size:13px}
+#treasury{margin-top:13px;background:#15251f;border:1px solid #30533e;border-radius:16px;padding:11px 14px}
+#treasury b{color:#adff67;font-size:20px;font-variant-numeric:tabular-nums}
+#treasury small{color:#bed3c9}
+#treasury.stale b,#treasury.stale small{color:#ffca82}
+#treasury button{padding:8px 10px;font-size:13px;background:#284135}
+#treasury .row{flex-wrap:wrap}
+#treasury[hidden]{display:none}
 </style>
 <main>
 <header><div>WIN<span>VEX</span></div><div id="score">•••</div></header>
+<aside id="treasury" hidden>
+<div class="row"><div>Казна FoxCoin · <b id="cashTotal">—</b></div><button id="refreshCash">Обновить</button></div>
+<small id="cashTime" role="status"></small>
+<small id="cashNote" hidden>Поступления увеличивают казну, выплаты уменьшают её после перевода в FoxCoin. Ставки и заявки на вывод меняют только внутренние балансы.</small>
+</aside>
 <p id="notice"></p>
 <div id="app" hidden>
 <nav><button id="games" class="on">Игры</button><button id="wallet">Кошелёк</button><button id="admin" hidden>Админ</button></nav>
@@ -285,11 +297,38 @@ function drawOdds(){
   note.textContent=label+' · Следующий кристалл ≈ '+factor.toFixed(3)+'×'+(factor<1?' · Меньше ставки':'')
 }
 $('mineChoice').onchange=()=>{if(state)drawOdds()}
+let treasuryLoading=false,treasuryStarted=false,treasuryData=null,treasuryAge=0
+function showTreasury(){
+  const stale=!treasuryData||performance.now()-treasuryAge>65000
+  $('treasury').classList.toggle('stale',stale)
+  $('cashTotal').textContent=treasuryData?money(treasuryData.balance)+' FC':'—'
+  $('cashTime').textContent=treasuryData?
+    (stale?'Данные устарели · ':'')+'На удержании '+money(treasuryData.hold)+' FC · '+new Date(treasuryData.stamp).toLocaleString('ru'):
+    'Ожидание сверки с FoxCoin'
+}
+async function refreshTreasury(){
+  if(treasuryLoading||!state?.admin||document.hidden)return
+  treasuryLoading=true
+  $('refreshCash').disabled=true
+  try{
+    const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'treasury',auth:tg?.initData||''})})
+    if(!res.ok)throw Error()
+    const data=await res.json()
+    treasuryData=data.treasury
+    treasuryAge=performance.now()-Math.max(0,data.now-(treasuryData?.stamp||0))
+    showTreasury()
+  }catch{
+    showTreasury()
+    $('cashTime').textContent='Не удалось обновить · '+$('cashTime').textContent
+    $('treasury').classList.add('stale')
+  }finally{treasuryLoading=false;$('refreshCash').disabled=false}
+}
+$('refreshCash').onclick=refreshTreasury
 function draw(){
   $('app').hidden=false
   const g=state.game, flying=mode==='crash'
   const testing=testMode&&page==='games'
-  $('score').textContent=testing?'Тест · '+state.testScore+' FC':(state.demo?'Демо · ':'')+state.score+' FC'
+  $('score').textContent=testing?'Тест · '+state.testScore+' FC':(state.demo?'Демо · ':state.admin?'Личный · ':'')+state.score+' FC'
   $('bankChoice').hidden=state.testScore===undefined
   $('realBank').classList.toggle('on',!testMode)
   $('practiceBank').classList.toggle('on',testMode)
@@ -303,6 +342,14 @@ function draw(){
   $('realBank').textContent='Основной · '+state.score
   $('practiceBank').textContent='Тест · '+(state.testScore||0)
   $('admin').hidden=!state.admin
+  $('treasury').hidden=!state.admin||state.demo||!state.rates
+  $('cashNote').hidden=page!=='admin'
+  if(!$('treasury').hidden&&!treasuryStarted){
+    treasuryStarted=true
+    refreshTreasury()
+    setInterval(refreshTreasury,15000)
+    document.addEventListener('visibilitychange',refreshTreasury)
+  }
   $('space').hidden=!flying
   $('board').hidden=flying
   for(const k of ['crash','mines']){
@@ -478,7 +525,7 @@ function showAdmin(data){
   offset=data.offset
   const n=data.counts
   $('summary').replaceChildren()
-  for(const [label,num] of [['Игроки',n.n],['В игре',n.active],['Пополнено',money(n.total/1e6)+' FC']]){
+  for(const [label,num] of [['Игроки',n.n],['В игре',n.active],['Зачислено игрокам',money(n.total/1e6)+' FC']]){
     const box=make('div')
     box.append(make('small','',label),make('b','',num))
     $('summary').append(box)

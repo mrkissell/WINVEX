@@ -22,6 +22,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   assert.equal((await send('grantTest')).status,403)
   assert.equal((await send('scenario')).status,403)
   assert.equal((await send('rates')).status,403)
+  assert.equal((await send('treasury')).status,403)
   assert.equal((await send('setRate')).status,403)
   assert.equal((await (await send('view')).json()).score,'12.25')
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.checked',0)")
@@ -317,4 +318,26 @@ test('separate global rates, frozen rounds, settings conflicts and real settleme
   play(auto,{action:'view'},95000)
   assert.equal(auto.score,10000000)
   assert.equal(auto.game,null)
+})
+import {writeTreasury,readTreasury} from './treasury.js'
+test('treasury snapshots replace previous balance once, reject foreign and stale updates',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  const d1={prepare(sql){
+    const q=db.prepare(sql)
+    return {first:()=>q.get(),run:()=>q.run(),bind:(...args)=>({run:()=>q.run(...args)})}
+  }}
+  assert.equal(await readTreasury(d1),null)
+  const at=Date.now()-3000
+  const base={at,service:'64a9c1b9030d',balance:100,hold:0}
+  assert.ok(!await writeTreasury(d1,{...base,service:'other'}))
+  assert.ok(await writeTreasury(d1,base))
+  const deposit={...base,at:at+1000,balance:150}
+  assert.ok(await writeTreasury(d1,deposit))
+  assert.ok(await writeTreasury(d1,deposit))
+  assert.equal((await readTreasury(d1)).balance,150)
+  assert.ok(await writeTreasury(d1,{...base,at:at+2000,balance:125.5,hold:2}))
+  assert.ok(!await writeTreasury(d1,deposit))
+  assert.equal((await readTreasury(d1)).balance,125.5)
+  assert.equal((await readTreasury(d1)).hold,2)
 })
