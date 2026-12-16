@@ -17,6 +17,21 @@ export function multiplier(size,bombs,n){
   return Number(a/b)
 }
 export function play(s,c,now,event={}){
+  // Keep practice rounds out of the payout wallet, even for legacy clients.
+  const test=!!s.practice?.game||(!s.game&&c.test===true)
+  if(!test)return round(s,c,now,event)
+  const bank=s.practice??={score:0}
+  const local={score:bank.score,game:bank.game,banned:s.banned,version:s.version}
+  const visible=round(local,c,now,event)
+  bank.score=local.score
+  bank.game=local.game||null
+  s.version=local.version
+  if(local.result!==undefined)s.result=local.result?'Тест · '+local.result:''
+  if(local.lastRound)s.lastRound=local.lastRound
+  if(event.round)event.test=true
+  return visible?{...visible,test:true}:null
+}
+function round(s,c,now,event={}){
   const valid=s.version===c.version, a=c.action
   if(!s.game&&valid&&['crash','mines'].includes(a)){
     if(s.banned){event.error='Новые ставки заблокированы.';return null}

@@ -82,6 +82,13 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 #stats .controls button{flex:1}
 #summary{font-size:13px}
 #action{touch-action:manipulation}
+#bankChoice{margin-bottom:10px}
+#bankChoice button{padding:8px;font-size:13px}
+#bankChoice #practiceBank.on{color:#23163a;background:#ccb1ff}
+#testNote{color:#ccb1ff}
+#stats .grant{display:flex;gap:6px;margin:8px 0}
+.grant input{padding:9px}
+.grant button{white-space:nowrap}
 </style>
 <main>
 <header><div>WIN<span>VEX</span></div><div id="score">•••</div></header>
@@ -89,6 +96,8 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 <div id="app" hidden>
 <nav><button id="games" class="on">Игры</button><button id="wallet">Кошелёк</button><button id="admin" hidden>Админ</button></nav>
 <section id="play">
+<div id="bankChoice" class="tabs" hidden><button id="realBank">Основной</button><button id="practiceBank">Тестовый</button></div>
+<p id="testNote" hidden>Тестовые FC и выигрыши нельзя вывести.</p>
 <div class="tabs"><button id="crash">🚀 Краш</button><button id="mines">💎 Мины</button></div>
 <div id="space">
 <svg viewBox="0 0 360 270" aria-hidden="true">
@@ -159,9 +168,12 @@ tg?.expand()
 let state, mode='crash', page='games', busy=false, received=0, polling=false
 let flight=0,crashedUntil=0,lockUntil=0,section='players',offset=0,renderedBoard=''
 const money=n=>(Math.round(n*1e6)/1e6).toFixed(6).replace(/\.?0+$/,'')
+let testMode=false
+const balance=()=>Number(testMode?state.testScore:state.score)
 const wager=()=>Number($('stake').value.replace(',','.'))
 function tab(name){
   page=name
+  if(state)draw()
   for(const [key,value] of Object.entries({games:'play',wallet:'funds',admin:'stats'})){
     $(key).classList.toggle('on',key===name)
     $(value).hidden=key!==name
@@ -186,7 +198,11 @@ async function api(action='view',cell,extra={}){
       tab('admin')
       return
     }
-    if(action==='admin'||action==='ban'){showAdmin(next);return}
+    if(['admin','ban','grantTest'].includes(action)){
+      showAdmin(next)
+      if(action==='grantTest')$('summary').textContent='Начислено '+extra.amount+' тестовых FC · ID '+extra.target
+      return
+    }
     const previous=state?.game
     const now=performance.now()
     if(next.game?.kind==='crash'){
@@ -202,7 +218,7 @@ async function api(action='view',cell,extra={}){
     }
     state=next
     received=performance.now()
-    if(state.game)mode=state.game.kind
+    if(state.game){mode=state.game.kind;testMode=!!state.game.test}
     draw()
     
   }catch(e){$('notice').textContent=e.message}
@@ -211,7 +227,15 @@ async function api(action='view',cell,extra={}){
 function draw(){
   $('app').hidden=false
   const g=state.game, flying=mode==='crash'
-  $('score').textContent=(state.demo?'Демо · ':'')+state.score+' FC'
+  const testing=testMode&&page==='games'
+  $('score').textContent=testing?'Тест · '+state.testScore+' FC':(state.demo?'Демо · ':'')+state.score+' FC'
+  $('bankChoice').hidden=state.testScore===undefined
+  $('realBank').classList.toggle('on',!testMode)
+  $('practiceBank').classList.toggle('on',testMode)
+  $('realBank').disabled=$('practiceBank').disabled=!!g
+  $('testNote').hidden=!testMode
+  $('realBank').textContent='Основной · '+state.score
+  $('practiceBank').textContent='Тест · '+(state.testScore||0)
   $('admin').hidden=!state.admin
   $('space').hidden=!flying
   $('board').hidden=flying
@@ -227,8 +251,8 @@ function draw(){
     if(!flying)$('mineChoice').value=g.mines
   }
   $('gain').textContent=flying?'До 10×':((g?.x||100)/100).toFixed(2)+'×'
-  $('action').disabled=g?!flying&&!g.opened.length:state.banned
-  $('action').textContent=!g?(state.banned?'Ставки заблокированы':Number(state.score)>0?'Сделать ставку':'Открыть кошелёк'):$('action').disabled?'Откройте клетку':'Забрать '+money(g.payout)+' FC'
+  $('action').disabled=g?!flying&&!g.opened.length:state.banned||(testMode&&balance()<=0)
+  $('action').textContent=!g?(state.banned?'Ставки заблокированы':balance()>0?(testMode?'Тестовая ставка':'Сделать ставку'):testMode?'Нет тестовых FC':'Открыть кошелёк'):$('action').disabled?'Откройте клетку':'Забрать '+money(g.payout)+' FC'
   $('rules').textContent=flying?'Заберите выигрыш до краша. Коэффициент рассчитывается в момент обработки запроса сервером.':'Открывайте кристаллы или заберите выигрыш. Мина завершает раунд.'
   $('result').textContent=state.result
   const boardKey=JSON.stringify([flying,!!g,g?.size,g?.opened])
@@ -339,7 +363,7 @@ function showAdmin(data){
     item.append(title,detail,info)
     if(data.bets){
       detail.textContent+=' · '+new Date(r.started).toLocaleString('ru')
-      info.textContent=(r.kind==='crash'?'🚀 Краш':'💣 Мины ('+r.mines+')')+' · '+money(r.stake/1e6)+' FC'
+      info.textContent=(r.kind.startsWith('test:')?'Тест · ':'')+(r.kind.endsWith('crash')?'🚀 Краш':'💣 Мины ('+r.mines+')')+' · '+money(r.stake/1e6)+' FC'
       const result=document.createElement('small')
       result.textContent=r.payout===null?'В игре':r.payout===0?'Проигрыш':'Выплата '+money(r.payout/1e6)+' FC · '+r.multiplier/100+'×'
       item.append(result)
@@ -348,6 +372,29 @@ function showAdmin(data){
       const value=document.createElement('strong')
       value.textContent=money(r.score/1e6)+' FC'+(r.held?' · резерв '+r.held:'')
       info.append(value)
+      const grant=document.createElement('form'),input=document.createElement('input'),submit=document.createElement('button')
+      grant.className='grant'
+      const current=document.createElement('small')
+      current.textContent='Тестовый баланс · '+money((r.testScore||0)/1e6)+' FC'
+      input.placeholder='Сумма в FC'
+      input.inputMode='decimal'
+      input.required=true
+      input.maxLength=17
+      submit.textContent='+ Тестовые FC'
+      grant.append(input,submit)
+      item.append(current,grant)
+      grant.onsubmit=e=>{
+        e.preventDefault()
+        const amount=input.value.trim()
+        if(!/^\d{1,10}([.,]\d{1,6})?$/.test(amount)||!(Number(amount.replace(',','.'))>0)){
+          input.focus()
+          $('summary').textContent='Укажите положительную сумму до 6 знаков после запятой.'
+          return
+        }
+        if(!busy&&confirm('Начислить '+amount+' тестовых FC игроку '+title.textContent+' (ID '+r.uid+')?')){
+          api('grantTest',undefined,{section:'players',offset,search:$('query').value,target:r.uid,amount,revision:r.revision||0})
+        }
+      }
       if(r.uid!==state.uid){
         const button=document.createElement('button')
         button.textContent=r.banned?'Разбанить':'Забанить'
@@ -365,20 +412,26 @@ for(const k of ['players','bets'])$(k).onclick=()=>{section=k;loadAdmin()}
 $('lookup').onsubmit=e=>{e.preventDefault();loadAdmin()}
 $('next').onclick=()=>loadAdmin(offset+20)
 $('back').onclick=()=>loadAdmin(Math.max(0,offset-20))
+for(const id of ['realBank','practiceBank'])$(id).onclick=()=>{
+  if(!state||state.game||busy)return
+  testMode=id==='practiceBank'
+  $('stake').value='1'
+  draw()
+}
 $('half').onclick=()=>{$('stake').value=money(Math.floor(wager()*5e5)/1e6)}
-$('double').onclick=()=>{$('stake').value=money(Math.min(Number(state.score),2*wager()))}
-$('allIn').onclick=()=>{$('stake').value=money(Number(state.score))}
+$('double').onclick=()=>{$('stake').value=money(Math.min(balance(),2*wager()))}
+$('allIn').onclick=()=>{$('stake').value=money(balance())}
 $('action').onclick=()=>{
   if(!state||busy)return
   if(state.game)return api('cash')
   if(performance.now()<lockUntil)return
-  if(Number(state.score)<=0)return tab('wallet')
+  if(balance()<=0){if(!testMode)tab('wallet');return}
   const stake=$('stake').value.trim()
-  if(!/^\d{1,10}([.,]\d{1,6})?$/.test(stake)||!(wager()>0&&wager()<=Number(state.score))){
-    $('result').textContent='Укажите сумму от 0,000001 FC до '+state.score+' FC'
+  if(!/^\d{1,10}([.,]\d{1,6})?$/.test(stake)||!(wager()>0&&wager()<=balance())){
+    $('result').textContent='Укажите сумму от 0,000001 FC до '+balance()+' FC'
     return
   }
-  api(mode,undefined,{stake,mines:Number($('mineChoice').value)})
+  api(mode,undefined,{stake,test:testMode,mines:Number($('mineChoice').value)})
 }
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{

@@ -19,6 +19,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   t.mock.method(globalThis,'fetch',async()=>Response.json({status:'ok',data:[row,row,{...row,user_id:7,unique_id:'other'}]}))
   const send=(action,version=0)=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,stake:"10",mines:3})})})
   assert.equal((await send('admin')).status,403)
+  assert.equal((await send('grantTest')).status,403)
   assert.equal((await (await send('view')).json()).score,'12.25')
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.checked',0)")
   assert.equal((await (await send('view')).json()).score,'12.25')
@@ -184,4 +185,38 @@ test('admin search, pagination, bans and atomic bet log',async t=>{
   assert.equal(rows.length,1)
   assert.equal(rows[0].stake,2750000)
   assert.equal(rows[0].payout,0)
+  const grant={action:'grantTest',target:42,amount:'100.50',revision:0,search:'42'}
+  const user=(await dashboard(d1,grant,1)).rows[0]
+  assert.equal(user.testScore,100500000)
+  assert.equal(user.score,12250000)
+  assert.ok((await dashboard(d1,grant,1)).error)
+  const before=read(),player=JSON.parse(before.data),ev={}
+  play(player,{action:'mines',test:true,version:player.version,stake:'50',mines:4},200,ev)
+  assert.ok(await save(d1,42,before,player,ev))
+  assert.equal((await dashboard(d1,{section:'bets'},1)).rows[0].kind,'test:mines')
+  assert.ok((await dashboard(d1,{...grant,revision:1},1)).error)
+  assert.equal(player.score,12250000)
+  assert.equal(player.practice.score,50500000)
+})
+test('test funds never enter the real wallet, including after client mode changes',()=>{
+  const s={version:0,score:2000000,total:2000000,practice:{score:100000000}}
+  const g=play(s,{version:0,action:'mines',stake:'100',mines:24,test:true},0)
+  assert.equal(g.test,true)
+  const safe=Array.from({length:25},(_,i)=>i).find(i=>!s.practice.game.bombs.includes(i))
+  play(s,{version:1,action:'open',cell:safe,test:false},1)
+  assert.equal(s.practice.score,2425000000)
+  assert.equal(s.score,2000000)
+  assert.equal(s.total,2000000)
+  assert.ok(reserve(s,{action:'withdraw',amount:3,version:s.version,test:true}))
+  s.practice.game={kind:'crash',start:0,opened:[],stake:1000000,limit:300}
+  play(s,{version:s.version,action:'cash',test:false},5000)
+  assert.equal(s.practice.score,2426500000)
+  assert.equal(s.score,2000000)
+  s.game={kind:'crash',start:0,opened:[],stake:1000000,limit:300}
+  play(s,{version:s.version,action:'cash',test:true},5000)
+  assert.equal(s.score,3500000)
+  assert.equal(s.practice.score,2426500000)
+  const event={}
+  play(s,{version:s.version,action:'crash',stake:4,test:false},6000,event)
+  assert.ok(event.error)
 })
