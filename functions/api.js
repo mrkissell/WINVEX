@@ -89,6 +89,8 @@ export async function onRequestPost({request,env}){
         if(error)return reply({error})
       }
       if(s.username!==username)s.username=username
+      if(!s.game&&!s.practice?.game&&c.test!==true&&['crash','mines'].includes(c.action))
+        return reply({error:'Новые ставки на FC приостановлены. Доступен тестовый баланс.'})
       const event={}
       const rates={crash:row.crash,mines:row.mines}
       if(['crash','mines'].includes(c.action)&&c.rate!==rates[c.action]){
