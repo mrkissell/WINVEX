@@ -54,6 +54,14 @@ async function priceLegacy(db){
 }
 export async function riskPanel(db,c){
   await setupRisk(db)
+  if(c.action==='pauseAll'){
+    // Atomically disable only new real bets, independent of the open editor.
+    const row=await db.prepare(`UPDATE winvex_limits
+      SET config=json_set(config,'$.crash.enabled',json('false'),'$.mines.enabled',json('false')),
+          revision=revision+1 WHERE id=1 RETURNING revision,config`).first()
+    if(!row)throw Error('Limits unavailable')
+    return {paused:true,revision:row.revision,config:JSON.parse(row.config)}
+  }
   if(c.action==='setRisk'){
     const config={reserve:parseStake(c.reserve)}
     if(!config.reserve||!Number.isSafeInteger(c.revision))return {error:'Укажите положительный минимальный резерв.'}

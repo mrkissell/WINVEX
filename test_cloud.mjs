@@ -26,6 +26,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   assert.equal((await send('setRate')).status,403)
   assert.equal((await send('risk')).status,403)
   assert.equal((await send('setRisk')).status,403)
+  assert.equal((await send('pauseAll')).status,403)
   assert.equal((await (await send('view')).json()).score,'12.25')
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.checked',0)")
   assert.equal((await (await send('view')).json()).score,'12.25')
@@ -394,6 +395,19 @@ test('real exposure is locked across users, pending withdrawals and stale snapsh
   db.prepare("UPDATE winvex_v2 SET data=json_set(data,'$.lastPaid',?) WHERE uid=1").run(stamp)
   assert.equal(await tryBet(2),false)
   assert.ok((await capacity(d1)).reason)
+  const paused=await riskPanel(d1,{action:'pauseAll',revision:1,reserve:'',mines:{stake:0}})
+  assert.equal(paused.paused,true)
+  assert.equal(paused.config.mines.enabled,false)
+  assert.equal(paused.config.crash.enabled,false)
+  assert.equal(paused.config.crash.stake,1e6)
+  assert.equal(paused.config.mines.payout,3e6)
+  assert.equal(paused.config.reserve,10e6)
+  assert.ok((await riskPanel(d1,{...change,revision:2})).error)
+  const again=await riskPanel(d1,{action:'pauseAll'})
+  assert.deepEqual(again.config,paused.config)
+  const saved=(await capacity(d1)).config
+  assert.deepEqual(saved,paused.config)
+  assert.equal(JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=1').get().data).game.stake,1e6)
 })
 test('early cashout boundaries, per-game pause, stale revision and isolated test mode',()=>{
   const limits={revision:3,crash:{enabled:true,stake:1e6,payout:3e6},mines:{enabled:false,stake:1e6,payout:3e6}}
@@ -422,4 +436,28 @@ test('early cashout boundaries, per-game pause, stale revision and isolated test
     if(!s.game.bombs.includes(i))play(s,{action:'open',cell:i,version:s.version},200)
   }
   assert.equal(s.score,7e6+game.exposure)
+})
+test('pause button sends independent request even when busy and only confirms success after response',async()=>{
+  const code=readFileSync('public/index.html','utf8').split('<script>')[1].split('</script>')[0]
+  const nodes={},get=id=>nodes[id]??={classList:{toggle(){},remove(){},add(){}},append(){},replaceChildren(){}}
+  const fields={crash:{checked:true},mines:{checked:true}}
+  get('riskConfig').elements={namedItem:key=>fields[key]}
+  const context=vm.createContext({document:{getElementById:get,addEventListener(){},createElement:()=>({append(){}})},
+    window:{},location:{protocol:'file:'},requestAnimationFrame(){},setInterval(){},setTimeout,clearTimeout,AbortController})
+  vm.runInContext(code,context)
+  vm.runInContext("riskData={revision:1,config:{}};state={};busy=true",context)
+  context.fetch=async()=>new Response(null,{status:403})
+  await get('pauseAll').onclick()
+  assert.match(get('pauseStatus').textContent,/Telegram/)
+  assert.equal(fields.mines.checked,true)
+  let action
+  context.fetch=async(url,opts)=>{
+    action=JSON.parse(opts.body).action
+    return Response.json({paused:true,revision:7,config:{reserve:10e6,crash:{enabled:false},mines:{enabled:false}}})
+  }
+  await get('pauseAll').onclick()
+  assert.equal(action,'pauseAll')
+  assert.equal(fields.mines.checked,false)
+  assert.equal(fields.crash.checked,false)
+  assert.match(get('pauseStatus').textContent,/Пауза подтверждена/)
 })

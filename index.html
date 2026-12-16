@@ -122,7 +122,10 @@ nav .on .icon{filter:drop-shadow(0 0 5px #fff6)}
 .grant button{white-space:nowrap}
 .drawer h3{margin-top:13px}
 .danger,.bad,#pauseAll{color:#ffc1b8}
-#pauseAll{width:100%;margin:12px 0;background:#352929}
+#pauseAll{width:100%;margin:12px 0 0;background:#482b30}
+#pauseAll.paused{background:#303133;color:white}
+#pauseStatus{font-size:14px;margin:7px 0 16px;color:#ddd}
+#pauseStatus.bad{color:#ffc1b8}
 #riskBoard .row{margin:7px 0}
 #riskConfig label{display:block;flex:1;min-width:0;font-size:13px;color:#ccc}
 #riskConfig input{margin-top:7px}
@@ -273,7 +276,8 @@ main::-webkit-scrollbar{display:none}
 <div class="controls adminTabs"><button id="players">Игроки</button><button id="bets">Ставки</button><button id="rates">RTP</button><button id="risk">Риски</button></div>
 <div id="riskPanel" hidden>
 <div id="riskBoard"></div>
-<button id="pauseAll">Пауза обеих игр на реальные FC</button>
+<button id="pauseAll" type="button">Приостановить обе игры на реальные FC</button>
+<p id="pauseStatus" role="status" aria-live="polite"></p>
 <form id="riskConfig"></form>
 </div>
 <div id="ratePanel" hidden></div>
@@ -326,8 +330,9 @@ async function api(action='view',cell,extra={}){
       throw Error(next.error)
     }
     if(action==='risk'||action==='setRisk'){
+      if(pausing||next.risk.revision<(riskData?.revision||0))return
       showRisk(next.risk)
-      if(action==='setRisk')$('notice').textContent='Лимиты для новых ставок сохранены.'
+      if(action==='setRisk')$('pauseStatus').textContent='Сохранено. '+$('pauseStatus').textContent
       return
     }
     if(action==='rates'||action==='setRate'){
@@ -369,7 +374,13 @@ async function api(action='view',cell,extra={}){
     if(state.game){$('intro').hidden=true;mode=state.game.kind;testMode=!!state.game.test}
     draw()
     
-  }catch(e){$('notice').textContent=e.message}
+  }catch(e){
+    $('notice').textContent=e.message
+    if(action==='setRisk'&&!pausing){
+      $('pauseStatus').classList.add('bad')
+      $('pauseStatus').textContent=e.message
+    }
+  }
   finally{if(poll)polling=false;else busy=false}
 }
 function maxStake(){
@@ -619,7 +630,7 @@ function riskSummary(r){
     box.append(line)
   }
   const enabled=['crash','mines'].filter(k=>r.config[k].enabled).map(k=>k==='crash'?'Краш':'Мины')
-  box.append(make('p',r.reason?'bad':'',r.reason?'Автопауза · '+r.reason:enabled.length?'Разрешено: '+enabled.join(', '):'Обе игры на паузе.'))
+  box.append(make('p',r.reason?'bad':'',!enabled.length?'Обе игры на паузе.':r.reason?'Автопауза · '+r.reason:'Разрешено: '+enabled.join(', ')))
   box.append(make('small','',r.stamp?'Сверка казны · '+new Date(r.stamp).toLocaleString('ru'):'Сверка ещё не выполнена'))
   const refresh=make('button','','Обновить расчёт')
   refresh.onclick=()=>api('risk')
@@ -635,6 +646,7 @@ function showRisk(r){
   riskData=r
   state.limits={revision:r.revision,crash:r.config.crash,mines:r.config.mines}
   riskSummary(r)
+  pauseState(r.config)
   const form=$('riskConfig')
   form.replaceChildren()
   function field(label,value,key){
@@ -656,15 +668,51 @@ function showRisk(r){
   form.append(make('button','cta','Сохранить лимиты'))
 }
 $('risk').onclick=()=>api('risk')
-$('pauseAll').onclick=()=>{
-  if(!busy&&riskData){
-    const {revision,config}=riskData
-    const disabled=k=>({enabled:false,stake:money(config[k].stake/1e6),payout:money(config[k].payout/1e6)})
-    api('setRisk',undefined,{revision,reserve:money(config.reserve/1e6),crash:disabled('crash'),mines:disabled('mines')})
+let pausing=false
+function pauseState(config){
+  const paused=!config.crash.enabled&&!config.mines.enabled
+  const button=$('pauseAll')
+  button.classList.toggle('paused',paused)
+  button.textContent=paused?'Обе игры на паузе · проверить':'Приостановить обе игры на реальные FC'
+  $('pauseStatus').classList.remove('bad')
+  $('pauseStatus').textContent=paused?'Для запуска отметьте нужные игры ниже и сохраните лимиты.':'Пауза остановит только новые реальные ставки.'
+}
+$('pauseAll').onclick=async()=>{
+  if(pausing||!riskData)return
+  const button=$('pauseAll'),status=$('pauseStatus')
+  pausing=true
+  button.disabled=true
+  button.textContent='Останавливаем приём ставок…'
+  status.textContent='Ждём подтверждения сервера…'
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),12000)
+  try{
+    const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+      signal:controller.signal,body:JSON.stringify({action:'pauseAll',auth:tg?.initData||''})})
+    if(res.status===403)throw Error('Заново откройте WINVEX через Telegram и повторите нажатие.')
+    if(!res.ok)throw Error('Не удалось подтвердить паузу. Нажмите ещё раз.')
+    const data=await res.json()
+    if(!data.paused||data.config?.crash?.enabled!==false||data.config?.mines?.enabled!==false)
+      throw Error('Нет подтверждения. Перезапустите WINVEX и повторите нажатие.')
+    riskData={...riskData,revision:data.revision,config:data.config}
+    state.limits={revision:data.revision,crash:data.config.crash,mines:data.config.mines}
+    for(const k of ['crash','mines'])$('riskConfig').elements.namedItem(k).checked=false
+    riskSummary(riskData)
+    pauseState(data.config)
+    status.textContent='Пауза подтверждена. Новые реальные ставки отключены. Для запуска отметьте игры ниже и сохраните лимиты.'
+  }catch(e){
+    button.textContent='Повторить паузу'
+    status.classList.add('bad')
+    status.textContent=e.name==='AbortError'||e instanceof TypeError?'Нет связи с сервером. Пауза не подтверждена. Повторите нажатие.':e.message
+  }finally{
+    clearTimeout(timer)
+    button.disabled=false
+    pausing=false
   }
 }
 $('riskConfig').onsubmit=e=>{
   e.preventDefault()
+  if(pausing)return
   const data=new FormData(e.currentTarget)
   const rule=k=>({enabled:data.has(k),stake:data.get(k+'Stake'),payout:data.get(k+'Payout')})
   if(!busy&&confirm('Применить лимиты ко всем новым ставкам?'))api('setRisk',undefined,{revision:riskData.revision,reserve:data.get('reserve'),crash:rule('crash'),mines:rule('mines')})
