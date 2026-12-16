@@ -17,13 +17,16 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const auth=new URLSearchParams({auth_date,user,hash}).toString()
   const row={user_id:42,service_id:'64a9c1b9030d',unique_id:'pay',side:'to_service',sum:12.25,created_at:new Date(Date.now()+1000).toISOString()}
   t.mock.method(globalThis,'fetch',async()=>Response.json({status:'ok',data:[row,row,{...row,user_id:7,unique_id:'other'}]}))
-  const send=(action,version=0)=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,stake:"10",mines:3})})})
+  const send=(action,version=0,rate=60)=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,rate,stake:"10",mines:3})})})
   assert.equal((await send('admin')).status,403)
   assert.equal((await send('grantTest')).status,403)
   assert.equal((await send('scenario')).status,403)
+  assert.equal((await send('rates')).status,403)
+  assert.equal((await send('setRate')).status,403)
   assert.equal((await (await send('view')).json()).score,'12.25')
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.checked',0)")
   assert.equal((await (await send('view')).json()).score,'12.25')
+  assert.ok((await (await send('mines',0,97)).json()).error)
   for(let i=0;i<2;i++){
     const state=await (await send('mines')).json()
     assert.equal(state.score,'2.25')
@@ -175,6 +178,7 @@ test('admin search, pagination, bans and atomic bet log',async t=>{
   assert.equal((await ban(true)).rows[0].banned,1)
   assert.equal((await ban(false)).rows[0].banned,0)
   const read=()=>db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get()
+  await setupRates(d1)
   const row=read(),s=JSON.parse(row.data),event={}
   play(s,{action:'mines',version:0,stake:'2.75',mines:4},100,event)
   assert.ok(await save(d1,42,row,s,event))
@@ -212,18 +216,18 @@ test('test funds never enter the real wallet, including after client mode change
   assert.equal(g.test,true)
   const safe=Array.from({length:25},(_,i)=>i).find(i=>!s.practice.game.bombs.includes(i))
   play(s,{version:1,action:'open',cell:safe,test:false},1)
-  assert.equal(s.practice.score,2425000000)
+  assert.equal(s.practice.score,1500000000)
   assert.equal(s.score,2000000)
   assert.equal(s.total,2000000)
   assert.ok(reserve(s,{action:'withdraw',amount:3,version:s.version,test:true}))
   s.practice.game={kind:'crash',start:0,opened:[],stake:1000000,limit:300}
   play(s,{version:s.version,action:'cash',test:false},5000)
-  assert.equal(s.practice.score,2426500000)
+  assert.equal(s.practice.score,1501500000)
   assert.equal(s.score,2000000)
   s.game={kind:'crash',start:0,opened:[],stake:1000000,limit:300}
   play(s,{version:s.version,action:'cash',test:true},5000)
   assert.equal(s.score,3500000)
-  assert.equal(s.practice.score,2426500000)
+  assert.equal(s.practice.score,1501500000)
   const event={}
   play(s,{version:s.version,action:'crash',stake:4,test:false},6000,event)
   assert.ok(event.error)
@@ -255,4 +259,62 @@ test('visible presets are independent, one-shot and restricted to practice',()=>
     assert.equal(s.game.scenario,undefined)
     assert.equal(s.practice.scenarios.mines,choice)
   }
+})
+import {ratesPanel,setupRates} from './rates.js'
+import {crashLimit,mineQuote} from './games.js'
+test('RTP expectation for all mine layouts and all crash thresholds',()=>{
+  for(const rate of [1,40,60,95,100]){
+    for(let bombs=1;bombs<=24;bombs++){
+      let chance=1
+      for(let n=1;n<=25-bombs;n++){
+        chance*=(26-bombs-n)/(26-n)
+        const q=mineQuote(25,bombs,n,rate,1e6)
+        assert.ok(Math.abs(q.payout*chance/1e6-rate/100)<0.00000101)
+      }
+    }
+    for(let x=100;x<=1000;x++){
+      const last=Math.floor(rate*1e6/x)
+      assert.ok(crashLimit(rate,last)>x)
+      if(last<1e6)assert.ok(crashLimit(rate,last+1)<=x)
+      assert.ok(Math.abs(x/100*last/1e6-rate/100)<0.0000101)
+    }
+  }
+})
+test('separate global rates, frozen rounds, settings conflicts and real settlement stats',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const bound=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:bound,...bound()}
+  },batch:qs=>qs.map(q=>q.run())}
+  const panel=async c=>(await ratesPanel(d1,c||{})).rates
+  const [crash,mines]=await panel()
+  assert.deepEqual([crash.rate,mines.rate],[60,60])
+  const update={action:'setRate',kind:'mines',rate:48,revision:mines.id}
+  const s={score:1e6,version:0}
+  const row={data:JSON.stringify(s)}
+  db.prepare('INSERT INTO winvex_v2 VALUES(1,?)').run(row.data)
+  const ev={}
+  play(s,{action:'mines',mines:24,stake:1,version:0},Date.now(),ev)
+  const next=await panel(update)
+  assert.deepEqual(next.map(r=>r.rate),[60,48])
+  assert.ok((await ratesPanel(d1,update)).error)
+  assert.equal(await save(d1,1,row,s,{...ev,start:true}),false)
+  assert.equal(db.prepare('SELECT data FROM winvex_v2').get().data,row.data)
+  const cell=Array.from({length:25},(_,i)=>i).find(i=>!s.game.bombs.includes(i))
+  play(s,{action:'open',cell,version:1},Date.now(),{},{mines:48})
+  assert.equal(s.score,15e6)
+  const insert=db.prepare('INSERT INTO winvex_bets(id,kind,started,stake,payout) VALUES(?,?,?,?,?)')
+  insert.run('a','mines',Date.now(),1e6,500000)
+  insert.run('b','test:mines',Date.now(),1e6,1e6)
+  insert.run('c','mines',Date.now(),1e6,null)
+  const metrics=(await panel())[1]
+  assert.equal(metrics.rounds,1)
+  assert.equal(metrics.paid,500000)
+  const auto={score:0,version:1,game:{kind:'crash',rtp:60,stake:1000000,start:0,limit:1001,opened:[]}}
+  play(auto,{action:'view'},95000)
+  assert.equal(auto.score,10000000)
+  assert.equal(auto.game,null)
 })

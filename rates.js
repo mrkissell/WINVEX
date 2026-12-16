@@ -1,0 +1,29 @@
+import {ensure} from './management.js'
+
+let initialized
+export async function setupRates(db){
+  if(initialized===db)return
+  await db.prepare('CREATE TABLE IF NOT EXISTS winvex_rates(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,rate INTEGER NOT NULL CHECK(rate BETWEEN 1 AND 100),since INTEGER NOT NULL)').run()
+  const now=Date.now()
+  await db.prepare("INSERT OR IGNORE INTO winvex_rates(id,kind,rate,since) VALUES(1,'crash',60,?),(2,'mines',60,?)").bind(now,now).run()
+  initialized=db
+}
+export async function ratesPanel(db,c){
+  await setupRates(db)
+  await ensure(db)
+  if(c.action==='setRate'){
+    if(!['mines','crash'].includes(c.kind)||!Number.isInteger(c.rate)||c.rate<1||c.rate>100||!Number.isSafeInteger(c.revision))
+      return {error:'Укажите целый процент от 1 до 100.'}
+    const result=await db.prepare(`INSERT INTO winvex_rates(kind,rate,since)
+      SELECT ?,?,? WHERE (SELECT max(id) FROM winvex_rates WHERE kind=?)=?`)
+      .bind(c.kind,c.rate,Date.now(),c.kind,c.revision).run()
+    if(!result.meta.changes)return {error:'Настройки уже обновлены. Откройте RTP заново.'}
+  }
+  const {results}=await db.prepare(`SELECT r.id,r.kind,r.rate,r.since,count(b.id) rounds,
+      total(b.stake) stakes,total(b.payout) paid
+    FROM winvex_rates r LEFT JOIN winvex_bets b
+      ON b.kind=r.kind AND b.started>=r.since AND b.payout IS NOT NULL
+    WHERE r.id IN (SELECT max(id) FROM winvex_rates GROUP BY kind)
+    GROUP BY r.id ORDER BY r.kind`).all()
+  return {rates:results}
+}

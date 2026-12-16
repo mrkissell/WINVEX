@@ -111,6 +111,14 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 #stats .drawer h3{margin:13px 0 3px;font-size:15px}
 #pager[hidden]{display:none}
 #lookup button{flex:none!important}
+#odds{display:block;color:#c7ceeb;margin:10px 0;font-size:13px}
+#stats .rateBox{padding:16px;margin-bottom:12px}
+#stats .rateBox h3{font-size:17px;margin:0}
+#stats .rateBox output{font-size:22px;color:#adff67;font-weight:750}
+.rateBox input[type=range]{padding:0;accent-color:#adff67}
+.rateBox .row button{min-width:42px}
+#stats .rateBox .cta{padding:12px}
+#rateInfo{color:#b1bad6;font-size:13px}
 </style>
 <main>
 <header><div>WIN<span>VEX</span></div><div id="score">•••</div></header>
@@ -149,6 +157,7 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 <input id="stake" value="1" inputmode="decimal" maxlength="17" autocomplete="off">
 <select aria-label="Количество мин" id="mineChoice" hidden><option value="1" >1 мина</option><option value="2" >2 мины</option><option value="3" selected>3 мины</option><option value="4" >4 мины</option><option value="5" >5 мин</option><option value="6" >6 мин</option><option value="7" >7 мин</option><option value="8" >8 мин</option><option value="9" >9 мин</option><option value="10" >10 мин</option><option value="11" >11 мин</option><option value="12" >12 мин</option><option value="13" >13 мин</option><option value="14" >14 мин</option><option value="15" >15 мин</option><option value="16" >16 мин</option><option value="17" >17 мин</option><option value="18" >18 мин</option><option value="19" >19 мин</option><option value="20" >20 мин</option><option value="21" >21 мина</option><option value="22" >22 мины</option><option value="23" >23 мины</option><option value="24" >24 мины</option></select>
 <button id="half">½</button><button id="double">×2</button><button id="allIn">Все</button></div>
+<small id="odds" hidden></small>
 <button class="cta" id="action"></button>
 <p id="result"></p><small id="rules"></small>
 </div>
@@ -177,7 +186,8 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 </section>
 <section id="stats" class="panel" hidden>
 <div id="summary"></div>
-<div class="controls"><button id="players">Игроки</button><button id="bets">Все ставки</button></div>
+<div class="controls"><button id="players">Игроки</button><button id="bets">Ставки</button><button id="rates">RTP</button></div>
+<div id="ratePanel" hidden></div>
 <form id="lookup" class="controls"><input type="search" id="query" placeholder="@username или ID" maxlength="64"><button>Найти</button></form>
 <div id="records"></div><div class="controls" id="pager"><button id="back">Назад</button><button id="next">Далее</button></div>
 </section>
@@ -213,9 +223,18 @@ async function api(action='view',cell,extra={}){
       body:JSON.stringify({action,cell,...extra,version:state?.version,auth:tg?.initData||''})})
     if(!response.ok)throw Error(response.status===403?'Откройте приложение заново через Telegram':'Запрос не выполнен. Проверьте подключение и повторите.')
     const next=await response.json()
-    if(next.error)throw Error(next.error)
+    if(next.error){
+      if(next.rates&&state){state.rates=next.rates;draw()}
+      throw Error(next.error)
+    }
+    if(action==='rates'||action==='setRate'){
+      showRates(next.rates)
+      if(action==='setRate')$('notice').textContent=(extra.kind==='mines'?'Мины':'Краш')+' · RTP '+extra.rate+'% для новых раундов'
+      return
+    }
     if(poll&&(busy||next.version<state.version))return
     if(action==='admin'&&next.stats){
+      $('rates').hidden=true
       $('summary').textContent='Игроков: '+next.stats[0]+' · Активные раунды: '+next.stats[1]
       tab('admin')
       return
@@ -249,6 +268,23 @@ async function api(action='view',cell,extra={}){
   }catch(e){$('notice').textContent=e.message}
   finally{if(poll)polling=false;else busy=false}
 }
+function drawOdds(){
+  const g=state.game,rate=g?.rtp??state.rates?.[mode]
+  const note=$('odds')
+  note.hidden=!rate
+  if(!rate)return
+  const scripted=testMode&&(g?g.scenario:state.scenarios?.[mode])
+  const label=scripted&&scripted!=='normal'?'Тестовый сценарий':('RTP '+rate+'%')
+  if(mode==='crash'){
+    note.textContent=label+(scripted&&scripted!=='normal'?'':' · Мгновенный краш '+(100-rate)+'% · Автовыплата на 10×')
+    return
+  }
+  const size=g?.size||25, mines=g?.mines||Number($('mineChoice').value)
+  let factor=rate/100
+  for(let i=0;i<=(g?.opened.length||0);i++)factor*=(size-i)/(size-mines-i)
+  note.textContent=label+' · Следующий кристалл ≈ '+factor.toFixed(3)+'×'+(factor<1?' · Меньше ставки':'')
+}
+$('mineChoice').onchange=()=>{if(state)drawOdds()}
 function draw(){
   $('app').hidden=false
   const g=state.game, flying=mode==='crash'
@@ -280,10 +316,11 @@ function draw(){
     $('stake').value=money(g.stake)
     if(!flying)$('mineChoice').value=g.mines
   }
-  $('gain').textContent=flying?'До 10×':((g?.x||100)/100).toFixed(2)+'×'
+  $('gain').textContent=flying?'До 10×':g?.opened.length?'≈ '+(g.payout/g.stake).toFixed(3)+'×':'Поле 5×5'
   $('action').disabled=g?!flying&&!g.opened.length:state.banned||(testMode&&balance()<=0)
   $('action').textContent=!g?(state.banned?'Ставки заблокированы':balance()>0?(testMode?'Тестовая ставка':'Сделать ставку'):testMode?'Нет тестовых FC':'Открыть кошелёк'):$('action').disabled?'Откройте клетку':'Забрать '+money(g.payout)+' FC'
   $('rules').textContent=flying?'Заберите выигрыш до краша. Коэффициент рассчитывается в момент обработки запроса сервером.':'Открывайте кристаллы или заберите выигрыш. Мина завершает раунд.'
+  drawOdds()
   $('result').textContent=state.result
   const boardKey=JSON.stringify([flying,!!g,g?.size,g?.opened])
   if(!flying&&boardKey!==renderedBoard){
@@ -381,7 +418,62 @@ function make(tag,cls='',text=''){
 function loadAdmin(start=0,extra={}){
   api(extra.target?'ban':'admin',undefined,{section,search:$('query').value,offset:start,...extra})
 }
+function rateVisibility(active){
+  $('ratePanel').hidden=!active
+  $('rates').classList.toggle('on',active)
+  for(const id of ['summary','lookup','records'])$(id).hidden=active
+  if(active){
+    $('pager').hidden=true
+    for(const id of ['players','bets'])$(id).classList.remove('on')
+  }
+}
+function showRates(rows){
+  tab('admin')
+  rateVisibility(true)
+  const panel=$('ratePanel')
+  panel.replaceChildren()
+  const info=make('p','','Общий RTP для всех игроков. Изменения действуют только на новые ставки. Процент означает среднюю долю возврата на длинной дистанции.')
+  info.id='rateInfo'
+  panel.append(info)
+  for(const r of rows){
+    const name=r.kind==='crash'?'🚀 Краш':'💣 Мины'
+    if(state.rates)state.rates[r.kind]=r.rate
+    const box=make('article','rateBox'),top=make('div','row'),out=make('output')
+    top.append(make('h3','',name),out)
+    const line=make('div','row'),slider=make('input'),less=make('button','','−'),more=make('button','', '+')
+    slider.type='range'
+    slider.min=1;slider.max=100;slider.step=1;slider.value=r.rate
+    slider.setAttribute('aria-label','RTP '+name)
+    const save=make('button','cta'),hint=make('small')
+    const update=()=>{
+      const rate=Number(slider.value)
+      out.textContent=rate+'%'
+      save.disabled=rate===r.rate
+      save.textContent=save.disabled?'Действует '+rate+'%':'Установить '+rate+'% для всех'
+      hint.textContent=r.kind==='crash'?'Мгновенный краш · '+(100-rate)+'%':'Первый кристалл при 3 минах ≈ '+(rate/88).toFixed(3)+'×'
+    }
+    slider.oninput=update
+    less.onclick=()=>{slider.stepDown();update()}
+    more.onclick=()=>{slider.stepUp();update()}
+    save.onclick=()=>{
+      const rate=Number(slider.value)
+      if(!busy&&confirm(name+' · Изменить RTP с '+r.rate+'% на '+rate+'% для всех новых ставок?')){
+        api('setRate',undefined,{rate,kind:r.kind,revision:r.id})
+      }
+    }
+    update()
+    line.append(less,slider,more)
+    const actual=r.stakes?(100*r.paid/r.stakes).toFixed(2)+'%':'нет ставок'
+    box.append(top,make('small','','Сейчас '+r.rate+'% · с '+new Date(r.since).toLocaleString('ru')),line,hint,save,
+      make('p','','Фактический возврат · '+actual),
+      make('small','','Завершено: '+r.rounds+' · Ставки: '+money(r.stakes/1e6)+' FC · Выплаты: '+money(r.paid/1e6)+' FC'))
+    panel.append(box)
+  }
+  panel.append(make('small','','Статистика с последнего изменения каждой игры. Тестовые и открытые раунды исключены. Выплаты округляются вниз до 0,000001 FC.'))
+}
+$('rates').onclick=()=>api('rates')
 function showAdmin(data){
+  rateVisibility(false)
   tab('admin')
   offset=data.offset
   const n=data.counts
@@ -511,7 +603,7 @@ $('action').onclick=()=>{
     $('result').textContent='Укажите сумму от 0,000001 FC до '+balance()+' FC'
     return
   }
-  api(mode,undefined,{stake,test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
+  api(mode,undefined,{stake,rate:state.rates?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
 }
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{

@@ -10,16 +10,25 @@ function random(n){
   do{v=crypto.getRandomValues(new Uint32Array(1))[0]}while(v>=Math.floor(2**32/n)*n)
   return v%n
 }
-export function multiplier(size,bombs,n){
-  if(!n)return 100
-  let a=97n,b=1n
+// Inverse probability of n safe picks, scaled by the selected return.
+// Keep the rational value until rounding the payout to micro-FC.
+export function mineQuote(size,bombs,n,rtp,stake){
+  if(!n)return {x:100,payout:stake}
+  let a=BigInt(rtp),b=1n
   for(let i=0;i<n;i++){a*=BigInt(size-i);b*=BigInt(size-bombs-i)}
-  return Number(a/b)
+  return {x:Number(a/b),payout:Number(BigInt(stake)*a/(100n*b))}
 }
-export function play(s,c,now,event={}){
+export function multiplier(size,bombs,n,rtp=60){
+  return mineQuote(size,bombs,n,rtp,0).x
+}
+// At x hundredths of a multiplier the player survives iff roll*x <= rtp*1e6.
+export function crashLimit(rtp,roll){
+  return Math.max(100,Math.min(1001,1+Math.floor(rtp*1000000/roll)))
+}
+export function play(s,c,now,event={},rates={mines:60,crash:60}){
   // Keep practice rounds out of the payout wallet, even for legacy clients.
   const test=!!s.practice?.game||(!s.game&&c.test===true)
-  if(!test)return round(s,c,now,event)
+  if(!test)return round(s,c,now,event,'normal',rates)
   const bank=s.practice??={score:0}
   const local={score:bank.score,game:bank.game,banned:s.banned,version:s.version}
   const starting=!bank.game&&['crash','mines'].includes(c.action)&&c.version===s.version
@@ -28,7 +37,7 @@ export function play(s,c,now,event={}){
     event.error='Тестовый сценарий изменился. Обновите игру и проверьте условия.'
     return null
   }
-  const visible=round(local,c,now,event,preset)
+  const visible=round(local,c,now,event,preset,rates)
   if(starting&&event.round&&bank.scenarios)delete bank.scenarios[c.action]
   bank.score=local.score
   bank.game=local.game||null
@@ -38,7 +47,7 @@ export function play(s,c,now,event={}){
   if(event.round)event.test=true
   return visible?{...visible,test:true,scenario:local.game?.scenario||'normal'}:null
 }
-function round(s,c,now,event={},preset='normal'){
+function round(s,c,now,event,preset,rates){
   const valid=s.version===c.version, a=c.action
   if(!s.game&&valid&&['crash','mines'].includes(a)){
     if(s.banned){event.error='Новые ставки заблокированы.';return null}
@@ -48,16 +57,18 @@ function round(s,c,now,event={},preset='normal'){
     if(a==='mines'&&(!Number.isInteger(mines)||mines<1||mines>24)){
       event.error='Выберите от 1 до 24 мин.';return null
     }
-    const max=a==='crash'?1000:multiplier(25,mines,25-mines)
-    if(!Number.isSafeInteger(s.score-stake+Number(BigInt(stake)*BigInt(max)/100n))){
+    const rtp=rates[a]
+    if(!Number.isInteger(rtp)||rtp<1||rtp>100)throw Error('Invalid RTP')
+    const max=a==='crash'?stake*10:mineQuote(25,mines,25-mines,rtp,stake).payout
+    if(!Number.isSafeInteger(s.score-stake+max)){
       event.error='Уменьшите ставку или измените число мин.';return null
     }
     s.score-=stake
     s.result=''
     s.version++
-    const g=s.game={id:crypto.randomUUID(),stake,kind:a,start:now,opened:[]}
+    const g=s.game={id:crypto.randomUUID(),rtp,stake,kind:a,start:now,opened:[]}
     if(preset!=='normal')g.scenario=preset
-    if(a==='crash')g.limit=['120','200','500'].includes(preset)?Number(preset):Math.max(100,Math.min(1000,Math.floor(97000000/(1+random(1000000)))))
+    if(a==='crash')g.limit=['120','200','500'].includes(preset)?Number(preset):crashLimit(rtp,1+random(1000000))
     else{
       g.size=25
       g.bombs=[]
@@ -67,6 +78,7 @@ function round(s,c,now,event={},preset='normal'){
       }
     }
     event.round=g
+    event.start=true
   }
   const g=s.game
   if(!g)return null
@@ -85,15 +97,17 @@ function round(s,c,now,event={},preset='normal'){
     if(!lost){g.opened.push(i);s.version++}
   }
   const n=g.opened.length,elapsed=Math.max(0,now-g.start)
-  const x=flying?100+Math.floor(elapsed/100):multiplier(size,g.bombs.length,n)
+  const rtp=g.rtp??97
+  const quote=flying?null:mineQuote(size,g.bombs.length,n,rtp,stake)
+  const x=flying?Math.min(g.rtp?1000:Infinity,100+Math.floor(elapsed/100)):quote.x
   if(flying)lost=x>=g.limit
-  const payout=lost?0:Number(BigInt(stake)*BigInt(x)/100n)
+  const payout=lost?0:!flying&&g.rtp?quote.payout:Number(BigInt(stake)*BigInt(x)/100n)
   if(lost)s.result=(flying?'Краш на '+(g.limit/100).toFixed(2)+'×':'Мина')+' · −'+stake/UNIT+' FC'
-  else if((!flying&&n===size-g.bombs.length)||(valid&&a==='cash'&&(flying||n))){
+  else if((flying&&g.rtp&&x===1000)||(!flying&&n===size-g.bombs.length)||(valid&&a==='cash'&&(flying||n))){
     if(!Number.isSafeInteger(s.score+payout))throw Error('Balance overflow')
     s.score+=payout
     s.result='Забрали '+payout/UNIT+' FC при '+(x/100).toFixed(2)+'×'
-  }else return {kind:g.kind,x,opened:g.opened,size,mines:g.bombs?.length,stake:stake/UNIT,elapsed,payout:payout/UNIT}
+  }else return {kind:g.kind,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:stake/UNIT,elapsed,payout:payout/UNIT}
   event.round=g
   event.payout=payout
   event.x=lost&&flying?g.limit:x

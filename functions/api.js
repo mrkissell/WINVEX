@@ -1,3 +1,4 @@
+import {setupRates,ratesPanel} from '../rates.js'
 import {play} from '../games.js'
 import {dashboard,save} from '../management.js'
 import {reserve} from '../withdrawals.js'
@@ -50,15 +51,21 @@ export async function onRequestPost({request,env}){
     const raw=await request.text()
     if(raw.length>16384)return reply({},400)
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
-    const adminAction=['admin','ban','grantTest','scenario'].includes(c.action)
+    const adminAction=['admin','ban','grantTest','scenario','rates','setRate'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&uid!==OWNER))return reply({},403)
+    if(['rates','setRate'].includes(c.action))return reply(await ratesPanel(db,c))
     if(adminAction)return reply(await dashboard(db,c,OWNER))
     const user=JSON.parse(new URLSearchParams(c.auth).get('user'))
     const username=typeof user.username==='string'?user.username.slice(0,64):''
     const now=Date.now()
     const q=(sql,...args)=>db.prepare(sql).bind(...args)
+    await setupRates(db)
+    const userRow=()=>q(`SELECT data,
+      (SELECT rate FROM winvex_rates WHERE kind='crash' ORDER BY id DESC LIMIT 1) crash,
+      (SELECT rate FROM winvex_rates WHERE kind='mines' ORDER BY id DESC LIMIT 1) mines
+      FROM winvex_v2 WHERE uid=?`,uid).first()
     let row
-    try{row=await q('SELECT data FROM winvex_v2 WHERE uid=?',uid).first()}
+    try{row=await userRow()}
     catch(e){
       if(!String(e).includes('no such table'))throw e
       await db.prepare('CREATE TABLE IF NOT EXISTS winvex_v2(uid INTEGER PRIMARY KEY,data TEXT NOT NULL)').run()
@@ -73,7 +80,7 @@ export async function onRequestPost({request,env}){
       relay=!!heartbeat&&Math.abs(Date.now()-heartbeat.stamp)<65000
     }catch(e){if(!String(e).includes('no such table'))throw e}
     for(let retry=0;retry<4;retry++){
-      if(!row)row=await q('SELECT data FROM winvex_v2 WHERE uid=?',uid).first()
+      if(!row)row=await userRow()
       let s=JSON.parse(row.data)
       if(['withdraw','cancelWithdrawal'].includes(c.action)){
         const error=reserve(s,c)
@@ -81,7 +88,11 @@ export async function onRequestPost({request,env}){
       }
       if(s.username!==username)s.username=username
       const event={}
-      const game=play(s,c,now,event)
+      const rates={crash:row.crash,mines:row.mines}
+      if(['crash','mines'].includes(c.action)&&c.rate!==rates[c.action]){
+        return reply({error:'RTP изменился. Проверьте новый процент и повторите ставку. Если значение не видно, перезапустите приложение.',rates})
+      }
+      const game=play(s,c,now,event,rates)
       if(event.error)return reply({error:event.error})
       const manual=c.action==='sync'
       const interval=s.issue==='limit'?60000:manual?5000:s.ok?15000:60000
@@ -92,7 +103,7 @@ export async function onRequestPost({request,env}){
         s.checked=Date.now()
       }
       if(!await save(db,uid,row,s,event)){row=null;continue}
-      return reply({scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:uid===OWNER,version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      return reply({rates,scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:uid===OWNER,version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }
