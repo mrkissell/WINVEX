@@ -1,3 +1,4 @@
+import {processJob} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
 const pub={kty:'EC',crv:'P-256',x:'8sKf18c7-P2fUMZ06miI4RAV62QKFRVT2qICUvbL7J8',y:'VCsp2dgm4GnTJn2bj8149OF31UilwpmIOGe1mTvy3fs'}
 export async function onRequestPost({request,env}){
@@ -10,8 +11,11 @@ export async function onRequestPost({request,env}){
     const sig=Uint8Array.from(atob(request.headers.get('X-Receipt-Signature')),c=>c.charCodeAt(0))
     const key=await crypto.subtle.importKey('jwk',pub,{name:'ECDSA',namedCurve:'P-256'},false,['verify'])
     if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig,new TextEncoder().encode(raw)))return reject()
-    const {at,records}=JSON.parse(raw)
-    if(!Number.isSafeInteger(at)||Math.abs(Date.now()-at)>90000||!Array.isArray(records))return reject()
+    const payload=JSON.parse(raw)
+    const {at,records}=payload
+    if(!Number.isSafeInteger(at)||Math.abs(Date.now()-at)>90000)return reject()
+    if(payload.purpose==='withdrawal')return Response.json(await processJob(db,payload))
+    if(!Array.isArray(records))return reject()
     let credited=0, registered=0
     for(const uid of new Set(records.map(r=>r.user_id))){
       for(let tries=0;tries<5;tries++){

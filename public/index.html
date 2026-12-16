@@ -38,6 +38,8 @@ h1{font-size:34px;margin:8px 0}
 h2{font-size:20px;margin:0 0 12px}
 #notice{color:#ffca82}
 [hidden]{display:none!important}
+#amount{width:100%;min-width:0;font:inherit;font-size:18px;border-radius:14px;background:#090b13;color:white;padding:14px;border:1px solid #414963}
+#withdrawNotice{color:#ffca82}
 </style>
 <main>
 <header><div>WIN<span>VEX</span></div><div id="score">•••</div></header>
@@ -73,14 +75,27 @@ h2{font-size:20px;margin:0 0 12px}
 <button class="cta" id="action"></button>
 <p id="result"></p><small id="rules"></small>
 </div>
-<p>Ставка списывается сразу. При проигрыше она сгорает. Выигрыш остаётся в WINVEX. Вывода в FoxCoin нет.</p>
+<p>Ставка списывается сразу. При проигрыше она сгорает. Выигрыш остаётся в WINVEX. Вывод целых FC доступен в кошельке после подтверждения владельцем сервиса.</p>
 </section>
 <section id="funds" hidden>
 <small id="user"></small>
 <div class="panel"><small>Всего пополнено</small><h1 id="total"></h1>
-<p>FC поступают сервису WINVEX. Вывод недоступен. Баланс можно потратить только в играх.</p>
+<p>FC поступают сервису WINVEX.</p>
 <a id="pay" class="cta" href="https://t.me/foxcoingame_bot/app?startapp=service_64a9c1b9030d">Пополнить через FoxCoin ↗</a>
 <p id="help"></p><button id="sync">Обновить баланс</button></div>
+<div class="panel" id="withdrawPanel" hidden>
+<h2>Вывод в FoxCoin</h2>
+<p id="available"></p>
+<div id="withdrawForm">
+<label for="amount">Сумма в FC · целое число от 1</label>
+<div class="row"><input id="amount" type="text" inputmode="numeric" placeholder="0" autocomplete="off"><button id="maximum">Максимум</button></div>
+<small>Сумма резервируется сразу. Владелец сервиса вручную подтверждает перевод на ваш Telegram ID.</small>
+<button class="cta" id="withdraw">Создать заявку</button>
+</div>
+<p id="withdrawNotice" role="status"></p>
+<button id="cancelWithdrawal" hidden>Отменить и вернуть на баланс</button>
+<div id="withdrawHistory"></div>
+</div>
 <div class="panel"><h2>Последние пополнения</h2><div id="history"></div></div>
 </section>
 <section id="stats" class="panel" hidden></section>
@@ -98,7 +113,7 @@ function tab(name){
     $(value).hidden=key!==name
   }
 }
-async function api(action='view',cell){
+async function api(action='view',cell,extra={}){
   const poll=action==='view'&&!!state
   if(busy||(poll&&polling))return
   if(poll)polling=true
@@ -106,7 +121,7 @@ async function api(action='view',cell){
   $('notice').textContent=''
   try{
     const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action,cell,version:state?.version,auth:tg?.initData||''})})
+      body:JSON.stringify({action,cell,...extra,version:state?.version,auth:tg?.initData||''})})
     if(!response.ok)throw Error(response.status===403?'Откройте приложение заново через Telegram':'Запрос не выполнен. Проверьте подключение и повторите.')
     const next=await response.json()
     if(next.error)throw Error(next.error)
@@ -162,6 +177,21 @@ function draw(){
   }
   $('user').textContent=state.demo?'Локальный предпросмотр':'Telegram ID · '+state.uid
   $('total').textContent=state.total+' FC'
+  $('withdrawPanel').hidden=!state.canWithdraw
+  if(state.canWithdraw){
+    const pending=state.pending
+    $('available').textContent='Доступно '+state.score+' FC · ID '+state.uid
+    $('withdrawForm').hidden=!!pending
+    $('withdraw').disabled=!!g||Number(state.score)<1
+    $('cancelWithdrawal').hidden=pending?.status!=='queued'
+    $('withdrawNotice').textContent=pending?pending.amount+' FC · '+(pending.status==='queued'?'Ждёт подтверждения':'Обрабатывается. Не отправляйте повторно.'):(g?'Сначала завершите игру.':Number(state.score)<1?'Для вывода нужен минимум 1 FC.':'')
+    $('withdrawHistory').replaceChildren()
+    for(const w of state.withdrawals||[]){
+      const item=document.createElement('p')
+      item.textContent=new Date(w.finished).toLocaleString('ru')+' · '+w.amount+' FC · '+(w.status==='paid'?'Выплачено':'Возвращено на баланс')
+      $('withdrawHistory').append(item)
+    }
+  }
   $('pay').hidden=state.demo
   $('sync').disabled=state.demo
   const reason={
@@ -196,7 +226,26 @@ function animate(t){
 for(const key of ['games','wallet'])$(key).onclick=()=>tab(key)
 for(const key of ['crash','mines'])$(key).onclick=()=>{mode=key;draw()}
 $('admin').onclick=()=>api('admin')
-$('action').onclick=()=>{if(!state.game&&Number(state.score)<10)return tab('wallet');if(!state.game&&!state.demo&&!confirm('Списать 10 FC с баланса WINVEX? Ставку можно потерять. Вывод недоступен.'))return;api(state.game?'cash':mode)}
+$('action').onclick=()=>{if(!state.game&&Number(state.score)<10)return tab('wallet');if(!state.game&&!state.demo&&!confirm('Списать 10 FC с баланса WINVEX? Ставку можно потерять.'))return;api(state.game?'cash':mode)}
+$('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
+$('withdraw').onclick=async()=>{
+  if(busy||state.pending)return
+  const raw=$('amount').value.trim(), amount=Number(raw)
+  if(!/^[1-9][0-9]*$/.test(raw)||!Number.isSafeInteger(amount)||amount>Number(state.score)){
+    alert('Введите целое число от 1 до '+Math.floor(Number(state.score))+' FC.')
+    return
+  }
+  if(!confirm('Зарезервировать '+amount+' FC для вывода в FoxCoin на ID '+state.uid+'?'))return
+  await api('withdraw',undefined,{amount})
+  if(state.pending)$('amount').value=''
+  if($('notice').textContent)alert($('notice').textContent)
+}
+$('cancelWithdrawal').onclick=async()=>{
+  if(!busy&&state.pending&&confirm('Вернуть '+state.pending.amount+' FC на баланс WINVEX?')){
+    await api('cancelWithdrawal',undefined,{id:state.pending.id})
+    if($('notice').textContent)alert($('notice').textContent)
+  }
+}
 $('sync').onclick=async()=>{
   if(busy)return
   $('sync').textContent='Проверяем…'

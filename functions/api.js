@@ -1,3 +1,4 @@
+import {reserve} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
 const OWNER=8716738710, SERVICE='64a9c1b9030d', UNIT=1000000
 const bytes=s=>new TextEncoder().encode(s)
@@ -109,6 +110,10 @@ export async function onRequestPost({request,env}){
     for(let retry=0;retry<4;retry++){
       if(!row)row=await q('SELECT data FROM winvex_v2 WHERE uid=?',uid).first()
       let s=JSON.parse(row.data)
+      if(['withdraw','cancelWithdrawal'].includes(c.action)){
+        const error=reserve(s,c)
+        if(error)return reply({error})
+      }
       const game=play(s,c,Date.now())
       const manual=c.action==='sync'
       const interval=s.issue==='limit'?60000:manual?5000:s.ok?15000:60000
@@ -128,7 +133,7 @@ export async function onRequestPost({request,env}){
         const r=await db.prepare("SELECT count(*) n,count(json_extract(data,'$.game')) active,sum(json_array_length(data,'$.receipts')) payments,sum(json_extract(data,'$.total')) total FROM winvex_v2").first()
         stats=[r.n,r.active,r.payments,r.total/UNIT]
       }
-      return reply({uid,admin:uid===OWNER,stats,version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      return reply({pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:uid===OWNER,stats,version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

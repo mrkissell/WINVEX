@@ -67,3 +67,50 @@ test('signed receipt batch, duplicate, tamper and wrong service',{skip:!process.
   assert.equal((await (await send(body)).json()).credited,0)
   assert.equal(JSON.parse(db.prepare('SELECT data FROM winvex_v2').get().data).score,10000000)
 })
+import {reserve,processJob} from './withdrawals.js'
+import {transfer} from './transfer.mjs'
+test('withdrawal validation, cancellation, claim and settlement',async t=>{
+  const s={score:12500000,version:0}
+  const cmd={action:'withdraw',version:0,amount:12}
+  for(const amount of [0,-1,1.1,13,'10',null])assert.ok(reserve(s,{...cmd,amount}))
+  assert.equal(reserve(s,cmd),undefined)
+  assert.equal(s.score,500000)
+  assert.ok(reserve(s,cmd))
+  assert.ok(reserve(s,{action:'cancelWithdrawal',version:1,id:'wrong'}))
+  assert.equal(reserve(s,{action:'cancelWithdrawal',version:1,id:s.pending.id}),undefined)
+  assert.equal(s.score,12500000)
+  reserve(s,{...cmd,version:2})
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(42,JSON.stringify(s))
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}},all:()=>({results:stmt.all()})}
+  }}
+  const [job]=(await processJob(d1,{op:'list'})).jobs
+  assert.equal(job.uid,42)
+  const run=op=>processJob(d1,{...job,op,tx:'out-1'})
+  assert.ok((await run('claim')).ok)
+  assert.ok(!(await run('claim')).ok)
+  assert.ok(!(await run('decline')).ok)
+  const read=()=>JSON.parse(db.prepare('SELECT data FROM winvex_v2').get().data)
+  assert.ok(reserve(read(),{action:'cancelWithdrawal',version:4,id:job.id}))
+  assert.ok((await run('paid')).ok)
+  assert.ok(!(await run('paid')).ok)
+  assert.equal(read().score,500000)
+  assert.equal(read().withdrawals[0].tx,'out-1')
+})
+test('mock transfer retries preserve payment key and verify recipient',async t=>{
+  const requests=[]
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    requests.push(JSON.parse(opts.body))
+    if(requests.length===1)throw Error('timeout')
+    return Response.json({status:'ok',data:{user_id:requests.length===2?7:42,sum:5,unique_id:'out'}})
+  })
+  const job={uid:42,amount:5,id:'order-123'}
+  await assert.rejects(transfer(job,'test'),/timeout/)
+  await assert.rejects(transfer(job,'test'),/Unconfirmed/)
+  assert.equal(await transfer(job,'test'),'out')
+  for(const req of requests)assert.deepEqual(req,{user_id:42,sum:5,idempotency_key:'winvex-order-123'})
+})

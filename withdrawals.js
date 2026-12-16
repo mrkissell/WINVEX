@@ -1,0 +1,47 @@
+const unit=1000000
+export function reserve(s,c){
+  if(c.version!==s.version)return 'Баланс изменился. Обновите кошелёк.'
+  if(c.action==='cancelWithdrawal'){
+    if(!s.pending||s.pending.id!==c.id||s.pending.status!=='queued')return 'Отмена уже невозможна.'
+    finish(s,'cancelled')
+    return
+  }
+  if(s.pending)return 'Уже есть заявка на вывод.'
+  if(s.game)return 'Сначала завершите игру.'
+  const cost=c.amount*unit
+  if(!Number.isSafeInteger(c.amount)||c.amount<1||!Number.isSafeInteger(cost)||cost>s.score)
+    return 'Введите целую сумму от 1 FC в пределах баланса.'
+  s.score-=cost
+  s.pending={id:crypto.randomUUID(),amount:c.amount,status:'queued',at:Date.now()}
+  s.version++
+}
+function finish(s,status,tx){
+  const p=s.pending
+  if(status==='cancelled')s.score+=p.amount*unit
+  s.withdrawals=[{...p,status,tx,finished:Date.now()},...(s.withdrawals||[])].slice(0,30)
+  delete s.pending
+  s.version++
+}
+export async function processJob(db,c){
+  if(c.op==='list'){
+    const rows=await db.prepare("SELECT uid,json_extract(data,'$.pending') AS job FROM winvex_v2 WHERE json_extract(data,'$.pending.id') IS NOT NULL ORDER BY json_extract(data,'$.pending.at') LIMIT 100").all()
+    return {jobs:rows.results.map(r=>({uid:r.uid,...JSON.parse(r.job)}))}
+  }
+  for(let n=0;n<5;n++){
+    const row=await db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').bind(c.uid).first()
+    if(!row)return {ok:false}
+    const s=JSON.parse(row.data), p=s.pending
+    if(!p||p.id!==c.id||p.amount!==c.amount)return {ok:false}
+    if(c.op==='claim'&&p.status==='queued'){
+      p.status='processing'
+      s.version++
+    }else if(c.op==='paid'&&p.status==='processing'&&typeof c.tx==='string'&&c.tx.trim()){
+      finish(s,'paid',c.tx)
+    }else if(c.op==='decline'&&p.status==='queued'){
+      finish(s,'cancelled')
+    }else return {ok:false}
+    const write=await db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(JSON.stringify(s),c.uid,row.data).run()
+    if(write.meta.changes)return {ok:true}
+  }
+  return {ok:false}
+}
