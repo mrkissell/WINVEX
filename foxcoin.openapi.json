@@ -1,0 +1,629 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "FoxCoin Service API",
+    "version": "3.1.0",
+    "description": "API для сервисов FoxCoin.\n\nАвторизация: `access_key` сервиса.\nКлюч передаётся **только** одним из способов:\n- заголовок `Authorization: Bearer <access_key>` (рекомендуется),\n- заголовок `X-Access-Key: <access_key>` (или устаревший `X-Api-Token`),\n- поле `access_key` в JSON-теле POST-запроса.\n\nПередача ключа в URL (path или query) больше не поддерживается —\nтакие запросы получают `410 Gone`. Ключи в URL попадают в логи прокси,\nисторию браузера и заголовок Referer.\n\nПосле 10 неверных ключей за минуту с одного IP запросы получают `429`\nна 1 минуту.\n\n\nМиграция со старого API: раньше ключ передавался в пути (`/api/service/history/<key>`) или в query (`?access_key=`). Уберите его оттуда и передавайте в заголовке — остальной контракт (параметры, форма ответа) не изменился.\n\n`POST /api/service/transfer`: всегда передавайте уникальный `idempotency_key` — повтор с тем же ключом вернёт исходный перевод, а не оплатит его второй раз."
+  },
+  "servers": [
+    {
+      "url": "https://foxcoin-185-200-243-220.sslip.io"
+    }
+  ],
+  "security": [
+    {
+      "AccessKeyBearer": []
+    },
+    {
+      "AccessKeyHeader": []
+    },
+    {
+      "AccessKeyLegacyHeader": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Service"
+    },
+    {
+      "name": "Users"
+    }
+  ],
+  "paths": {
+    "/api/service/info": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "Информация о сервисе",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceInfoResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Неверный access key"
+          },
+          "410": {
+            "$ref": "#/components/responses/CredentialInUrl"
+          },
+          "429": {
+            "description": "Слишком много неверных попыток"
+          }
+        }
+      }
+    },
+    "/api/service/history": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "История переводов сервиса",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceHistoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Неверный access key"
+          },
+          "410": {
+            "$ref": "#/components/responses/CredentialInUrl"
+          },
+          "429": {
+            "description": "Слишком много неверных попыток"
+          }
+        }
+      }
+    },
+    "/api/service/stat": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "Дневная статистика сервиса",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceStatResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Неверный access key"
+          },
+          "410": {
+            "$ref": "#/components/responses/CredentialInUrl"
+          },
+          "429": {
+            "description": "Слишком много неверных попыток"
+          }
+        }
+      }
+    },
+    "/api/service/maintenance": {
+      "post": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "Переключить режим техработ",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "on"
+                ],
+                "properties": {
+                  "access_key": {
+                    "type": "string",
+                    "description": "Необязательно, если ключ передан в заголовке"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "401": {
+            "description": "Неверный access key"
+          },
+          "410": {
+            "$ref": "#/components/responses/CredentialInUrl"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyBadKeys"
+          }
+        }
+      }
+    },
+    "/api/service/callback": {
+      "post": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "Установить callback URL сервиса",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "callback_url"
+                ],
+                "properties": {
+                  "access_key": {
+                    "type": "string",
+                    "description": "Необязательно, если ключ передан в заголовке"
+                  },
+                  "callback_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 512,
+                    "description": "Только `https://`, публичный хост (не localhost / приватные сети),\nбез логина и пароля в URL. Редиректы при доставке событий не выполняются.\n"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректный callback_url"
+          },
+          "401": {
+            "description": "Неверный access key"
+          },
+          "410": {
+            "$ref": "#/components/responses/CredentialInUrl"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyBadKeys"
+          }
+        }
+      }
+    },
+    "/api/service/transfer": {
+      "post": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "Перевод из баланса сервиса пользователю",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "user_id",
+                  "sum"
+                ],
+                "properties": {
+                  "access_key": {
+                    "type": "string",
+                    "description": "Необязательно, если ключ передан в заголовке"
+                  },
+                  "user_id": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Telegram ID пользователя"
+                  },
+                  "sum": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "description": "Сумма в FC, целое число"
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Необязательный ключ идемпотентности (также принимается заголовок\n`Idempotency-Key`). Повторный запрос с тем же ключом вернёт результат\nпервого перевода вместо повторного списания.\n"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTransferResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный payload или недостаточно средств"
+          },
+          "401": {
+            "description": "Неверный access key"
+          },
+          "403": {
+            "description": "Техработы включены / пользователь заблокирован"
+          },
+          "404": {
+            "description": "Сервис или пользователь не найден"
+          },
+          "410": {
+            "$ref": "#/components/responses/CredentialInUrl"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyBadKeys"
+          }
+        }
+      }
+    },
+    "/api/users/info": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Информация о пользователях",
+        "description": "Возвращает данные пользователей по Telegram ID.\nАвторизация поддерживает `access_key` (новый формат),\nа также legacy-формат `access_token + owner_telegram_id`.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsersInfoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsersInfoResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Неверный ключ доступа"
+          },
+          "410": {
+            "$ref": "#/components/responses/CredentialInUrl"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyBadKeys"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "AccessKeyBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "`Authorization: Bearer <access_key>`"
+      },
+      "AccessKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Access-Key"
+      },
+      "AccessKeyLegacyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Api-Token",
+        "description": "Устаревшее имя заголовка, поддерживается для совместимости. Предпочитайте Authorization: Bearer."
+      }
+    },
+    "schemas": {
+      "ServiceInfoResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "avatar": {
+                "type": "string"
+              },
+              "link": {
+                "type": "string"
+              },
+              "callback_url": {
+                "type": "string"
+              },
+              "owner_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "balance": {
+                "type": "number"
+              },
+              "in_hold": {
+                "type": "number"
+              },
+              "maintenance": {
+                "type": "boolean"
+              },
+              "service_id": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "ServiceHistoryItem": {
+        "type": "object",
+        "properties": {
+          "unique_id": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "to_service",
+              "from_service_to_user"
+            ]
+          },
+          "sum": {
+            "type": "number"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ServiceHistoryResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "next_offset": {
+            "type": "integer",
+            "nullable": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceHistoryItem"
+            }
+          }
+        }
+      },
+      "ServiceStatResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "service_id": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "transactions_in": {
+                "type": "integer"
+              },
+              "transactions_out": {
+                "type": "integer"
+              },
+              "coins_in": {
+                "type": "number"
+              },
+              "coins_out": {
+                "type": "number"
+              },
+              "balance": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "ServiceTransferResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "unique_id": {
+                "type": "string"
+              },
+              "user_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "sum": {
+                "type": "number"
+              },
+              "coins": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "UsersInfoRequest": {
+        "type": "object",
+        "properties": {
+          "access_key": {
+            "type": "string"
+          },
+          "access_token": {
+            "type": "string"
+          },
+          "owner_telegram_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "UsersInfoResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "balance": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "per_click": {
+                      "type": "number"
+                    },
+                    "speed_processors": {
+                      "type": "number"
+                    },
+                    "speed_videocards": {
+                      "type": "number"
+                    },
+                    "passive_income": {
+                      "type": "number"
+                    },
+                    "scam": {
+                      "type": "boolean"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "CredentialInUrl": {
+        "description": "Access key передан в path или query. Уберите его из URL и передайте в заголовке Authorization: Bearer.",
+        "content": {
+          "application/json": {
+            "example": {
+              "status": "error",
+              "error": "Access key in URL is no longer accepted. Send it as \"Authorization: Bearer <key>\" header."
+            }
+          }
+        }
+      },
+      "TooManyBadKeys": {
+        "description": "Более 10 неверных ключей за минуту с одного IP. Повторите через минуту (Retry-After: 60).",
+        "content": {
+          "application/json": {
+            "example": {
+              "status": "error",
+              "error": "Too many failed access key attempts"
+            }
+          }
+        }
+      }
+    }
+  }
+}

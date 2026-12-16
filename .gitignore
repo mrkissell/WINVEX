@@ -1,24 +1,5 @@
-﻿# OS / editor
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-
-# Env / secrets
 .env
-.env.*
-!.env.example
-
-# Node / Python junk (if added later)
-node_modules/
+*.db*
 __pycache__/
-*.pyc
-.venv/
-venv/
-
-# Logs
+cloudflared.exe
 *.log
-
-# Cloudflare / local tooling
-.wrangler/
-.dev.vars

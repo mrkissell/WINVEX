@@ -1,21 +1,217 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WINVEX</title>
-  <meta http-equiv="refresh" content="0; url=./public/" />
-  <script>
-    // GitHub Pages convenience redirect (repo root -> /public)
-    // For production prefer Cloudflare Pages with output directory "public".
-    window.location.replace('./public/' + window.location.search + window.location.hash);
-  </script>
-  <style>
-    body { margin:0; min-height:100vh; display:grid; place-items:center; background:#070708; color:#fff; font-family:Arial,sans-serif; }
-    a { color:#b9a7ff; }
-  </style>
-</head>
-<body>
-  <p>Открываю WINVEX... <a href="./public/">Нажмите здесь</a></p>
-</body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WINVEX</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090b13;color:#f5f6ff;font:15px system-ui,sans-serif}
+main{max-width:510px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px 40px}
+header,nav,.row,.tabs{display:flex;align-items:center;gap:8px}
+header,.row{justify-content:space-between}
+header{font:bold italic 24px Arial;letter-spacing:-1px}
+header span{color:#afff66}
+button,a{font:inherit;font-weight:650;color:inherit;border:0;background:#202439;padding:14px;border-radius:15px;cursor:pointer;text-align:center;text-decoration:none;touch-action:manipulation}
+button:disabled{opacity:.5;cursor:default}
+button:active{transform:scale(.97)}
+#score{font:600 14px system-ui;letter-spacing:0;background:#1b2822;border-radius:24px;padding:9px 14px;color:#b4ff76}
+nav{margin:24px 0 18px;border-bottom:1px solid #282c40}
+nav button{background:none;color:#9398b2;border-radius:0;padding:12px 8px}
+nav .on{color:white;border-bottom:2px solid #aeff68}
+.tabs{background:#141726;padding:5px;border-radius:17px;margin-bottom:14px}
+.tabs button{flex:1;background:none;color:#9ba1bf;padding:11px}
+.tabs .on{background:#32374f;color:white}
+.panel,#space,#board{border:1px solid #30344a;border-radius:24px;overflow:hidden}
+.panel{background:#151827;padding:19px;margin-top:14px}
+#space{position:relative;background:radial-gradient(ellipse at bottom right,#4e3594,transparent 72%),linear-gradient(145deg,#141833,#17122e);aspect-ratio:1.32}
+#space svg{width:100%;height:100%}
+#factor{position:absolute;top:16%;left:7%;font-size:clamp(42px,13vw,68px);letter-spacing:-3px;font-weight:800;font-variant-numeric:tabular-nums}
+#caption{position:absolute;top:8%;left:8%;color:#c1b6ff;font:600 11px system-ui;letter-spacing:2px}
+#ship{filter:drop-shadow(0 0 12px #9585ff);transition:transform .15s linear}
+#board{display:grid;grid-template-columns:repeat(4,1fr);padding:12px;gap:8px;background:#151827}
+#board button{aspect-ratio:1;background:linear-gradient(#353b5a,#262b45);box-shadow:inset 0 -4px #1e2238;color:#7c85a9;font-size:22px;padding:0}
+#board .gem{background:#1a494b;opacity:1}
+small,p{color:#a7acc6;line-height:1.55}
+.cta{display:block;width:100%;margin-top:16px;background:#adff67;color:#101909;padding:17px;font-size:16px}
+h1{font-size:34px;margin:8px 0}
+h2{font-size:20px;margin:0 0 12px}
+#notice{color:#ffca82}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><div>WIN<span>VEX</span></div><div id="score">•••</div></header>
+<p id="notice"></p>
+<div id="app" hidden>
+<nav><button id="games" class="on">Игры</button><button id="wallet">Кошелёк</button><button id="admin" hidden>Админ</button></nav>
+<section id="play">
+<div class="tabs"><button id="crash">🚀 Краш</button><button id="mines">💎 Мины</button></div>
+<div id="space">
+<svg viewBox="0 0 360 270" aria-hidden="true">
+<defs>
+<pattern id="stars" width="97" height="78" patternUnits="userSpaceOnUse"><path fill="#fff" opacity=".5" d="M12 18h2v2h-2zM76 54h1v1h-1zM42 63h2v2h-2zM85 11h1v1h-1z"/></pattern>
+<linearGradient id="trail"><stop stop-color="#8365ff" stop-opacity="0"/><stop offset="1" stop-color="#edb6ff"/></linearGradient>
+</defs>
+<rect width="360" height="270" fill="url(#stars)"/>
+<circle cx="327" cy="317" r="115" fill="#392870" stroke="#8962ed" stroke-width="3"/>
+<path d="M0 260 Q160 245 325 55" stroke="#baaaff" stroke-opacity=".32" stroke-dasharray="4 7" fill="none"/>
+<path id="tail" fill="none" stroke="url(#trail)" stroke-width="6"/>
+<g id="ship"><g transform="rotate(40)">
+<path d="M-9 24Q-17 43 0 66Q17 43 9 24" fill="#ff9466"/>
+<path d="M-6 24L0 50L6 24" fill="#fff2aa"/>
+<path d="M-11-3Q-33 12-27 34L0 20L27 34Q33 12 11-3" fill="#a78aff"/>
+<path d="M0-47Q-27-19-13 25H13Q27-19 0-47" fill="#eeeaff"/>
+<path d="M0-47Q27-19 13 25H0" fill="#b9bcff"/>
+<circle cy="-7" r="11" fill="#292257"/><circle cy="-7" r="7" fill="#71eafa"/>
+</g></g>
+</svg>
+<div id="caption">ПЕРЕД СТАРТОМ</div><div id="factor">1.00×</div>
+</div>
+<div id="board" hidden></div>
+<div class="panel">
+<div class="row"><small>Ставка · 10 FC</small><strong id="gain"></strong></div>
+<button class="cta" id="action"></button>
+<p id="result"></p><small id="rules"></small>
+</div>
+<p>Ставка списывается сразу. При проигрыше она сгорает. Выигрыш остаётся в WINVEX. Вывода в FoxCoin нет.</p>
+</section>
+<section id="funds" hidden>
+<small id="user"></small>
+<div class="panel"><small>Всего пополнено</small><h1 id="total"></h1>
+<p>FC поступают сервису WINVEX. Вывод недоступен. Баланс можно потратить только в играх.</p>
+<button id="pay" class="cta">Пополнить через FoxCoin ↗</button>
+<p id="help"></p><button id="sync">Обновить баланс</button></div>
+<div class="panel"><h2>Последние пополнения</h2><div id="history"></div></div>
+</section>
+<section id="stats" class="panel" hidden></section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id), tg=window.Telegram?.WebApp
+tg?.ready()
+tg?.expand()
+let state, mode='crash', page='games', busy=false, received=0, polling=false
+function tab(name){
+  page=name
+  for(const [key,value] of Object.entries({games:'play',wallet:'funds',admin:'stats'})){
+    $(key).classList.toggle('on',key===name)
+    $(value).hidden=key!==name
+  }
+}
+async function api(action='view',cell){
+  const poll=action==='view'&&!!state
+  if(busy||(poll&&polling))return
+  if(poll)polling=true
+  else busy=true
+  $('notice').textContent=''
+  try{
+    const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action,cell,version:state?.version,auth:tg?.initData||''})})
+    if(!response.ok)throw Error(response.status===403?'Откройте приложение заново через Telegram':'Запрос не выполнен. Проверьте подключение и повторите.')
+    const next=await response.json()
+    if(next.error)throw Error(next.error)
+    if(poll&&(busy||next.version<state.version))return
+    state=next
+    received=performance.now()
+    if(state.game)mode=state.game.kind
+    if(state.stats){
+      $('stats').replaceChildren()
+      state.stats.forEach((number,i)=>{
+        const p=document.createElement('p')
+        p.textContent=['Игроков','Открытых раундов','Пополнений','Всего FC'][i]+' · '+number
+        $('stats').append(p)
+      })
+      tab('admin')
+    }
+    draw()
+    
+  }catch(e){$('notice').textContent=e.message}
+  finally{if(poll)polling=false;else busy=false}
+}
+function draw(){
+  $('app').hidden=false
+  const g=state.game, flying=mode==='crash'
+  $('score').textContent=(state.demo?'Демо · ':'')+state.score+' FC'
+  $('admin').hidden=!state.admin
+  $('space').hidden=!flying
+  $('board').hidden=flying
+  for(const k of ['crash','mines']){
+    $(k).classList.toggle('on',k===mode)
+    $(k).disabled=!!g&&mode!==k
+  }
+  $('caption').textContent=g?'В ПОЛЁТЕ':'ПЕРЕД СТАРТОМ'
+  $('gain').textContent=flying?'До 10×':'3 мины · '+((g?.x||100)/100).toFixed(2)+'×'
+  $('action').disabled=!!g&&!flying&&!g.opened.length
+  $('action').textContent=!g?'Начать за 10 FC':$('action').disabled?'Откройте клетку':'Забрать '+(g.x/10).toFixed(1)+' FC'
+  if(!g&&Number(state.score)<10){
+    $('action').textContent='Открыть кошелёк'
+  }
+  $('rules').textContent=flying?'На временном сервере возможна задержка в несколько секунд. Нажатие может прийти после краша. Возможен мгновенный проигрыш. Расчёт по времени сервера, с точностью до 0,1 FC.':'Ищите кристаллы. Каждый повышает выплату. Мина завершает раунд без выигрыша.'
+  $('result').textContent=state.result
+  if(!flying){
+    $('board').replaceChildren()
+    for(let i=0;i<16;i++){
+      const b=document.createElement('button'), open=g?.opened.includes(i)
+      b.textContent=open?'💎':'✦'
+      b.className=open?'gem':''
+      b.disabled=!g||open
+      b.setAttribute('aria-label','Клетка '+(i+1))
+      b.onclick=()=>api('open',i)
+      $('board').append(b)
+    }
+  }
+  $('user').textContent=state.demo?'Локальный предпросмотр':'Telegram ID · '+state.uid
+  $('total').textContent=state.total+' FC'
+  $('sync').disabled=$('pay').disabled=!state.enabled
+  $('help').textContent=state.enabled?'Поступления проверяются автоматически каждые 15 секунд.':'Сверка с FoxCoin сейчас недоступна.'
+  $('history').textContent=state.payments.length?'':'Пока нет операций'
+  for(const [amount,t] of state.payments){
+    const row=document.createElement('p')
+    row.textContent=new Date(t*1000).toLocaleString('ru')+'   +'+amount+' FC'
+    $('history').append(row)
+  }
+}
+function animate(t){
+  if(mode==='crash'&&page==='games'){
+    const g=state?.game, x=g?Math.min(1000,g.x+Math.max(0,Math.min(6,(t-received)/100))):100
+    const p=g?Math.min(.88,.2+.22*Math.log(x/100)):.75
+    const y=260-30*p-175*p*p+Math.sin(t/340)*3
+    $('ship').setAttribute('transform','translate('+(320*p+5*p*p)+' '+y+')')
+    $('tail').setAttribute('d','M0 260 Q'+(160*p)+' '+(260-15*p)+' '+(320*p+5*p*p)+' '+y)
+    $('factor').textContent=(x/100).toFixed(2)+'×'
+    if(g)$('action').textContent='Забрать '+(Math.floor(x)/10).toFixed(1)+' FC'
+  }
+  requestAnimationFrame(animate)
+}
+for(const key of ['games','wallet'])$(key).onclick=()=>tab(key)
+for(const key of ['crash','mines'])$(key).onclick=()=>{mode=key;draw()}
+$('admin').onclick=()=>api('admin')
+$('action').onclick=()=>{if(!state.game&&Number(state.score)<10)return tab('wallet');if(!state.game&&!state.demo&&!confirm('Списать 10 FC с баланса WINVEX? Ставку можно потерять. Вывод недоступен.'))return;api(state.game?'cash':mode)}
+$('sync').onclick=()=>api('view')
+$('pay').onclick=()=>tg.openTelegramLink('https://t.me/foxcoingame_bot/app?startapp=service_64a9c1b9030d')
+setInterval(()=>{if(state?.game?.kind==='crash'&&!busy)api()},500)
+async function boot(){
+  if(location.protocol==='file:'){
+    $('notice').textContent='Для локальной игры запустите preview.cmd в папке WINVEX.'
+    return
+  }
+  const staticPage=location.hostname.endsWith('.github.io')
+  const status=staticPage?{ready:false}:await (await fetch('/status')).json()
+  if(!status.demo&&(!status.ready||!tg?.initData)){
+    $('notice').textContent=staticPage?'Предпросмотр GitHub Pages. Для игры откройте Mini App на сервере WINVEX.':status.ready?'Для доступа к балансу откройте WINVEX через Telegram.':'WINVEX · Подключение Telegram ещё не завершено. Платежи отключены.'
+    $('app').hidden=false
+    document.querySelector('nav').hidden=true
+    $('action').disabled=true
+    $('action').textContent='Вход через Telegram'
+    $('crash').disabled=$('mines').disabled=true
+    $('score').textContent='Гость'
+    return
+  }
+  await api()
+  setInterval(()=>{if(!document.hidden&&state?.game?.kind!=='crash'&&!busy)api()},5000)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)api()})
+}
+boot().catch(()=>$('notice').textContent='Сервер недоступен. Обновите страницу.')
+requestAnimationFrame(animate)
+</script>
 </html>
