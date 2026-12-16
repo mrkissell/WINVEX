@@ -22,16 +22,23 @@ export function play(s,c,now,event={}){
   if(!test)return round(s,c,now,event)
   const bank=s.practice??={score:0}
   const local={score:bank.score,game:bank.game,banned:s.banned,version:s.version}
-  const visible=round(local,c,now,event)
+  const starting=!bank.game&&['crash','mines'].includes(c.action)&&c.version===s.version
+  const preset=starting?bank.scenarios?.[c.action]||'normal':'normal'
+  if(starting&&preset!==(c.scenario||'normal')){
+    event.error='Тестовый сценарий изменился. Обновите игру и проверьте условия.'
+    return null
+  }
+  const visible=round(local,c,now,event,preset)
+  if(starting&&event.round&&bank.scenarios)delete bank.scenarios[c.action]
   bank.score=local.score
   bank.game=local.game||null
   s.version=local.version
   if(local.result!==undefined)s.result=local.result?'Тест · '+local.result:''
   if(local.lastRound)s.lastRound=local.lastRound
   if(event.round)event.test=true
-  return visible?{...visible,test:true}:null
+  return visible?{...visible,test:true,scenario:local.game?.scenario||'normal'}:null
 }
-function round(s,c,now,event={}){
+function round(s,c,now,event={},preset='normal'){
   const valid=s.version===c.version, a=c.action
   if(!s.game&&valid&&['crash','mines'].includes(a)){
     if(s.banned){event.error='Новые ставки заблокированы.';return null}
@@ -49,7 +56,8 @@ function round(s,c,now,event={}){
     s.result=''
     s.version++
     const g=s.game={id:crypto.randomUUID(),stake,kind:a,start:now,opened:[]}
-    if(a==='crash')g.limit=Math.max(100,Math.min(1000,Math.floor(97000000/(1+random(1000000)))))
+    if(preset!=='normal')g.scenario=preset
+    if(a==='crash')g.limit=['120','200','500'].includes(preset)?Number(preset):Math.max(100,Math.min(1000,Math.floor(97000000/(1+random(1000000)))))
     else{
       g.size=25
       g.bombs=[]
@@ -65,6 +73,14 @@ function round(s,c,now,event={}){
   const flying=g.kind==='crash',i=c.cell,size=g.size||16,stake=g.stake||10*UNIT
   let lost=false
   if(!flying&&valid&&a==='open'&&Number.isInteger(i)&&i>=0&&i<size&&!g.opened.includes(i)){
+    if(!g.opened.length&&['safe','bomb'].includes(g.scenario)){
+      const hit=g.bombs.includes(i)
+      if(hit&&g.scenario==='safe'){
+        const safe=Array.from({length:size},(_,j)=>j).filter(j=>!g.bombs.includes(j))
+        g.bombs[g.bombs.indexOf(i)]=safe[random(safe.length)]
+      }else if(!hit&&g.scenario==='bomb')g.bombs[random(g.bombs.length)]=i
+      delete g.scenario
+    }
     lost=g.bombs.includes(i)
     if(!lost){g.opened.push(i);s.version++}
   }

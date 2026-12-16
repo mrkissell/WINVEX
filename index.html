@@ -89,6 +89,28 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 #stats .grant{display:flex;gap:6px;margin:8px 0}
 .grant input{padding:9px}
 .grant button{white-space:nowrap}
+#stats{background:none;border:0;padding:0;overflow:visible}
+#summary{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:6px}
+#summary div{background:#171b2c;padding:11px;border-radius:14px;overflow-wrap:anywhere}
+#summary b{display:block;font-size:17px}
+#summary small{color:#a6aecb}
+#stats article{border:1px solid #272e45;background:#141827;padding:12px;border-radius:17px;margin-bottom:8px}
+#stats .person{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;align-items:center;width:100%;text-align:left;background:none;padding:2px;gap:9px;font-size:15px}
+.person b{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.person .amounts{text-align:right;font-variant-numeric:tabular-nums}
+.person .amounts small{color:#c8acff}
+.person:after{content:'⌄';color:#939fbd}
+.person[aria-expanded=true]:after{transform:rotate(180deg)}
+#stats .drawer{border-top:1px solid #323956;margin-top:12px;padding-top:12px}
+#stats .choices{display:flex;gap:5px;margin:7px 0 12px}
+#stats .choices button{flex:1;padding:10px 4px;font-size:12px;border-radius:10px}
+#stats .choices .chosen{background:#c8acff;color:#1b1234}
+#stats .grant button{color:#101b0b;background:#adff67;padding:10px 16px}
+#stats .danger{color:#ffa6a6}
+#stats .feedback{color:#bdffa1}
+#stats .drawer h3{margin:13px 0 3px;font-size:15px}
+#pager[hidden]{display:none}
+#lookup button{flex:none!important}
 </style>
 <main>
 <header><div>WIN<span>VEX</span></div><div id="score">•••</div></header>
@@ -157,7 +179,7 @@ input,select{min-width:0;width:100%;padding:12px;background:#0b0e19;color:white;
 <div id="summary"></div>
 <div class="controls"><button id="players">Игроки</button><button id="bets">Все ставки</button></div>
 <form id="lookup" class="controls"><input type="search" id="query" placeholder="@username или ID" maxlength="64"><button>Найти</button></form>
-<div id="records"></div><div class="controls"><button id="back">Назад</button><button id="next">Далее</button></div>
+<div id="records"></div><div class="controls" id="pager"><button id="back">Назад</button><button id="next">Далее</button></div>
 </section>
 </div>
 </main>
@@ -198,9 +220,12 @@ async function api(action='view',cell,extra={}){
       tab('admin')
       return
     }
-    if(['admin','ban','grantTest'].includes(action)){
+    if(['admin','ban','grantTest','scenario'].includes(action)){
       showAdmin(next)
-      if(action==='grantTest')$('summary').textContent='Начислено '+extra.amount+' тестовых FC · ID '+extra.target
+      if(action==='grantTest'||action==='scenario'){
+        const feedback=$('feedback'+extra.target)
+        if(feedback)feedback.textContent=action==='grantTest'?'Начислено '+extra.amount+' тестовых FC':'Настройки следующего теста сохранены'
+      }
       return
     }
     const previous=state?.game
@@ -234,6 +259,11 @@ function draw(){
   $('practiceBank').classList.toggle('on',testMode)
   $('realBank').disabled=$('practiceBank').disabled=!!g
   $('testNote').hidden=!testMode
+  if(testMode){
+    const choice=g?.scenario||state.scenarios?.[mode]||'normal'
+    const terms={safe:'Первая клетка безопасна',bomb:'Первая клетка — мина','120':'Краш на 1,20×','200':'Краш на 2×','500':'Краш на 5×'}
+    $('testNote').textContent=(terms[choice]?'Тестовый сценарий · '+terms[choice]+'. ':'')+'Тестовые FC и выигрыши нельзя вывести.'
+  }
   $('realBank').textContent='Основной · '+state.score
   $('practiceBank').textContent='Тест · '+(state.testScore||0)
   $('admin').hidden=!state.admin
@@ -341,6 +371,13 @@ function animate(t){
   }
   requestAnimationFrame(animate)
 }
+let expanded=null
+function make(tag,cls='',text=''){
+  const el=document.createElement(tag)
+  el.className=cls
+  el.textContent=text
+  return el
+}
 function loadAdmin(start=0,extra={}){
   api(extra.target?'ban':'admin',undefined,{section,search:$('query').value,offset:start,...extra})
 }
@@ -348,7 +385,13 @@ function showAdmin(data){
   tab('admin')
   offset=data.offset
   const n=data.counts
-  $('summary').textContent=n.n+' игроков · '+n.active+' в игре · пополнено '+money(n.total/1e6)+' FC'
+  $('summary').replaceChildren()
+  for(const [label,num] of [['Игроки',n.n],['В игре',n.active],['Пополнено',money(n.total/1e6)+' FC']]){
+    const box=make('div')
+    box.append(make('small','',label),make('b','',num))
+    $('summary').append(box)
+  }
+  $('pager').hidden=!offset&&!data.more
   $('players').classList.toggle('on',!data.bets)
   $('bets').classList.toggle('on',data.bets)
   $('back').disabled=!offset
@@ -368,27 +411,63 @@ function showAdmin(data){
       result.textContent=r.payout===null?'В игре':r.payout===0?'Проигрыш':'Выплата '+money(r.payout/1e6)+' FC · '+r.multiplier/100+'×'
       item.append(result)
     }else{
-      info.className='row'
-      const value=document.createElement('strong')
-      value.textContent=money(r.score/1e6)+' FC'+(r.held?' · резерв '+r.held:'')
-      info.append(value)
-      const grant=document.createElement('form'),input=document.createElement('input'),submit=document.createElement('button')
-      grant.className='grant'
-      const current=document.createElement('small')
-      current.textContent='Тестовый баланс · '+money((r.testScore||0)/1e6)+' FC'
-      input.placeholder='Сумма в FC'
+      const head=make('button','person'),who=make('div'),amounts=make('div','amounts')
+      if(r.banned)detail.textContent+=' · Бан'
+      who.append(title,detail)
+      amounts.append(make('strong','',money(r.score/1e6)+' FC'),make('small','','Тест '+money((r.testScore||0)/1e6)))
+      head.append(who,amounts)
+      const drawer=make('div','drawer')
+      item.replaceChildren(head,drawer)
+      head.setAttribute('aria-expanded',String(expanded===r.uid))
+      drawer.hidden=expanded!==r.uid
+      head.onclick=()=>{
+        expanded=drawer.hidden?r.uid:null
+        for(const d of list.querySelectorAll('.drawer')){
+          d.hidden=d!==drawer||expanded===null
+          d.previousElementSibling.setAttribute('aria-expanded',String(!d.hidden))
+        }
+      }
+      if(r.held)drawer.append(make('small','','Резерв на вывод · '+r.held+' FC'))
+      const grant=make('form','grant'),input=make('input'),submit=make('button','','Начислить')
+      input.placeholder='Сумма тестовых FC'
       input.inputMode='decimal'
       input.required=true
       input.maxLength=17
-      submit.textContent='+ Тестовые FC'
       grant.append(input,submit)
-      item.append(current,grant)
+      const presets=make('div','choices')
+      for(const amount of [10,50,100,500,1000]){
+        const quick=make('button','','+'+amount)
+        quick.onclick=()=>{input.value=amount}
+        presets.append(quick)
+      }
+      const feedback=make('small','feedback')
+      feedback.id='feedback'+r.uid
+      drawer.append(make('b','','Тестовый баланс'),grant,presets,feedback,
+        make('h3','','Сценарии игр'),make('small','','Только следующий тестовый раунд. Игрок увидит условие до ставки.'))
+      for(const [kind,label,selected,choices] of [
+        ['mines','💣 Мины',r.mineMode,[['normal','Случайно'],['safe','1-я 💎'],['bomb','1-я 💣']]],
+        ['crash','🚀 Краш',r.crashMode,[['normal','Случайно'],['120','1,2×'],['200','2×'],['500','5×']]]
+      ]){
+        const line=make('div','choices')
+        for(const [choice,caption] of choices){
+          const button=make('button',choice===(selected||'normal')?'chosen':'',caption)
+          button.setAttribute('aria-pressed',String(choice===(selected||'normal')))
+          button.onclick=()=>api('scenario',undefined,{kind,choice,target:r.uid,offset,search:$('query').value})
+          line.append(button)
+        }
+        drawer.append(make('h3','',label),line)
+      }
+      info.className='row'
+      const history=make('button','','Ставки игрока')
+      history.onclick=()=>{section='bets';$('query').value=r.uid;loadAdmin()}
+      info.append(history)
+      drawer.append(info)
       grant.onsubmit=e=>{
         e.preventDefault()
         const amount=input.value.trim()
         if(!/^\d{1,10}([.,]\d{1,6})?$/.test(amount)||!(Number(amount.replace(',','.'))>0)){
           input.focus()
-          $('summary').textContent='Укажите положительную сумму до 6 знаков после запятой.'
+          feedback.textContent='Укажите положительную сумму до 6 знаков после запятой.'
           return
         }
         if(!busy&&confirm('Начислить '+amount+' тестовых FC игроку '+title.textContent+' (ID '+r.uid+')?')){
@@ -397,6 +476,7 @@ function showAdmin(data){
       }
       if(r.uid!==state.uid){
         const button=document.createElement('button')
+        button.className='danger'
         button.textContent=r.banned?'Разбанить':'Забанить'
         button.onclick=()=>{if(confirm(button.textContent+' ID '+r.uid+'?'))loadAdmin(offset,{target:r.uid,banned:!r.banned})}
         info.append(button)
@@ -431,7 +511,7 @@ $('action').onclick=()=>{
     $('result').textContent='Укажите сумму от 0,000001 FC до '+balance()+' FC'
     return
   }
-  api(mode,undefined,{stake,test:testMode,mines:Number($('mineChoice').value)})
+  api(mode,undefined,{stake,test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
 }
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{

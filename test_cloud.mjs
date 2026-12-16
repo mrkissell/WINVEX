@@ -20,6 +20,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const send=(action,version=0)=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,stake:"10",mines:3})})})
   assert.equal((await send('admin')).status,403)
   assert.equal((await send('grantTest')).status,403)
+  assert.equal((await send('scenario')).status,403)
   assert.equal((await (await send('view')).json()).score,'12.25')
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.checked',0)")
   assert.equal((await (await send('view')).json()).score,'12.25')
@@ -185,6 +186,13 @@ test('admin search, pagination, bans and atomic bet log',async t=>{
   assert.equal(rows.length,1)
   assert.equal(rows[0].stake,2750000)
   assert.equal(rows[0].payout,0)
+  const set=(kind,choice)=>dashboard(d1,{action:'scenario',target:42,kind,choice,search:'42'},1)
+  assert.ok((await set('crash','bomb')).error)
+  await set('crash','200')
+  const updated=await set('mines','safe')
+  assert.equal(updated.rows[0].mineMode,'safe')
+  assert.equal(updated.rows[0].crashMode,'200')
+  await set('mines','normal')
   const grant={action:'grantTest',target:42,amount:'100.50',revision:0,search:'42'}
   const user=(await dashboard(d1,grant,1)).rows[0]
   assert.equal(user.testScore,100500000)
@@ -219,4 +227,32 @@ test('test funds never enter the real wallet, including after client mode change
   const event={}
   play(s,{version:s.version,action:'crash',stake:4,test:false},6000,event)
   assert.ok(event.error)
+})
+test('visible presets are independent, one-shot and restricted to practice',()=>{
+  for(const choice of ['safe','bomb']){
+    const s={score:10000000,version:0,practice:{score:10000000,scenarios:{mines:choice,crash:'200'}}}
+    const cmd={action:'mines',version:0,test:true,stake:'1',mines:24}
+    const error={}
+    play(s,cmd,0,error)
+    assert.ok(error.error)
+    assert.equal(s.practice.score,10000000)
+    const g=play(s,{...cmd,scenario:choice},0)
+    assert.equal(g.scenario,choice)
+    assert.equal(s.practice.scenarios.mines,undefined)
+    const bombs=s.practice.game.bombs
+    const cell=choice==='safe'?bombs[0]:Array.from({length:25},(_,i)=>i).find(i=>!bombs.includes(i))
+    play(s,{action:'open',cell,version:1},1)
+    assert.equal(s.lastRound.lost,choice==='bomb')
+    const crash=play(s,{action:'crash',stake:'1',version:s.version,test:true,scenario:'200'},100)
+    assert.equal(crash.scenario,'200')
+    assert.equal(s.practice.scenarios.crash,undefined)
+    assert.equal(play(s,{action:'view'},10099).x,199)
+    assert.equal(play(s,{action:'view'},10100),null)
+    assert.equal(s.score,10000000)
+    s.practice.scenarios.mines=choice
+    const real=play(s,{...cmd,version:s.version,test:false,scenario:choice},11000)
+    assert.equal(real.scenario,undefined)
+    assert.equal(s.game.scenario,undefined)
+    assert.equal(s.practice.scenarios.mines,choice)
+  }
 })

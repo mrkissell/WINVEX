@@ -50,7 +50,7 @@ export async function onRequestPost({request,env}){
     const raw=await request.text()
     if(raw.length>16384)return reply({},400)
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
-    const adminAction=['admin','ban','grantTest'].includes(c.action)
+    const adminAction=['admin','ban','grantTest','scenario'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&uid!==OWNER))return reply({},403)
     if(adminAction)return reply(await dashboard(db,c,OWNER))
     const user=JSON.parse(new URLSearchParams(c.auth).get('user'))
@@ -92,7 +92,7 @@ export async function onRequestPost({request,env}){
         s.checked=Date.now()
       }
       if(!await save(db,uid,row,s,event)){row=null;continue}
-      return reply({testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:uid===OWNER,version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      return reply({scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:uid===OWNER,version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

@@ -22,6 +22,18 @@ export async function save(db,uid,row,s,event){
 }
 export async function dashboard(db,c,owner){
   await ensure(db)
+  if(c.action==='scenario'){
+    const choices=c.kind==='mines'?['normal','safe','bomb']:c.kind==='crash'?['normal','120','200','500']:[]
+    if(!Number.isSafeInteger(c.target)||!choices.includes(c.choice))return {error:'Проверьте сценарий.'}
+    const row=await db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').bind(c.target).first()
+    if(!row)return {error:'Игрок не найден.'}
+    const s=JSON.parse(row.data)
+    const bank=s.practice??={score:0}
+    bank.scenarios??={}
+    bank.scenarios[c.kind]=c.choice
+    const write=await db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(JSON.stringify(s),c.target,row.data).run()
+    if(!write.meta.changes)return {error:'Игрок обновил данные. Повторите выбор.'}
+  }
   if(c.action==='grantTest'){
     const amount=parseStake(c.amount)
     if(!Number.isSafeInteger(c.target)||!amount||!Number.isSafeInteger(c.revision))return {error:'Проверьте сумму тестовых FC.'}
@@ -51,7 +63,7 @@ export async function dashboard(db,c,owner){
      FROM winvex_bets b JOIN winvex_v2 u ON u.uid=b.uid
      WHERE instr(lower(b.username),?) OR instr(lower(json_extract(u.data,'$.username')),?) OR cast(b.uid AS TEXT)=? OR ?=''
      ORDER BY b.started DESC,b.id LIMIT 21 OFFSET ?`:
-    `SELECT uid,json_extract(data,'$.username') username,json_extract(data,'$.practice.score') testScore,json_extract(data,'$.practice.revision') revision,json_extract(data,'$.score') score,json_extract(data,'$.pending.amount') held,json_extract(data,'$.banned') banned
+    `SELECT uid,json_extract(data,'$.username') username,json_extract(data,'$.practice.scenarios.mines') mineMode,json_extract(data,'$.practice.scenarios.crash') crashMode,json_extract(data,'$.practice.score') testScore,json_extract(data,'$.practice.revision') revision,json_extract(data,'$.score') score,json_extract(data,'$.pending.amount') held,json_extract(data,'$.banned') banned
      FROM winvex_v2 WHERE instr(lower(json_extract(data,'$.username')),?) OR cast(uid AS TEXT)=? OR ?=''
      ORDER BY uid LIMIT 21 OFFSET ?`
   const query=db.prepare(sql)
