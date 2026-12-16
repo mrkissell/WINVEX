@@ -79,7 +79,7 @@ h2{font-size:20px;margin:0 0 12px}
 <small id="user"></small>
 <div class="panel"><small>Всего пополнено</small><h1 id="total"></h1>
 <p>FC поступают сервису WINVEX. Вывод недоступен. Баланс можно потратить только в играх.</p>
-<button id="pay" class="cta">Пополнить через FoxCoin ↗</button>
+<a id="pay" class="cta" href="https://t.me/foxcoingame_bot/app?startapp=service_64a9c1b9030d">Пополнить через FoxCoin ↗</a>
 <p id="help"></p><button id="sync">Обновить баланс</button></div>
 <div class="panel"><h2>Последние пополнения</h2><div id="history"></div></div>
 </section>
@@ -162,8 +162,18 @@ function draw(){
   }
   $('user').textContent=state.demo?'Локальный предпросмотр':'Telegram ID · '+state.uid
   $('total').textContent=state.total+' FC'
-  $('sync').disabled=$('pay').disabled=!state.enabled
-  $('help').textContent=state.enabled?'Поступления проверяются автоматически каждые 15 секунд.':'Сверка с FoxCoin сейчас недоступна.'
+  $('pay').hidden=state.demo
+  $('sync').disabled=state.demo
+  const reason={
+    config:'В Cloudflare не задан FOXCOIN_KEY или FOXCOIN_ACCESS_KEY.',
+    auth:'FoxCoin отклонил ключ. Проверьте секрет в Cloudflare.',
+    limit:'FoxCoin ограничил запросы. Повторите через минуту.',
+    network:'Сервер не получил ответ FoxCoin.',
+    format:'Не удалось проверить историю переводов FoxCoin.'
+  }
+  $('help').textContent=state.demo?'В деморежиме платежи отключены.':
+    state.enabled?'После оплаты вернитесь сюда и обновите баланс.':
+    'Зачисление пока не подтверждается. Не переводите FC до восстановления сверки. '+(reason[state.syncIssue]||'')
   $('history').textContent=state.payments.length?'':'Пока нет операций'
   for(const [amount,t] of state.payments){
     const row=document.createElement('p')
@@ -187,9 +197,17 @@ for(const key of ['games','wallet'])$(key).onclick=()=>tab(key)
 for(const key of ['crash','mines'])$(key).onclick=()=>{mode=key;draw()}
 $('admin').onclick=()=>api('admin')
 $('action').onclick=()=>{if(!state.game&&Number(state.score)<10)return tab('wallet');if(!state.game&&!state.demo&&!confirm('Списать 10 FC с баланса WINVEX? Ставку можно потерять. Вывод недоступен.'))return;api(state.game?'cash':mode)}
-$('sync').onclick=()=>api('view')
-$('pay').onclick=()=>tg.openTelegramLink('https://t.me/foxcoingame_bot/app?startapp=service_64a9c1b9030d')
-setInterval(()=>{if(state?.game?.kind==='crash'&&!busy)api()},500)
+$('sync').onclick=async()=>{
+  if(busy)return
+  $('sync').textContent='Проверяем…'
+  try{await api('sync')}finally{$('sync').textContent='Обновить баланс'}
+}
+$('pay').onclick=event=>{
+  const url=event.currentTarget.href
+  if(typeof tg?.openTelegramLink==='function'){
+    try{tg.openTelegramLink(url);event.preventDefault()}catch{}
+  }
+}
 async function boot(){
   if(location.protocol==='file:'){
     $('notice').textContent='Для локальной игры запустите preview.cmd в папке WINVEX.'

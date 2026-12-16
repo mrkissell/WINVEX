@@ -28,3 +28,22 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
     assert.equal(state.game.bombs,undefined)
   }
 })
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+test('FoxCoin link stays active when reconciliation is unavailable',async()=>{
+  const html=readFileSync('public/index.html','utf8')
+  assert.equal(html,readFileSync('index.html','utf8'))
+  const url=html.match(/id="pay"[^>]+href="([^"]+)"/)[1]
+  assert.equal(url,'https://t.me/foxcoingame_bot/app?startapp=service_64a9c1b9030d')
+  const nodes={},get=id=>nodes[id]??={classList:{toggle(){}}}
+  let opened
+  const context=vm.createContext({document:{getElementById:get,addEventListener(){}},
+    window:{Telegram:{WebApp:{ready(){},expand(){},openTelegramLink(u){opened=u}}}},
+    location:{protocol:'file:'},requestAnimationFrame(){},setInterval(){}})
+  vm.runInContext(html.split('<script>')[1].split('</script>')[0],context)
+  vm.runInContext("state={score:'0',payments:[],enabled:false,demo:false,admin:true,syncIssue:'config'};draw()",context)
+  assert.ok(!get('pay').hidden&&!get('pay').disabled&&!get('sync').disabled)
+  assert.match(get('help').textContent,/FOXCOIN_KEY/)
+  get('pay').onclick({currentTarget:{href:url},preventDefault(){}})
+  assert.equal(opened,url)
+})

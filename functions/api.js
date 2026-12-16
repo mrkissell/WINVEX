@@ -60,10 +60,18 @@ async function sync(uid,s,token){
   let offset=0
   const seen=new Set(s.receipts.map(r=>r[2]))
   for(let page=0;page<40;page++){
-    const res=await fetch('https://foxcoin-185-200-243-220.sslip.io/api/service/history?limit=100&offset='+offset,
-      {headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(5000)})
-    if(!res.ok)throw Error()
-    const body=await res.json()
+    const controller=new AbortController()
+    const timer=setTimeout(()=>controller.abort(),7000)
+    let body
+    try{
+      const res=await fetch('https://foxcoin-185-200-243-220.sslip.io/api/service/history?limit=100&offset='+offset,
+        {headers:{Authorization:'Bearer '+token},redirect:'error',signal:controller.signal})
+      if(!res.ok)throw Error([401,403].includes(res.status)?'auth':res.status===429?'limit':'network')
+      body=await res.json()
+    }catch(e){
+      if(['auth','limit'].includes(e.message))throw e
+      throw Error(e instanceof SyntaxError?'format':'network')
+    }finally{clearTimeout(timer)}
     if(body.status!=='ok'||!Array.isArray(body.data))throw Error()
     for(const r of body.data){
       const t=Date.parse(r.created_at),id=r.unique_id
@@ -85,7 +93,7 @@ async function sync(uid,s,token){
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 export async function onRequestPost({request,env}){
   try{
-    const db=env.DB||env.WINVEX_DB, token=env.FOXCOIN_KEY||env.FOXCOIN_ACCESS_KEY
+    const db=env.DB||env.WINVEX_DB, token=env.FOXCOIN_KEY?.trim()||env.FOXCOIN_ACCESS_KEY?.trim()
     if(!db||request.headers.get('content-type')!=='application/json')return reply({},400)
     const raw=await request.text()
     if(raw.length>16384)return reply({},400)
@@ -106,9 +114,12 @@ export async function onRequestPost({request,env}){
       if(!row)row=await q('SELECT data FROM winvex_v2 WHERE uid=?',uid).first()
       let s=JSON.parse(row.data)
       const game=play(s,c,Date.now())
-      if(token&&c.action==='view'&&!game&&Date.now()-s.checked>=(s.ok?15000:60000)){
+      const manual=c.action==='sync'
+      const interval=s.issue==='limit'?60000:manual?5000:s.ok?15000:60000
+      if(token&&(manual||c.action==='view')&&!game&&Date.now()-s.checked>=interval){
         const copy=structuredClone(s)
-        try{await sync(uid,copy,token);s=copy;s.ok=true}catch{s.ok=false}
+        try{await sync(uid,copy,token);s=copy;s.ok=true;s.issue=null}
+        catch(e){s.ok=false;s.issue=['auth','limit','network'].includes(e.message)?e.message:'format'}
         s.checked=Date.now()
       }
       const data=JSON.stringify(s)
@@ -123,7 +134,7 @@ export async function onRequestPost({request,env}){
       }
       return reply({uid,admin:uid===OWNER,stats,version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
-        enabled:Boolean(token&&s.ok),demo:false})
+        syncIssue:uid===OWNER?(token?s.issue:'config'):null,enabled:Boolean(token&&s.ok),demo:false})
     }
     return reply({},409)
   }catch{return reply({},400)}
