@@ -732,17 +732,29 @@ test('Mines button waits for a funded preview and sends its step count',async()=
 
 test('Darts: empty target, flight, then a visible tip marker for each scoring zone',()=>{
   const code=readFileSync('public/index.html','utf8').split('<script>')[1].split('</script>')[0]
-  const dots=[],labels=[]
+  const dots=[],labels=[],tips=[]
   const ctx=new Proxy({
     createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
+    beginPath(){this.first=[]},
+    lineTo(a,b){if(!this.first.length)this.first=[a,b]},
+    fill(){if(this.fillStyle==='#181a23')tips.push(this.first)},
     arc(a,b,r){if(r===2.2)dots.push([a,b])},fillText(s){labels.push(s)}
   },{get:(o,k)=>o[k]??(()=>{})})
   const canvas={getContext:()=>ctx,height:540}
   const render=vm.runInNewContext(code.slice(code.indexOf('function brush('),code.indexOf('async function boot('))+';paint',{ $:()=>canvas })
   render('darts',null,1)
   assert.equal(dots.length,0)
-  for(const [radius,angle] of [[0,0],[400,90],[1600,180],[4800,270],[9999,0]]){
+  for(const [radius,angle] of [[0,0],[400,90],[1600,180],[4800,270],[9999,0],[9999,270],[9999,90],[9999,180]]){
     const r={angle,radius,x:dartX(radius)}
+    dots.length=0
+    tips.length=0
+    for(let i=0;i<=18;i++)render('darts',r,.54*i/18)
+    assert.equal(tips.length,19)
+    assert.ok(tips[0][0]>360)
+    for(let i=1;i<tips.length;i++){
+      assert.ok(tips[i][0]<tips[i-1][0])
+      assert.ok(tips[i][1]>0&&tips[i][1]<270)
+    }
     dots.length=0
     render('darts',r,.38)
     assert.equal(dots.length,0)

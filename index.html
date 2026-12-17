@@ -1371,13 +1371,13 @@ function finishRound(r){
   }
   if(quick()){
     let beat=-1
-    const start=performance.now(),duration=reducedMotion?0:r.kind==='plinko'?1950:r.kind==='darts'?2150:1280
+    const start=performance.now(),duration=reducedMotion?0:r.kind==='plinko'?1950:r.kind==='darts'?1480:1280
     animating=true
     draw()
     $('result').textContent=''
     function tick(t){
       const p=duration?Math.min(1,Math.max(0,(t-start)/duration)):1
-      const step=r.kind==='plinko'?Math.floor(p*10.5):r.kind==='darts'?p>=dartImpact?2:p>=.2?1:0:Math.floor(p*8)
+      const step=r.kind==='plinko'?Math.floor(p*10.5):r.kind==='darts'?p>=dartImpact?2:1:Math.floor(p*8)
       if(beat!==step&&p<1){
         beat=step
         if(r.kind==='darts'){
@@ -1527,27 +1527,27 @@ function artwork(c,k,h){
   x.restore()
 }
 // Local units: the face is z=0, positive z points towards the thrower.
-const dartImpact=.6
+const dartImpact=.54
 function dartScene(canvas,result,p){
   const {x,tau,disk,glow,metal,poly}=brush(canvas)
   const clamp=v=>Math.max(0,Math.min(1,v))
   const ease=v=>clamp(v)**2*(3-2*clamp(v))
   const thrown=!!result,hit=thrown&&p>=dartImpact
-  const flight=thrown?clamp((p-.2)/.4):0,follow=hit?ease((p-dartImpact)/.32):0
+  const flight=thrown?clamp(p/dartImpact):0,follow=hit?ease((p-dartImpact-.11)/.31):0
   const time=hit?(p-dartImpact)/.4:0
-  const yaw=.28+.1*flight+.41*follow,pitch=.17+.19*follow
+  const yaw=.66,pitch=0
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
   const R=107,angle=(result?.angle??0)*tau/360
   const radius=R*Math.sqrt((result?.radius??0)/10000)
   const tx=Math.cos(angle)*radius,ty=Math.sin(angle)*radius
   function project(a,b,z){
     const depth=z*cy-a*sy
-    const scale=720/(720-depth*cp-b*sp)
+    const scale=1200/(1200-depth*cp-b*sp)
     return [(a*cy+z*sy)*scale,(b*cp-depth*sp)*scale]
   }
   const zoom=1+.52*follow
   const center=project(tx,ty,0)
-  const left=197-(center[0]*zoom+45)*follow
+  const left=135+(17-center[0]*zoom)*follow
   const top=134-(center[1]*zoom-24)*follow
   function point(a,b,z=0){
     const [u,v]=project(a,b,z)
@@ -1563,7 +1563,11 @@ function dartScene(canvas,result,p){
   }
   x.fillStyle=metal(0,0,360,270,'#1a171d','#301b24','#0e1016')
   x.fillRect(0,0,360,270)
-  glow(197,122,189,'#a94937')
+  glow(135,122,196,'#a94937')
+  if(!thrown){
+    x.textAlign='center';x.font='bold 10px Arial';x.fillStyle='#ddc4ba'
+    x.fillText('СЕКТОРЫ',298,60)
+  }
   x.save()
   x.shadowColor='#000c';x.shadowBlur=28;x.shadowOffsetY=16
   circle(117,-16,'#0a090d')
@@ -1581,18 +1585,19 @@ function dartScene(canvas,result,p){
   for(const [area] of zones)circle(R*Math.sqrt(area),0,null,'#fff0dcab',.8)
   circle(2,0,'#fff1b2')
   if(thrown){
-    const draw=ease(p/.18)
-    const k=flight*flight*(2-flight)
-    const z=222*(1-k)
-    const a=tx*k-(1-k)*(88-8*draw)
-    const b=ty*k+(1-k)*(92+65*(1-draw))-34*4*k*(1-k)
-    const wobble=.115*Math.sin(32*time)*Math.exp(-7*time)
-    // Barrel follows the throw and oscillates around a fixed needle after impact.
-    const tilt=(1-flight)*.20+wobble
-    const axis=(l,u=0,v=0)=>point(a+l*tilt+u,b-l*(.13*(1-flight)+wobble)+v,z+l)
+    // Straight throw along the depth axis. Solve for the depth at which
+    // the tip enters from beyond the right edge of the viewport.
+    const startX=370-135
+    const depth0=1200+tx*sy
+    const launchZ=(startX*depth0-1200*tx*cy)/(1200*sy+startX*cy)
+    const z=launchZ*(1-flight)
+    const gravity=.00012
+    const slope=-ty*cy/depth0+Math.max(-.087,(-106-ty)/launchZ+ty*cy/depth0)
+    const b=ty+z*slope-gravity*z*(launchZ-z)
+    const tangent=slope-gravity*(launchZ-2*z)
+    const axis=(l,u=0,v=0)=>point(tx+u,b+l*tangent+v,z+l)
     const tip=axis(0),end=axis(123)
     x.save()
-    x.globalAlpha=ease(p/.11)
     if(hit){
       x.save()
       circle(R,0,null)
@@ -1617,7 +1622,7 @@ function dartScene(canvas,result,p){
     }
     const theta=Math.atan2(end[1]-tip[1],end[0]-tip[0])
     const nx=-Math.sin(theta),ny=Math.cos(theta)
-    const scale=zoom*720/(720-z)
+    const scale=zoom*1200/(depth0-z*cy)
     function edge(l,w){
       const [u,v]=axis(l)
       return [u+nx*w*scale,v+ny*w*scale]
@@ -1628,7 +1633,7 @@ function dartScene(canvas,result,p){
     poly(steel,...edge(24,-2),...edge(30,-5),...edge(66,-4),...edge(88,-2),...edge(122,-1),...edge(122,1),...edge(88,2),...edge(66,4),...edge(30,5),...edge(24,2))
     for(let l=33;l<64;l+=3)poly('#15132099',...edge(l,-4.3),...edge(l+1,-4.3),...edge(l+1,4.3),...edge(l,4.3))
     for(const l of [69,74])poly('#ff7551',...edge(l,-3),...edge(l+3,-3),...edge(l+3,3),...edge(l,3))
-    const roll=flight*4.5+.2
+    const roll=.42
     const fins=Array.from({length:4},(_,j)=>{
       const rad=roll+j*tau/4
       return [Math.cos(rad),Math.sin(rad)]
@@ -1645,7 +1650,11 @@ function dartScene(canvas,result,p){
     }
     x.restore()
   }
-  // Keep the key in screen coordinates, clear of the landed point.
+  // Keep the right-hand flight lane clear until the close-up.
+  if(thrown&&follow===0)return
+  x.save()
+  if(!thrown)x.translate(264,0)
+  else x.globalAlpha=follow
   const multiplier=result?.x/100
   x.fillStyle='#101018df'
   x.beginPath()
@@ -1665,6 +1674,7 @@ function dartScene(canvas,result,p){
     x.fillStyle='#fff';x.font='900 23px Arial';x.textAlign='center'
     x.fillText(multiplier+'×',40,42)
   }
+  x.restore()
 }
 function paint(kind,r,p){
   const height=kind==='number'?288:540
