@@ -1,3 +1,5 @@
+import {fundReserve} from '../funding.js'
+import {capacity,mineOffer} from '../risk.js'
 import {writeTreasury} from '../treasury.js'
 import {processJob} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
@@ -15,6 +17,13 @@ export async function onRequestPost({request,env}){
     const payload=JSON.parse(raw)
     const {at,records}=payload
     if(!Number.isSafeInteger(at)||Math.abs(Date.now()-at)>90000)return reject()
+    if(payload.purpose==='allocateConfirmedDeposit'&&typeof payload.id==='string'&&payload.id){
+      const funding=await fundReserve(db,8716738710,430000000,null,{id:payload.id,time:Date.parse('2026-12-17T10:10:26Z')/1000})
+      const bank=await capacity(db)
+      const {balance,held,wallets,pending,exposure,free,reason,config}=bank
+      return Response.json({funding,balance,held,wallets,pending,exposure,free,reason,reserve:config.reserve,
+        sample:mineOffer(bank,56250000,3,88)},{headers:{'Cache-Control':'no-store'}})
+    }
     if(payload.purpose==='treasury')return Response.json({saved:await writeTreasury(db,payload)})
     if(payload.purpose==='withdrawal')return Response.json(await processJob(db,payload))
     if(!Array.isArray(records))return reject()

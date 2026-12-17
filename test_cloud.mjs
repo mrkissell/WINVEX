@@ -752,3 +752,27 @@ test('Darts: empty target, flight, then a visible tip marker for each scoring zo
     assert.equal(labels.at(-1),r.x/100+'×')
   }
 })
+
+import {fundReserve} from './funding.js'
+test('owner funding preserves receipts, rejects stale, unauthorized and repeated debits',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const d1={prepare(sql){
+    const st=db.prepare(sql)
+    return {bind:(...a)=>({first:()=>st.get(...a),run:()=>({meta:st.run(...a)})})}
+  }}
+  const owner=8716738710, receipt={id:'test',time:12}
+  db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(owner,JSON.stringify({version:4,score:450e6,receipts:[['430',12,'test']]}))
+  assert.ok((await fundReserve(d1,42,1e6,4)).error)
+  assert.ok((await fundReserve(d1,owner,430e6,null,{...receipt,time:13})).error)
+  assert.ok((await fundReserve(d1,owner,430e6,null,receipt)).ok)
+  assert.ok((await fundReserve(d1,owner,430e6,null,receipt)).already)
+  assert.ok((await fundReserve(d1,owner,1e6,4)).error)
+  assert.ok((await fundReserve(d1,owner,21e6,5)).error)
+  assert.ok((await fundReserve(d1,owner,2e6,5)).ok)
+  const s=JSON.parse(db.prepare('SELECT data FROM winvex_v2').get().data)
+  assert.equal(s.score,18e6)
+  assert.equal(s.funding.length,2)
+  assert.deepEqual(s.receipts,[['430',12,'test']])
+})
