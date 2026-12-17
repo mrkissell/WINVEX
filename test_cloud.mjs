@@ -515,22 +515,9 @@ test('automatic withdrawals: isolated queue, empty treasury, timeout, duplicate,
   assert.equal(read().withdrawals[0].tx,'tx')
   assert.equal(read().score,2000000)
 })
-import {checkPlayer,normalizeName} from './profiles.js'
-test('profile lookup matches existing Mini App users only, without altering balances',async t=>{
-  const db=new DatabaseSync(':memory:')
-  t.after(()=>db.close())
-  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
-  db.prepare('INSERT INTO winvex_v2 VALUES(42,?)').run(JSON.stringify({score:3100000}))
-  const d1={prepare(sql){
-    const stmt=db.prepare(sql)
-    return {bind(...args){return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})}}}
-  }}
-  t.mock.method(globalThis,'fetch',async()=>Response.json({ok:true,result:{id:42,type:'private',username:'NewName'}}))
-  const lookup=username=>checkPlayer(d1,'test',{username,offset:0})
+import {normalizeName} from './profiles.js'
+test('player search accepts Telegram names, profile links and numeric IDs',()=>{
   assert.equal(normalizeName(' https://t.me/NewName?x=1 '),'newname')
-  assert.equal((await lookup('@newname')).source,'telegram')
-  assert.equal((await lookup('NEWNAME')).source,'stored')
-  assert.equal((await lookup('stranger')).found,false)
-  assert.deepEqual(JSON.parse(db.prepare('SELECT data FROM winvex_v2').get().data),{score:3100000,username:'NewName'})
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM winvex_v2').get().n,1)
+  assert.equal(normalizeName('@NewName'),'newname')
+  assert.equal(normalizeName(' 12345 '),'12345')
 })

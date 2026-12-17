@@ -1,4 +1,3 @@
-import {checkPlayer} from '../profiles.js'
 import {writeTreasury} from '../treasury.js'
 import {processJob} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
@@ -16,7 +15,6 @@ export async function onRequestPost({request,env}){
     const payload=JSON.parse(raw)
     const {at,records}=payload
     if(!Number.isSafeInteger(at)||Math.abs(Date.now()-at)>90000)return reject()
-    if(payload.purpose==='checkPlayer')return Response.json(await checkPlayer(db,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN,payload),{headers:{'Cache-Control':'no-store'}})
     if(payload.purpose==='treasury')return Response.json({saved:await writeTreasury(db,payload)})
     if(payload.purpose==='withdrawal')return Response.json(await processJob(db,payload))
     if(!Array.isArray(records))return reject()
