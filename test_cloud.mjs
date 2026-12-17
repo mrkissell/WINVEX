@@ -639,3 +639,37 @@ test('instant round writes exactly one real bet under the treasury guard',async 
   assert.equal(stats.net,s.score-10e6)
   assert.equal((await riskPanel(d1,{action:'pauseAll'})).config.quick.enabled,false)
 })
+
+import {practiceCrashMax} from './games.js'
+test('large practice crash balance accepts Max at 10x and rejects one extra micro-FC',()=>{
+  const score=8798907297598360
+  const max=practiceCrashMax(score)
+  assert.equal(max,23143550793625)
+  assert.equal(practiceCrashMax(1000000),1000000)
+  const s={score:42,version:0,practice:{score}}
+  const c={action:'crash',test:true,version:0,stake:'23143550.793626'}
+  const event={}
+  play(s,c,0,event)
+  assert.match(event.error,/Краш.*23143550[.]793625/)
+  assert.doesNotMatch(event.error,/мин/)
+  assert.equal(s.practice.score,score)
+  assert.equal(s.version,0)
+  play(s,{...c,stake:String(max/1e6)},0)
+  s.practice.game.limit=1001
+  play(s,{action:'view'},90000)
+  assert.equal(s.practice.score,score+9*max)
+  assert.equal(s.score,42)
+})
+
+test('practice Crash Max replaces an excessive stake and enables betting',()=>{
+  const nodes={},get=id=>nodes[id]??={classList:{toggle(){}}}
+  const ctx=vm.createContext({document:{getElementById:get,addEventListener(){}},window:{},location:{protocol:'file:'},requestAnimationFrame(){},setInterval(){}})
+  vm.runInContext(readFileSync('public/index.html','utf8').split('<script>')[1].split('</script>')[0],ctx)
+  get('stake').value='8798907297.59836'
+  vm.runInContext("testMode=true;state={score:'0',testScore:'8798907297.59836',testCrashMax:23143550.793625};drawOdds()",ctx)
+  assert.equal(get('action').disabled,true)
+  assert.equal(get('allIn').textContent,'Макс.')
+  get('allIn').onclick()
+  assert.equal(get('stake').value,'23143550.793625')
+  assert.equal(get('action').disabled,false)
+})

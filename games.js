@@ -1,4 +1,8 @@
 export const UNIT=1e6
+// At 10x the final wallet is the starting balance plus nine stakes.
+export function practiceCrashMax(score){
+  return Math.min(score,Math.floor((Number.MAX_SAFE_INTEGER-score)/9))
+}
 export function parseStake(raw){
   const m=/^(\d{1,10})(?:[.,](\d{1,6}))?$/.exec(String(raw))
   if(!m)return 0
@@ -132,12 +136,16 @@ function round(s,c,now,event,preset,rates,limits,bonus=false){
       if(c.limitRevision!==limits.revision){event.error='Лимиты изменились. Проверьте условия и повторите ставку.';return null}
       if(stake>rule.stake){event.error='Ставка превышает лимит игры.';return null}
       bounds=boundedRound(a,stake,mines,rtp,rule)
-      if(bounds.exposure<=stake){event.error='В пределах лимита нет выигрышного шага. Уменьшите ставку или измените число мин.';return null}
+      if(bounds.exposure<=stake){event.error=a==='crash'?'В пределах лимита выплаты Краша нет выигрышного шага. Уменьшите ставку.':'В пределах лимита нет выигрышного шага. Уменьшите ставку или измените число мин.';return null}
       event.risk={revision:limits.revision,needed:bounds.exposure-stake}
+    }
+    if(!limits&&a==='crash'&&stake>practiceCrashMax(s.score)){
+      event.error='Краш · при выплате до 10× максимальная ставка '+practiceCrashMax(s.score)/UNIT+' FC.'
+      return null
     }
     const max=bounds.exposure??(a==='crash'?stake*10:mineQuote(25,mines,25-mines,rtp,stake).payout)
     if(!Number.isSafeInteger(s.score-stake+max)){
-      event.error='Уменьшите ставку или измените число мин.';return null
+      event.error=a==='crash'?'Краш · возможная выплата превысит предел баланса. Уменьшите ставку.':'Уменьшите ставку или измените число мин.';return null
     }
     s.score-=stake
     s.result=''

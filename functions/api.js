@@ -1,7 +1,7 @@
 import {setupRisk,riskPanel,clientLimits,capacity} from '../risk.js'
 import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
-import {play} from '../games.js'
+import {play,practiceCrashMax} from '../games.js'
 import {dashboard,save,personalStats} from '../management.js'
 import {reserve,autoOnline} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
@@ -128,7 +128,7 @@ export async function onRequestPost({request,env}){
         }
         row=null;continue
       }
-      return reply({limits,rates,luck:row.luck,scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      return reply({limits,rates,luck:row.luck,scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

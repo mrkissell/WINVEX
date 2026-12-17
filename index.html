@@ -155,6 +155,7 @@ main::-webkit-scrollbar{display:none}
 #lookup button,#maximum{flex-shrink:0}
 #board{max-width:clamp(255px,36dvh,365px)}
 #riskNotice{color:#c8c9cb}
+#riskNotice.bad{color:#ebbaab}
 @media(max-height:910px){
  header{margin-bottom:12px}
  #treasury{margin-bottom:11px}
@@ -379,6 +380,7 @@ let testMode=false
 const balance=()=>Number(testMode?state.testScore:state.score)
 const wager=()=>Number($('stake').value.replace(',','.'))
 function tab(name){
+  if(page==='round'&&name!==page)$('notice').textContent=''
   if(page!==name){window.scrollTo?.(0,0);document.querySelector('main').scrollTop=0}
   page=name
   $('play').hidden=name!=='round'
@@ -470,6 +472,7 @@ async function api(action='view',cell,extra={}){
   finally{if(poll)polling=false;else busy=false}
 }
 function maxStake(){
+  if(testMode&&mode==='crash'&&state.testCrashMax!=null)return state.testCrashMax
   if(quick()&&!testMode&&state.limits?.quick){
     const {stake,payout}=state.limits.quick
     const peak=mode==='plinko'?1010:mode==='darts'?500:Math.floor(6000/Number($('chance').value))
@@ -482,6 +485,16 @@ function limitsPreview(){
   const label=$('riskNotice')
   const rule=state.limits?.[mode]
   label.hidden=testMode||!rule
+  if(testMode&&mode==='crash'&&!g&&maxStake()<balance()){
+    const limit=maxStake()
+    $('allIn').textContent='Макс.'
+    label.hidden=false
+    label.textContent=limit?'Краш · максимум '+money(limit)+' тестовых FC с учётом выплаты до 10×.':'Достигнут предел тестового баланса. Ставка в Краше недоступна.'
+    $('action').disabled=!!state.banned||!limit||wager()>limit
+    label.classList.toggle('bad',!limit||wager()>limit)
+    return
+  }
+  label.classList.toggle('bad',false)
   if(label.hidden)return
   if(g){
     label.hidden=g.exposure==null
@@ -524,7 +537,7 @@ function limitsPreview(){
 }
 function drawOdds(){
   $('allIn').textContent='Все'
-  if(quick())return quickOdds()
+  if(quick()){$('riskNotice').classList.toggle('bad',false);return quickOdds()}
   limitsPreview()
   const g=state.game,rate=g?.rtp??state.rates?.[mode]
   const note=$('odds')
