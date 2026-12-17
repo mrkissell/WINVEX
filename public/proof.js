@@ -1,0 +1,88 @@
+// Public deterministic draws. Counter blocks are SHA-256 in big-endian order.
+const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
+const sha=async text=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))
+export const digest=async text=>hex(await sha(text))
+export async function prepare(){
+  const secret=hex(crypto.getRandomValues(new Uint8Array(32)))
+  return {secret,hash:await digest(secret)}
+}
+export async function generator(proof){
+  const {secret,client,kind}=proof
+  const blocks=await Promise.all(Array.from({length:6},(_,i)=>sha([secret,client,kind,i].join(':'))))
+  let i=0
+  return n=>{
+    let x
+    do{
+      const b=blocks[i>>3]
+      if(!b)throw Error('Draw exhausted')
+      x=new DataView(b.buffer).getUint32(i++%8*4)
+    }while(x>=Math.floor(4294967296/n)*n)
+    return x%n
+  }
+}
+export const wheel=[0,100,0,50,0,300,0,150,0,0]
+export const routes={tower:3,ladder:2,sweeper:6}
+export function routeOdds(kind,route,level){
+  if(kind==='wheel')return 300
+  const width=routes[kind]
+  if(!Number.isInteger(width)||!Array.isArray(route)||route.length<2||route.length>4||
+    route.some(i=>!Number.isInteger(i)||i<0||i>=width))return 0
+  if(kind==='sweeper'){
+    if(![1,2,3].includes(level)||level===1&&route.length<3||new Set(route).size!==route.length||route.length>6-level)return 0
+    let a=60,b=1
+    for(let i=0;i<route.length;i++){a*=6-i;b*=6-level-i}
+    return Math.floor(a/b)
+  }
+  return Math.floor(60*width**route.length/(width-1)**route.length)
+}
+export function routeResult(kind,route,level,rand){
+  if(kind==='wheel'){
+    const sector=rand(10)
+    return {sector,x:wheel[sector]}
+  }
+  const bad=[],pool=[0,1,2,3,4,5]
+  if(kind==='sweeper')for(let i=0;i<level;i++)bad.push(pool.splice(rand(pool.length),1)[0])
+  else for(let i=0;i<route.length;i++)bad.push(rand(routes[kind]))
+  const hit=route.findIndex((c,i)=>kind==='sweeper'?bad.includes(c):bad[i]===c)
+  return {route,bad,hit,level,x:hit<0?routeOdds(kind,route,level):0}
+}
+export function layout(n,rand){
+  const pool=Array.from({length:25},(_,i)=>i)
+  return Array.from({length:n},()=>pool.splice(rand(pool.length),1)[0])
+}
+export async function verify(bet,detail){
+  const p=detail.proof,r=detail.outcome,k=bet.kind
+  if(!p||!r||k!==p.kind||r.kind&&r.kind!==k)return false
+  if(await digest(k==='crash'?[p.secret,p.client,p.rate].join(':'):p.secret)!==p.hash)return false
+  const pay=x=>Number(BigInt(bet.stake)*BigInt(x)/100n)
+  const match=x=>x===r.x&&pay(x)===bet.payout
+  const rand=await generator(p)
+  if(k==='crash'){
+    const stop=Math.max(100,Math.min(1001,1+Math.floor(p.rate*1000000/(1+rand(1000000)))))
+    return p.client===String(r.flightId)&&stop===p.stop&&(r.lost?r.x===stop&&bet.payout===0:r.x<stop&&match(r.x))
+  }
+  if(k==='mines'){
+    const bombs=layout(bet.mines,rand)
+    const protectedFirst=rand(100)<(detail.bonus||0)
+    const first=r.opened[0]??r.hit
+    if(protectedFirst&&bombs.includes(first)){
+      const safe=Array.from({length:25},(_,i)=>i).filter(i=>!bombs.includes(i))
+      bombs[bombs.indexOf(first)]=safe[rand(safe.length)]
+    }
+    let a=BigInt(detail.rate)*BigInt(bet.stake),b=100n
+    for(let i=0;i<r.opened.length;i++){a*=BigInt(25-i);b*=BigInt(25-bet.mines-i)}
+    return bet.payout===(r.lost?0:Number(a/b))&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
+  }
+  if(k==='plinko'){
+    const board={low:[170,125,105,45,30],medium:[470,210,110,30,22],high:[1010,300,90,25,10]}[r.risk]
+    const i=r.path.reduce((a,b)=>a+b,0)
+    return r.path.length===8&&r.path.every(v=>v===rand(2))&&match(board[Math.min(i,8-i)])
+  }
+  if(k==='darts')return r.radius===rand(10000)&&r.angle===rand(360)&&match(r.radius<400?500:r.radius<1600?200:r.radius<4800?50:0)
+  if(k==='number'){
+    const win=r.side==='low'?r.value<r.chance*10000:r.value>=1000000-r.chance*10000
+    return r.value===rand(1000000)&&match(win?Math.floor(6000/r.chance):0)
+  }
+  const check=routeResult(k,r.route,r.level,rand)
+  return match(check.x)&&Object.keys(check).every(key=>JSON.stringify(check[key])===JSON.stringify(r[key]))
+}

@@ -1,3 +1,4 @@
+import {logged,report,room,ownRound,beforePlay} from '../insights.js'
 import {currentFlight,publicFlight} from '../flights.js'
 import {fundReserve} from '../funding.js'
 import {setupRisk,riskPanel,clientLimits,mineOffer} from '../risk.js'
@@ -57,11 +58,24 @@ export async function onRequestPost({request,env}){
     const raw=await request.text()
     if(raw.length>16384)return reply({},400)
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
-    const adminAction=['admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
+    const adminAction=['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
+    const track=fn=>logged(db,uid,c,fn)
+    if(c.action==='analytics')return reply(await report(db,c.days))
+    if(c.action==='historyPage'){
+      if(!Number.isSafeInteger(c.offset)||c.offset<0)return reply({},400)
+      const {results}=await db.prepare("SELECT id,kind,started,stake,payout FROM winvex_bets WHERE uid=? AND payout IS NOT NULL AND kind NOT LIKE 'test:%' ORDER BY started DESC,id DESC LIMIT 20 OFFSET ?").bind(uid,c.offset).all()
+      return reply({history:results})
+    }
+    if(c.action==='myRound')return reply(await ownRound(db,uid,c.bet))
+    if(c.action==='room'){
+      await setupRates(db)
+      await currentFlight(db)
+      return reply(await room(db))
+    }
     if(c.action==='fundReserve'){
       if(!isAdmin(uid))return reply({},403)
-      const result=await fundReserve(db,uid,parseStake(c.amount),c.version)
+      const result=await track(()=>fundReserve(db,uid,parseStake(c.amount),c.version))
       if(!result.ok)return reply(result)
       return reply({funded:true,score:String(result.score/UNIT),version:result.version})
     }
@@ -73,12 +87,12 @@ export async function onRequestPost({request,env}){
     }
     if(c.action==='personal')return reply(await overview(db,uid,Date.now()))
     if(c.action==='leaders')return reply(await leaders(db,uid,c,Date.now()))
-    if(['risk','setRisk','pauseAll'].includes(c.action))return reply(await riskPanel(db,c))
+    if(['risk','setRisk','pauseAll'].includes(c.action))return reply(await track(()=>riskPanel(db,c)))
     if(c.action==='treasury')return reply({treasury:await readTreasury(db),now:Date.now()})
-    if(['rates','setRate','setLuck'].includes(c.action))return reply(await ratesPanel(db,c))
+    if(['rates','setRate','setLuck'].includes(c.action))return reply(await track(()=>ratesPanel(db,c)))
     if(adminAction){
       if(c.action==='ban'&&isAdmin(c.target))return reply({error:'Administrator account'},403)
-      const data=await dashboard(db,c,OWNER)
+      const data=await track(()=>dashboard(db,c,OWNER))
       for(const row of data.rows||[])row.admin=isAdmin(row.uid)
       return reply(data)
     }
@@ -156,6 +170,8 @@ export async function onRequestPost({request,env}){
         if(shared.rev!==terms.crash)return reply({error:'Условия изменились. Дождитесь следующего полёта.'})
         c.scenario='normal'
       }
+      const problem=await beforePlay(s,c,now,event)
+      if(problem)return reply({error:problem})
       const game=play(s,c,now,event,rates,roundLimits,row.luck,shared)
       if(event.start&&!event.test&&event.round.kind==='mines')event.checkLuck=true
       if(event.error)return reply({error:event.error,limits})
@@ -180,7 +196,7 @@ export async function onRequestPost({request,env}){
         }
         delete game.rtp
       }
-      return reply({username,limits,terms,firstPicks,boards,lastFlight:s.lastFlight,luck:row.luck,scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      return reply({commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,boards,lastFlight:s.lastFlight,luck:row.luck,scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

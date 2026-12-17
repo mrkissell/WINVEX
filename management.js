@@ -12,6 +12,11 @@ export async function ensure(db){
   ready=db
 }
 export async function save(db,uid,row,s,event){
+  if(event.payout!=null&&!event.test){
+    const day=Math.floor(((event.at||Date.now())+18000000)/86400000)
+    if(s.daily?.day!==day)s.daily={day,loss:0}
+    s.daily.loss+=Math.max(0,event.round.stake-event.payout)
+  }
   const data=JSON.stringify(s)
   if(data===row.data)return true
   const before=JSON.parse(row.data)
@@ -44,7 +49,7 @@ export async function save(db,uid,row,s,event){
     version:s.version,before:bank(before),after:bank(s),test,stake:g.stake,kind:g.kind,
     flight:g.flightId,auto:g.auto,ceiling:g.ceiling,steps:g.steps,rate:g.rtp,
     opened:g.opened,cell:event.cell,scenario:g.scenario,bonus:g.luck,protectedFirst:g.protectedFirst,
-    ...(closed?{outcome:s.lastRound,bombs:g.bombs,payout:event.payout}:{}),
+    ...(closed?{proof:g.proof,outcome:s.lastRound,bombs:g.bombs,payout:event.payout}:{}),
     ...(closed&&g.kind==='crash'?{elapsed:Math.max(0,(event.at||Date.now())-g.start)}:{})}
   const journal=db.prepare(`INSERT INTO round_events(bet,uid,at,detail)
     SELECT ?,?,?,? FROM winvex_v2 WHERE uid=? AND data=?${guard}`)
@@ -137,7 +142,7 @@ export async function overview(db,uid,now){
   const {results:popular}=await db.prepare(`SELECT kind,count(*) rounds FROM winvex_bets
     WHERE ${real} AND started>=? GROUP BY kind ORDER BY rounds DESC,kind LIMIT 5`).bind(now-604800000).all()
   const {results:history}=await db.prepare(`SELECT id,kind,started,stake,payout FROM winvex_bets
-    WHERE uid=? AND ${real} ORDER BY started DESC LIMIT 20`).bind(uid).all()
+    WHERE uid=? AND ${real} ORDER BY started DESC,id DESC LIMIT 20`).bind(uid).all()
   return {stats,today:period(days.filter(d=>d.today)),seven:period(days),popular,history}
 }
 export async function leaders(db,uid,c,now){

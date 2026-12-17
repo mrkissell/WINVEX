@@ -18,6 +18,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const row={user_id:42,service_id:'64a9c1b9030d',unique_id:'pay',side:'to_service',sum:12.25,created_at:new Date(Date.now()+1000).toISOString()}
   t.mock.method(globalThis,'fetch',async()=>Response.json({status:'ok',data:[row,row,{...row,user_id:7,unique_id:'other'}]}))
   const send=(action,version=0,termsId=2,extra={})=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,termsId,limitRevision:2,stake:"10",mines:3,...extra})})})
+  assert.equal((await send('analytics')).status,403)
   assert.equal((await send('admin')).status,403)
   assert.equal((await send('fundReserve')).status,403)
   assert.equal((await send('grantTest')).status,403)
@@ -46,13 +47,15 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   assert.ok(preview.exposure<=30e6&&preview.steps>0)
   assert.equal((await (await send('view')).json()).score,'12.25')
   for(let i=0;i<2;i++){
-    const state=await (await send('mines',0,2,i?{}:{mineSteps:preview.steps})).json()
+    const state=await (await send('mines',0,2,i?{}:{mineSteps:preview.steps,commit:view.commit,client:'test-client-123'})).json()
     assert.equal(state.game.steps,preview.steps)
     assert.equal(state.game.rtp,undefined)
     assert.equal(state.rates,undefined)
     assert.ok(state.game.nextPick>0)
     assert.equal(state.score,'2.25')
     assert.equal(state.game.bombs,undefined)
+    assert.equal(state.game.hash,view.commit)
+    assert.ok(!JSON.stringify(state).includes('secret'))
   }
 })
 import {readFileSync} from 'node:fs'
@@ -569,7 +572,7 @@ test('instant games settle once, keep practice isolated and enforce limits',()=>
   assert.equal(Array.from({length:10000},(_,i)=>dartX(i)).reduce((n,x)=>n+x),60*10000)
   for(const action of instantKinds){
     const s={score:20e6,practice:{score:5e6},version:0}
-    const c={version:0,action,stake:'1',chance:50,side:'high',limitRevision:5}
+    const c={version:0,action,stake:'1',route:[0,1],level:2,chance:50,side:'high',limitRevision:5}
     const limits={revision:5,quick:{enabled:false,stake:1e6,payout:12e6}}
     const run=(args=c)=>{const e={};play(s,args,100,e,undefined,limits);return e}
     assert.ok(run().error)
@@ -881,4 +884,115 @@ test('real Mines rejects changed protection atomically and records protected mov
   assert.ok(await save(d1,1,before,s,move))
   const log=await dashboard(d1,{action:'audit',bet:s.game.id},true)
   assert.equal(log.events[1].detail.protectedFirst,true)
+})
+
+import {beforePlay,logged,report,room,ownRound} from './insights.js'
+import {verify,routeOdds,wheel} from './public/proof.js'
+test('draw commitments, limits, private history and admin aggregates',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const bound=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:bound,...bound()}
+  },batch:qs=>{db.exec('BEGIN IMMEDIATE');try{const out=qs.map(q=>q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
+  await setupRates(d1)
+  await setupRisk(d1)
+
+
+  const now=Date.now(),s={score:50e6,version:0,receipts:[['5',now/1000,'test']],withdrawals:[{amount:1,status:'paid',finished:now}],paidArchive:[[now,2]]}
+  await beforePlay(s,{action:'view'},now,{})
+  db.prepare('INSERT INTO winvex_v2 VALUES(1,?)').run(JSON.stringify(s))
+  const rule={enabled:true,stake:1,payout:12}
+  const {risk}=await logged(d1,1,{action:'setRisk'},()=>riskPanel(d1,{action:'setRisk',revision:1,crash:rule,mines:rule,quick:rule,reserve:10}))
+  for(const action of [...instantKinds,'mines']){
+    const row={data:JSON.stringify(s)}
+    const c={version:s.version,stake:'1',action,route:[0,1],level:2,chance:50,side:'low',limitRevision:2,client:'customer-key-123',mines:5}
+    const e={at:now}
+    assert.ok(await beforePlay(s,c,now,e))
+    c.commit=s.nextDraw.hash
+    assert.equal(await beforePlay(s,c,now,e),undefined)
+    play(s,c,now,e,undefined,{...risk.config,revision:2},100)
+    assert.ok(await save(d1,1,row,s,e))
+    if(action==='mines'){
+      for(const op of ['open','cash']){
+        if(!s.game)break
+        const prior={data:JSON.stringify(s)},ev={at:now}
+        play(s,{action:op,version:s.version,cell:s.game.bombs[0]},now,ev)
+        assert.ok(await save(d1,1,prior,s,ev))
+      }
+    }
+    const id=s.lastRound.id
+    assert.ok((await ownRound(d1,2,id)).error)
+    const {bet,events}=await ownRound(d1,1,id)
+    const detail=events.at(-1).detail
+    assert.equal(detail.proof.hash,c.commit)
+    assert.ok(await verify(bet,detail),action)
+    assert.equal(await verify({...bet,payout:bet.payout+1},detail),false)
+    detail.proof.secret+='x'
+    assert.equal(await verify(bet,detail),false)
+  }
+  const data=await report(d1,7)
+  assert.equal(data.games.length,8)
+  assert.equal(data.logs[0].status,'ok')
+  assert.equal(data.flow[0].credit,5)
+  assert.equal(data.flow[0].debit,3)
+  assert.equal(await beforePlay(s,{action:'personalLimits',version:s.version,stakeLimit:'2',lossLimit:'1'},now,{}),undefined)
+  for(const stake of ['3','1.1'])assert.ok(await beforePlay(s,{action:'crash',stake,version:s.version},now,{}))
+  const f=await currentFlight(d1,now)
+  assert.equal((await room(d1)).id,f.id)
+  assert.equal(JSON.stringify(publicFlight(f,now)).includes('secret'),false)
+  const proof={...JSON.parse(f.proof),stop:f.stop,rate:f.rate}
+  assert.ok(await verify({kind:'crash',payout:0},{proof,outcome:{flightId:f.id,lost:true,x:f.stop}}))
+})
+test('new game pricing and invalid routes',()=>{
+  assert.equal(wheel.reduce((a,b)=>a+b)/wheel.length,60)
+  assert.equal(routeOdds('tower',[0,2]),135)
+  assert.equal(routeOdds('ladder',[1,0,0,1]),960)
+  assert.equal(routeOdds('sweeper',[1,2],2),150)
+  assert.equal(routeOdds('sweeper',[1,1],2),0)
+  assert.equal(routeOdds('ladder',[2,1]),0)
+})
+
+test('signed local API, real wallet simulation, proof, limits, admin log and profile',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const bound=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:bound,...bound()}
+  },batch:qs=>{db.exec('BEGIN IMMEDIATE');try{const out=qs.map(q=>q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
+  await setupRates(d1)
+  await setupRisk(d1)
+
+
+  const env={BOT_TOKEN:'offline-fixture',DB:d1}
+  const request=async (id,action,data={})=>{
+    const user=JSON.stringify({id}),auth_date=String(Math.floor(Date.now()/1000))
+    const key=createHmac('sha256','WebAppData').update(env.BOT_TOKEN).digest()
+    const hash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+user).digest('hex')
+    const auth=new URLSearchParams({auth_date,user,hash}).toString()
+    const response=await onRequestPost({env,request:new Request('https://local.invalid/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,...data})})})
+    assert.equal(response.status,200,action)
+    return response.json()
+  }
+  const owner=8716738710
+  const rule={enabled:true,stake:10,payout:120}
+  const config=await request(owner,'setRisk',{revision:1,crash:rule,mines:rule,quick:rule,reserve:10})
+  const initial=await request(22,'view')
+  db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.score',10000000) WHERE uid=22")
+  const limit=await request(22,'personalLimits',{version:initial.version,stakeLimit:'1',lossLimit:'3'})
+  const input={version:limit.version,client:'local-round-123',commit:limit.commit,limitRevision:config.risk.revision}
+  assert.ok((await request(22,'wheel',{...input,stake:'2'})).error)
+  const played=await request(22,'wheel',{...input,stake:'1'})
+  assert.equal(played.lastRound.kind,'wheel')
+  assert.notEqual(played.commit,limit.commit)
+  const log=await request(22,'myRound',{bet:played.lastRound.id})
+  assert.ok(await verify(log.bet,log.events.at(-1).detail))
+  assert.ok((await request(23,'myRound',{bet:played.lastRound.id})).error)
+  assert.equal((await request(22,'personal')).history.length,1)
+  assert.equal((await request(22,'historyPage',{offset:1})).history.length,0)
+  assert.equal((await request(owner,'analytics',{days:1})).games.length,1)
 })

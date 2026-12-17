@@ -1,3 +1,4 @@
+import {layout,routeOdds,routeResult} from './public/proof.js'
 export const UNIT=1e6
 // At 10x the final wallet is the starting balance plus nine stakes.
 export function practiceCrashMax(score){
@@ -45,7 +46,7 @@ export function boundedRound(kind,stake,mines,rtp,rule){
   return {steps,exposure}
 }
 // Instant rounds settle atomically. Each distribution has a 60% expected return before rounding.
-export const instantKinds=['plinko','darts','number']
+export const instantKinds=['plinko','darts','number','tower','ladder','sweeper','wheel']
 export const bins=[1010,300,90,25,10,25,90,300,1010]
 export const boards={
   low:[170,125,105,45,30,45,105,125,170],
@@ -54,6 +55,7 @@ export const boards={
 }
 export function dartX(r){return r<400?500:r<1600?200:r<4800?50:0}
 function instant(s,c,now,event,limits){
+  const rand=event.rand||random
   if(s.banned||s.version!==c.version){event.error='Обновите игру перед ставкой.';return null}
   const stake=parseStake(c.stake),kind=c.action
   if(!stake||stake>s.score){event.error='Проверьте сумму ставки.';return null}
@@ -63,8 +65,11 @@ function instant(s,c,now,event,limits){
   }
   const risk=c.risk??'high'
   if(kind==='plinko'&&!['low','medium','high'].includes(risk)){event.error='Проверьте уровень риска.';return null}
-  const max=kind==='plinko'?boards[risk][0]:kind==='darts'?500:Math.floor(6000/chance)
+  const extra=['tower','ladder','sweeper','wheel'].includes(kind)
+  const level=kind==='sweeper'?c.level:1
+  const max=extra?routeOdds(kind,c.route,level):kind==='plinko'?boards[risk][0]:kind==='darts'?500:Math.floor(6000/chance)
   const pay=x=>Number(BigInt(stake)*BigInt(x)/100n)
+  if(!max){event.error='Проверьте маршрут.';return null}
   const peak=pay(max)
   if(!Number.isSafeInteger(peak)||!Number.isSafeInteger(s.score-stake+peak)){event.error='Уменьшите ставку.';return null}
   if(limits){
@@ -76,21 +81,22 @@ function instant(s,c,now,event,limits){
   }
   const id=crypto.randomUUID()
   let x,detail={}
-  if(kind==='plinko'){
-    detail.path=Array.from({length:8},()=>random(2))
+  if(extra){detail=routeResult(kind,c.route,level,rand);x=detail.x}
+  else if(kind==='plinko'){
+    detail.path=Array.from({length:8},()=>rand(2))
     detail.risk=risk
     x=boards[risk][detail.path.reduce((a,b)=>a+b,0)]
   }else if(kind==='darts'){
-    detail.radius=random(10000)
-    detail.angle=random(360)
+    detail.radius=rand(10000)
+    detail.angle=rand(360)
     x=dartX(detail.radius)
   }else{
-    const value=random(1000000)
+    const value=rand(1000000)
     detail={value,chance,side}
     x=(side==='low'?value<chance*10000:value>=1000000-chance*10000)?max:0
   }
   const payout=pay(x)
-  event.round={kind,id,stake,start:now,rtp:60}
+  event.round={kind,id,stake,start:now,rtp:60,proof:event.proof}
   event.payout=payout
   event.x=x
   s.score=s.score-stake+payout
@@ -182,10 +188,11 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
     else{
       if(Number.isInteger(luck)&&luck>=0&&luck<=100)g.luck=luck
       g.size=25
-      g.bombs=[]
-      while(g.bombs.length<mines){
-        const i=random(25)
-        if(!g.bombs.includes(i))g.bombs.push(i)
+      g.bombs=layout(mines,event.rand||random)
+      if(event.proof){
+        g.proof=event.proof
+        g.shield=event.rand(100)<(g.luck||0)
+        g.swap=event.rand(25-mines)
       }
     }
     event.round=g
@@ -196,19 +203,19 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   const flying=g.kind==='crash',i=c.cell,size=g.size||16,stake=g.stake||10*UNIT
   if(flying&&g.flightId&&now<g.start){
     if(a==='cash')event.error='Полёт ещё не начался.'
-    return {kind:'crash',flightId:g.flightId,waiting:true,starts:g.start,ceiling:g.ceiling,exposure:g.exposure,rtp:g.rtp,x:100,opened:[],stake:stake/UNIT,elapsed:0,payout:stake/UNIT}
+    return {kind:'crash',id:g.id,flightId:g.flightId,waiting:true,starts:g.start,ceiling:g.ceiling,exposure:g.exposure,rtp:g.rtp,x:100,opened:[],stake:stake/UNIT,elapsed:0,payout:stake/UNIT}
   }
   let lost=false
   if(!flying&&valid&&a==='open'&&Number.isInteger(i)&&i>=0&&i<size&&!g.opened.includes(i)){
     if(!g.opened.length&&bankIsReal&&g.luck!=null&&g.scenario==null){
-      g.protectedFirst=random(100)<g.luck
+      g.protectedFirst=g.shield??(random(100)<g.luck)
       if(g.protectedFirst)g.scenario='safe'
     }
     if(!g.opened.length&&['safe','bomb'].includes(g.scenario)){
       const hit=g.bombs.includes(i)
       if(hit&&g.scenario==='safe'){
         const safe=Array.from({length:size},(_,j)=>j).filter(j=>!g.bombs.includes(j))
-        g.bombs[g.bombs.indexOf(i)]=safe[random(safe.length)]
+        g.bombs[g.bombs.indexOf(i)]=safe[g.swap??random(safe.length)]
       }else if(!hit&&g.scenario==='bomb')g.bombs[random(g.bombs.length)]=i
       delete g.scenario
     }
@@ -226,7 +233,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
     if(!Number.isSafeInteger(s.score+payout))throw Error('Balance overflow')
     s.score+=payout
     s.result='Забрали '+payout/UNIT+' FC при '+(x/100).toFixed(2)+'×'
-  }else return {kind:g.kind,luck:g.luck,flightId:g.flightId,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:stake/UNIT,elapsed,payout:payout/UNIT}
+  }else return {kind:g.kind,id:g.id,hash:g.proof?.hash,luck:g.luck,flightId:g.flightId,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:stake/UNIT,elapsed,payout:payout/UNIT}
   event.round=g
   event.payout=payout
   event.x=lost&&flying?g.limit:x

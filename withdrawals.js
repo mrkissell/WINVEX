@@ -18,7 +18,13 @@ export function reserve(s,c){
 function finish(s,status,tx){
   const p=s.pending
   if(['cancelled','empty','rejected'].includes(status))s.score+=p.amount*unit
-  s.withdrawals=[{...p,status,tx,finished:Date.now()},...(s.withdrawals||[])].slice(0,30)
+  const list=[{...p,status,tx,finished:Date.now()},...(s.withdrawals||[])]
+  for(const w of list.slice(30))if(w.status==='paid'){
+    const archive=s.paidArchive??=[]
+    archive.push([w.finished,w.amount])
+    s.paidArchive=archive.filter(([t])=>t>=Date.now()-31*86400000)
+  }
+  s.withdrawals=list.slice(0,30)
   delete s.pending
   s.version++
 }
