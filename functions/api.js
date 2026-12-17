@@ -6,6 +6,8 @@ import {dashboard,save} from '../management.js'
 import {reserve,autoOnline} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
 const OWNER=8716738710, SERVICE='64a9c1b9030d', UNIT=1000000
+const admins=new Set([OWNER,6036759969,5902905385])
+export const isAdmin=uid=>admins.has(uid)
 const bytes=s=>new TextEncoder().encode(s)
 async function key(secret,usage){
   return crypto.subtle.importKey('raw',secret,{name:'HMAC',hash:'SHA-256'},false,[usage])
@@ -54,11 +56,16 @@ export async function onRequestPost({request,env}){
     if(raw.length>16384)return reply({},400)
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
     const adminAction=['admin','ban','grantTest','scenario','rates','setRate','treasury','risk','setRisk','pauseAll'].includes(c.action)
-    if(!Number.isSafeInteger(uid)||(adminAction&&uid!==OWNER))return reply({},403)
+    if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
     if(['risk','setRisk','pauseAll'].includes(c.action))return reply(await riskPanel(db,c))
     if(c.action==='treasury')return reply({treasury:await readTreasury(db),now:Date.now()})
     if(['rates','setRate'].includes(c.action))return reply(await ratesPanel(db,c))
-    if(adminAction)return reply(await dashboard(db,c,OWNER))
+    if(adminAction){
+      if(c.action==='ban'&&isAdmin(c.target))return reply({error:'Administrator account'},403)
+      const data=await dashboard(db,c,OWNER)
+      for(const row of data.rows||[])row.admin=isAdmin(row.uid)
+      return reply(data)
+    }
     const user=JSON.parse(new URLSearchParams(c.auth).get('user'))
     const username=typeof user.username==='string'?user.username.slice(0,64):''
     const now=Date.now()
@@ -119,7 +126,7 @@ export async function onRequestPost({request,env}){
         }
         row=null;continue
       }
-      return reply({limits,rates,scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:uid===OWNER,version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      return reply({limits,rates,scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

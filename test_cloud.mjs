@@ -521,3 +521,9 @@ test('player search accepts Telegram names, profile links and numeric IDs',()=>{
   assert.equal(normalizeName('@NewName'),'newname')
   assert.equal(normalizeName(' 12345 '),'12345')
 })
+
+test('admin access is limited to three numeric Telegram IDs',async()=>{
+  const {isAdmin}=await import('./functions/api.js')
+  for(const id of [8716738710,6036759969,5902905385])assert.equal(isAdmin(id),true)
+  for(const id of [6036759968,'5902905385',undefined,null])assert.equal(isAdmin(id),false)
+})

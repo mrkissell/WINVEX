@@ -874,7 +874,7 @@ function showAdmin(data){
           api('grantTest',undefined,{section:'players',offset,search:$('query').value,target:r.uid,amount,revision:r.revision||0})
         }
       }
-      if(r.uid!==state.uid){
+      if(!r.admin&&r.uid!==state.uid){
         const button=document.createElement('button')
         button.className='danger'
         button.textContent=r.banned?'Разбанить':'Забанить'
