@@ -17,7 +17,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const auth=new URLSearchParams({auth_date,user,hash}).toString()
   const row={user_id:42,service_id:'64a9c1b9030d',unique_id:'pay',side:'to_service',sum:12.25,created_at:new Date(Date.now()+1000).toISOString()}
   t.mock.method(globalThis,'fetch',async()=>Response.json({status:'ok',data:[row,row,{...row,user_id:7,unique_id:'other'}]}))
-  const send=(action,version=0,rate=60,extra={})=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,rate,limitRevision:2,stake:"10",mines:3,...extra})})})
+  const send=(action,version=0,termsId=2,extra={})=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,termsId,limitRevision:2,stake:"10",mines:3,...extra})})})
   assert.equal((await send('admin')).status,403)
   assert.equal((await send('fundReserve')).status,403)
   assert.equal((await send('grantTest')).status,403)
@@ -31,7 +31,13 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   assert.equal((await (await send('view')).json()).score,'12.25')
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.checked',0)")
   assert.equal((await (await send('view')).json()).score,'12.25')
-  assert.ok((await (await send('mines',0,97)).json()).error)
+  const view=await (await send('view')).json()
+  assert.equal(view.rates,undefined)
+  assert.equal(view.terms.mines,2)
+  assert.equal(view.firstPicks.length,24)
+  const stale=await (await send('mines',0,97)).json()
+  assert.ok(stale.error)
+  assert.doesNotMatch(JSON.stringify(stale),/rates|rtp/i)
   assert.ok((await (await send('mines')).json()).error)
   await writeTreasury(env.DB,{at:Date.now(),service:'64a9c1b9030d',balance:100,hold:0})
   const rule={enabled:true,stake:'10',payout:'30'}
@@ -40,8 +46,11 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   assert.ok(preview.exposure<=30e6&&preview.steps>0)
   assert.equal((await (await send('view')).json()).score,'12.25')
   for(let i=0;i<2;i++){
-    const state=await (await send('mines',0,60,i?{}:{mineSteps:preview.steps})).json()
+    const state=await (await send('mines',0,2,i?{}:{mineSteps:preview.steps})).json()
     assert.equal(state.game.steps,preview.steps)
+    assert.equal(state.game.rtp,undefined)
+    assert.equal(state.rates,undefined)
+    assert.ok(state.game.nextPick>0)
     assert.equal(state.score,'2.25')
     assert.equal(state.game.bombs,undefined)
   }
@@ -718,7 +727,7 @@ test('Mines button waits for a funded preview and sends its step count',async()=
   vm.runInContext(readFileSync('public/index.html','utf8').split('<script>')[1].split('</script>')[0],ctx)
   get('stake').value='4'
   get('mineChoice').value='5'
-  vm.runInContext("mode='mines';page='round';state={score:'450',version:1,rates:{mines:88},limits:{revision:2,mines:{enabled:true,stake:1e9,payout:1e14}}};api=(a,b,c)=>capture(c);drawOdds()",ctx)
+  vm.runInContext("mode='mines';page='round';state={score:'450',version:1,terms:{mines:2},limits:{revision:2,mines:{enabled:true,stake:1e9,payout:1e14}}};api=(a,b,c)=>capture(c);drawOdds()",ctx)
   assert.equal(get('action').disabled,true)
   await quote()
   assert.equal(get('action').disabled,false)

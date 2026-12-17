@@ -81,6 +81,8 @@ export async function onRequestPost({request,env}){
     await setupRates(db)
     await setupRisk(db)
     const userRow=()=>q(`SELECT data,(SELECT config FROM winvex_limits WHERE id=1) config,(SELECT revision FROM winvex_limits WHERE id=1) revision,
+      (SELECT max(id) FROM winvex_rates WHERE kind='crash') crashRev,
+      (SELECT max(id) FROM winvex_rates WHERE kind='mines') minesRev,
       (SELECT rate FROM winvex_rates WHERE kind='crash' ORDER BY id DESC LIMIT 1) crash,
       (SELECT rate FROM winvex_rates WHERE kind='mines' ORDER BY id DESC LIMIT 1) mines,
       (SELECT chance FROM practice_luck WHERE id=1 AND enabled=1) luck
@@ -115,8 +117,10 @@ export async function onRequestPost({request,env}){
       const limits=clientLimits(row.config,row.revision)
       const event={}
       const rates={crash:row.crash,mines:row.mines}
-      if(['crash','mines'].includes(c.action)&&c.rate!==rates[c.action]){
-        return reply({error:'RTP изменился. Проверьте новый процент и повторите ставку. Если значение не видно, перезапустите приложение.',rates})
+      const terms={crash:row.crashRev,mines:row.minesRev}
+      const kind=c.action==='mineOffer'?'mines':c.action
+      if(['crash','mines'].includes(kind)&&c.termsId!==terms[kind]){
+        return reply({error:'Условия игры обновились. Дождитесь обновления экрана или перезапустите WINVEX. FC не списаны.'})
       }
       let roundLimits=limits
       if(c.action==='mineOffer'||(c.action==='mines'&&c.test!==true&&!s.game&&!s.practice?.game)){
@@ -124,11 +128,11 @@ export async function onRequestPost({request,env}){
         if(s.banned||s.game||s.practice?.game||!stake||stake>s.score)
           return reply({error:'Проверьте баланс и доступность игры.'})
         const bank=await capacity(db)
-        if(bank.revision!==limits.revision||c.limitRevision!==limits.revision||c.rate!==rates.mines)
+        if(bank.revision!==limits.revision||c.limitRevision!==limits.revision)
           return reply({error:'Условия изменились. Дождитесь обновления игры.'})
         const offer=mineOffer(bank,stake,c.mines,rates.mines,c.action==='mines'?c.mineSteps:undefined)
         if(offer.error||c.action==='mineOffer')return reply(offer)
-        if(c.mineSteps===undefined&&offer.steps!==boundedRound('mines',stake,c.mines,c.rate,limits.mines).steps)return reply({error:'Перезапустите WINVEX для проверки автовыплаты. FC не списаны.'})
+        if(c.mineSteps===undefined&&offer.steps!==boundedRound('mines',stake,c.mines,rates.mines,limits.mines).steps)return reply({error:'Перезапустите WINVEX для проверки автовыплаты. FC не списаны.'})
         roundLimits={...limits,mines:{...limits.mines,payout:offer.exposure}}
       }
       const game=play(s,c,now,event,rates,roundLimits,row.luck)
@@ -148,7 +152,17 @@ export async function onRequestPost({request,env}){
         }
         row=null;continue
       }
-      return reply({limits,rates,luck:row.luck,scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      // Public responses contain the quoted payouts and terms revisions only.
+      const firstPicks=Array.from({length:24},(_,i)=>rates.mines*25/(100*(24-i)))
+      if(game){
+        if(game.kind==='mines'){
+          let factor=game.rtp/100
+          for(let i=0;i<=game.opened.length;i++)factor*=(game.size-i)/(game.size-game.mines-i)
+          game.nextPick=factor
+        }
+        delete game.rtp
+      }
+      return reply({limits,terms,firstPicks,luck:row.luck,scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

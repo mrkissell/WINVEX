@@ -466,6 +466,7 @@ const wager=()=>Number($('stake').value.replace(',','.'))
 function tab(name){
   if(page==='round'&&name!==page){$('notice').textContent='';minePreview=null;clearTimeout(mineTimer)}
   if(page!==name){window.scrollTo?.(0,0);document.querySelector('main').scrollTop=0}
+  if(page==='admin'&&name!=='admin')$('notice').textContent=''
   page=name
   $('play').hidden=name!=='round'
   if(name==='home')loadStats()
@@ -498,7 +499,7 @@ async function api(action='view',cell,extra={}){
     if(next.error){
       if(['crash','mines','plinko','darts','number'].includes(action))$('result').textContent=next.error
       if(next.limits&&state){state.limits=next.limits;draw()}
-      if(next.rates&&state){state.rates=next.rates;draw()}
+
       throw Error(next.error)
     }
     if(action==='fundReserve'&&next.funded){
@@ -517,7 +518,7 @@ async function api(action='view',cell,extra={}){
       return
     }
     if(action==='rates'||action==='setRate'||action==='setLuck'){
-      showRates(next.rates,next.luck)
+      showRates(next.rates,next.luck,next.quickRate)
       if(action==='setLuck')$('notice').textContent=next.luck.enabled?'Удача · '+next.luck.chance+'% для тестовых раундов':'Удача выключена'
       if(action==='setRate')$('notice').textContent=(extra.kind==='mines'?'Мины':'Краш')+' · RTP '+extra.rate+'% для новых раундов'
       return
@@ -588,7 +589,7 @@ function maxStake(){
 }
 let minePreview=null,mineTimer
 function previewMines(stake,mines,label){
-  const query={action:'mineOffer',stake:$('stake').value.trim(),mines,rate:state.rates.mines,limitRevision:state.limits.revision}
+  const query={action:'mineOffer',stake:$('stake').value.trim(),mines,termsId:state.terms?.mines,limitRevision:state.limits.revision}
   const key=JSON.stringify([query,state.version,state.score])
   if(minePreview?.key!==key||Date.now()>minePreview.until){
     clearTimeout(mineTimer)
@@ -671,20 +672,16 @@ function drawOdds(){
   $('allIn').textContent='Все'
   if(quick()){$('riskNotice').classList.toggle('bad',false);return quickOdds()}
   limitsPreview()
-  const g=state.game,rate=g?.rtp??state.rates?.[mode]
-  const note=$('odds')
-  note.hidden=!rate
-  if(!rate)return
-  const scripted=testMode&&((g?g.luck:state.luck)>0?'luck':g?g.scenario:state.scenarios?.[mode])
-  const label=scripted&&scripted!=='normal'?'Тестовый сценарий':('RTP '+rate+'%')
+  const g=state.game,note=$('odds')
   if(mode==='crash'){
-    note.textContent=label+(scripted&&scripted!=='normal'?'':' · Мгновенный краш '+(100-rate)+'%'+(testMode||!state.limits?' · Автовыплата на 10×':''))
+    note.hidden=false
+    note.textContent=testMode&&(g?.scenario&&g.scenario!=='normal'||!g&&state.scenarios?.crash)
+      ?'Тестовый сценарий':'Возможен мгновенный краш.'+(testMode?' Автовыплата на 10×.':'')
     return
   }
-  const size=g?.size||25, mines=g?.mines||Number($('mineChoice').value)
-  let factor=rate/100
-  for(let i=0;i<=(g?.opened.length||0);i++)factor*=(size-i)/(size-mines-i)
-  note.textContent=label+' · Следующий кристалл ≈ '+factor.toFixed(3)+'×'+(factor<1?' · Меньше ставки':'')
+  const factor=g?g.nextPick:state.firstPicks?.[Number($('mineChoice').value)-1]
+  note.hidden=!Number.isFinite(factor)
+  note.textContent=note.hidden?'':'Следующий кристалл ≈ '+factor.toFixed(3)+'×'+(factor<1?' · Меньше ставки':'')
 }
 $('stake').oninput=()=>{if(state)drawOdds()}
 $('mineChoice').onchange=()=>{if(state)drawOdds()}
@@ -742,7 +739,7 @@ function draw(){
   $('realBank').textContent='Основной · '+state.score+' FC'
   $('practiceBank').textContent='Тест · '+(state.testScore||0)+' FC'
   $('admin').hidden=!state.admin
-  $('treasury').hidden=page!=='admin'||!state.admin||state.demo||!state.rates
+  $('treasury').hidden=page!=='admin'||!state.admin||state.demo||!state.terms
   $('cashNote').hidden=page!=='admin'
   if(!$('treasury').hidden&&!treasuryStarted){
     treasuryStarted=true
@@ -1014,7 +1011,7 @@ function rateVisibility(active){
     for(const id of ['players','bets'])$(id).classList.remove('on')
   }
 }
-function showRates(rows,luck){
+function showRates(rows,luck,quickRate){
   tab('admin')
   rateVisibility(true)
   const panel=$('ratePanel')
@@ -1048,12 +1045,12 @@ function showRates(rows,luck){
     box.append(head,line,make('p','','Шанс бонуса для всех игроков в Минах и Краше. В Минах первая клетка безопасна, в Краше можно дойти до 2×. Без бонуса действуют обычные правила. Разовый сценарий имеет приоритет.'),save)
     panel.append(box)
   }
-  const info=make('p','','RTP Краша и Мин для всех игроков. В трёх быстрых играх RTP фиксирован около 60%. Изменения действуют только на новые ставки. Процент означает среднюю долю возврата на длинной дистанции.')
+  const info=make('p','','RTP Краша и Мин для всех игроков. В трёх быстрых играх RTP фиксирован около '+quickRate+'%. Изменения действуют только на новые ставки. Процент означает среднюю долю возврата на длинной дистанции.')
   info.id='rateInfo'
   panel.append(info)
   for(const r of rows){
     const name=r.kind==='crash'?'Краш':'Мины'
-    if(state.rates)state.rates[r.kind]=r.rate
+
     const box=make('article','rateBox'),top=make('div','row'),out=make('output')
     top.append(make('h3','',name),out)
     const line=make('div','row'),slider=make('input'),less=make('button','','−'),more=make('button','', '+')
@@ -1226,7 +1223,7 @@ $('action').onclick=()=>{
     limitsPreview()
     if($('action').disabled||!minePreview?.steps)return
   }
-  api(mode,undefined,{stake,mineSteps:mode==='mines'&&!testMode?minePreview.steps:undefined,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,rate:state.rates?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
+  api(mode,undefined,{stake,mineSteps:mode==='mines'&&!testMode?minePreview.steps:undefined,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,termsId:state.terms?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
 }
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{
@@ -1358,7 +1355,7 @@ function quickOdds(){
   $('gain').textContent=(mode==='number'?'':'До ')+peak/100+'×'
   $('rules').textContent=mode==='number'?'Выпадает одно число от 000000 до 999999. Выберите сторону до ставки.':mode==='plinko'?'На каждом штифте шар с равным шансом отскакивает влево или вправо. Выплата зависит от корзины.':'Белое кольцо отмечает попадание. Бросок случайный. От центра к краю — 5×, 2×, 0,5× и 0×.'
   $('odds').hidden=false
-  $('odds').textContent='RTP ≈ 60% · Макс. выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
+  $('odds').textContent='Макс. выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
   $('riskNotice').hidden=testMode
   $('riskNotice').textContent=paused?'Основные ставки на паузе':exceeds?'Уменьшите ставку или измените шанс.':'Ставка до '+money(rule.stake/1e6)+' FC · выплата до '+money(rule.payout/1e6)+' FC'
   $('action').disabled=!!(state.banned||paused||animating||exceeds||(testMode&&!balance()))

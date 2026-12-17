@@ -34,5 +34,5 @@ export async function ratesPanel(db,c){
       ON b.kind=r.kind AND b.started>=r.since AND b.payout IS NOT NULL
     WHERE r.id IN (SELECT max(id) FROM winvex_rates GROUP BY kind)
     GROUP BY r.id ORDER BY r.kind`).all()
-  return {rates:results,luck:await db.prepare('SELECT enabled,chance,revision FROM practice_luck WHERE id=1').first()}
+  return {rates:results,quickRate:60,luck:await db.prepare('SELECT enabled,chance,revision FROM practice_luck WHERE id=1').first()}
 }
