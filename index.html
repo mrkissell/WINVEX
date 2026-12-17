@@ -161,6 +161,7 @@ main::-webkit-scrollbar{display:none}
 #lookup button,#maximum{flex-shrink:0}
 #board{max-width:clamp(255px,36dvh,365px)}
 #riskNotice{color:#c8c9cb}
+#play #riskNotice:empty{display:none}
 #riskNotice.bad{color:#ebbaab}
 @media(max-height:910px){
  header{margin-bottom:12px}
@@ -280,17 +281,17 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 #play #gain{color:var(--game-accent);font-size:12px}
 #result{font-size:13px;margin:8px 0;color:var(--game-accent);overflow-wrap:anywhere}
 #arena,#space{max-width:100%;border-radius:16px}
-#arena{width:min(100%,43dvh,354px)}
-#play[data-game=darts] #arena{width:min(100%,49dvh,376px)}
-#play[data-game=number] #arena{width:min(100%,354px);aspect-ratio:360/144}
+#arena{width:min(100%,56dvh);max-width:100%}
+#play[data-game=darts] #arena{width:min(100%,59dvh)}
+#play[data-game=number] #arena{width:100%;aspect-ratio:360/144}
 #pick .controls button{font-size:12px}
 #pick{font-size:12px}
 #pick label{float:left;gap:5px;height:32px}
 #chance{width:calc(100% - 95px);margin:0 0 0 10px;height:32px;accent-color:#91e6ec;vertical-align:middle}
-#space{width:min(100%,51dvh);margin:auto;max-height:none;aspect-ratio:1.6;background:radial-gradient(ellipse at 80% 91%,#384970 0,#1c2236 39%,transparent 74%),linear-gradient(140deg,#181e30,#080914)}
+#space{width:min(100%,65dvh);margin:auto;max-height:none;aspect-ratio:1.6;background:radial-gradient(ellipse at 80% 91%,#384970 0,#1c2236 39%,transparent 74%),linear-gradient(140deg,#181e30,#080914)}
 #space #factor{font-size:clamp(34px,10vw,48px);top:20%}
 #space #caption{font-size:9px}
-#board{width:min(100%,38dvh);max-width:284px;min-width:min(215px,100%);padding:7px;gap:5px;background:linear-gradient(145deg,#172a26,#101416 72%)}
+#board{width:min(100%,48dvh);max-width:375px;min-width:min(215px,100%);padding:7px;gap:5px;background:linear-gradient(145deg,#172a26,#101416 72%)}
 #board button{position:relative;overflow:hidden;font-size:14px;color:#858994;background:linear-gradient(150deg,#3c4349,#25292d);box-shadow:inset 0 1px #ffffff20,inset 0 -3px #080e1266}
 #board button.gem{background:radial-gradient(#185442,#12302b);border-color:#55d2ab60}
 #board .gem svg{width:73%;height:73%;filter:drop-shadow(0 3px 6px #11cf8f55)}
@@ -306,9 +307,6 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 @media(max-height:670px){
  #play .gamehead{margin-bottom:3px}
  #play .panel{margin-top:5px;padding:8px}
- #arena{width:min(100%,40dvh)}
- #board{width:35dvh}
- #space{width:min(100%,45dvh)}
  #play #testNote{font-size:11px;margin:4px 0}
  #play .controls{margin:5px 0}
  #play .cta{margin-top:6px}
@@ -514,7 +512,6 @@ nav .on .icon{filter:none}
 <select aria-label="Количество мин" id="mineChoice" hidden><option value="1" >1 мина</option><option value="2" >2 мины</option><option value="3" selected>3 мины</option><option value="4" >4 мины</option><option value="5" >5 мин</option><option value="6" >6 мин</option><option value="7" >7 мин</option><option value="8" >8 мин</option><option value="9" >9 мин</option><option value="10" >10 мин</option><option value="11" >11 мин</option><option value="12" >12 мин</option><option value="13" >13 мин</option><option value="14" >14 мин</option><option value="15" >15 мин</option><option value="16" >16 мин</option><option value="17" >17 мин</option><option value="18" >18 мин</option><option value="19" >19 мин</option><option value="20" >20 мин</option><option value="21" >21 мина</option><option value="22" >22 мины</option><option value="23" >23 мины</option><option value="24" >24 мины</option></select>
 <button id="half">½</button><button id="double">×2</button><button id="allIn">Все</button></div>
 <small id="odds" hidden></small><small id="riskNotice" hidden></small>
-<small id="coverageNote">Если в казне не хватит FC, вывод придётся повторить позже.</small>
 <button class="cta" id="action"></button>
 <p id="result"></p><small id="rules"></small>
 </div>
@@ -718,11 +715,10 @@ function previewMines(stake,mines,label){
       if(entry===minePreview&&mode==='mines'&&!state.game&&!testMode&&page==='round')drawOdds()
     },220)
   }
-  const {error,steps,exposure}=minePreview
+  const {error,steps}=minePreview
   $('action').disabled=!!state.banned||!steps
   label.classList.toggle('bad',!!error)
-  label.textContent=error||(!steps?'Проверяем автовыплату…':
-    'Автовыплата '+money(exposure/1e6)+' FC · '+steps+' из '+(25-mines)+' крист. · Ставка до '+money(state.limits.mines.stake/1e6)+' FC')
+  label.textContent=error||(!steps?'Проверяем автовыплату…':'')
 }
 function limitsPreview(){
   const g=state.game
@@ -741,21 +737,24 @@ function limitsPreview(){
   label.classList.toggle('bad',false)
   if(label.hidden)return
   if(g){
-    label.hidden=g.exposure==null
-    if(!label.hidden)label.textContent='Автовыплата '+money(g.exposure/1e6)+' FC · '+(g.ceiling?g.ceiling/100+'×':g.steps+' крист.')
+    label.hidden=true
+    label.textContent=''
     return
   }
   $('action').disabled=state.banned||!rule.enabled
   $('action').textContent=state.banned?'Ставки заблокированы':!rule.enabled?'Приём ставок на паузе':balance()>0?'Сделать ставку':'Открыть кошелёк'
   $('allIn').textContent='Макс.'
-  label.textContent='Ставка до '+money(rule.stake/1e6)+' FC · выплата до '+money(rule.payout/1e6)+' FC'
+  label.textContent=''
   if(!rule.enabled){
-    label.textContent+=' · Доступен тестовый режим'
+    label.textContent='Доступен тестовый режим'
     return
   }
   const stake=Math.round(wager()*1e6)
   if(!Number.isSafeInteger(stake)||stake<=0||stake>rule.stake){
-    if(balance()>0)$('action').disabled=true
+    if(balance()>0){
+      $('action').disabled=true
+      label.textContent=stake>rule.stake?'Ставка превышает лимит игры.':'Введите сумму ставки.'
+    }
     return
   }
   if(mode==='mines'){
@@ -773,8 +772,8 @@ function limitsPreview(){
   $('gain').textContent='До '+unit
   if(peak<=stake){
     if(balance()>0)$('action').disabled=true
-    label.textContent+=' · Уменьшите ставку, чтобы возможная выплата была выше ставки.'
-  }else label.textContent+=' · Автовыплата '+money(peak/1e6)+' FC при '+unit
+    label.textContent='Уменьшите ставку, чтобы возможная выплата была выше ставки.'
+  }
 }
 function drawOdds(){
   $('allIn').textContent='Все'
@@ -821,7 +820,6 @@ async function refreshTreasury(){
 }
 $('refreshCash').onclick=refreshTreasury
 function draw(){
-  $('coverageNote').hidden=!!testMode
   $('app').hidden=false
   const g=state.game, flying=mode==='crash'
   $('personalBalance').textContent=whole(state.score)
@@ -1668,7 +1666,7 @@ function quickOdds(){
   $('odds').hidden=false
   $('odds').textContent=(mode==='plinko'?'Шанс выплаты выше ставки · '+(plinkoRisk==='high'?'7,03':'28,91')+'% · ':'')+'Макс. выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
   $('riskNotice').hidden=testMode
-  $('riskNotice').textContent=paused?'Основные ставки на паузе':exceeds?'Уменьшите ставку или измените шанс.':'Ставка до '+money(rule.stake/1e6)+' FC · выплата до '+money(rule.payout/1e6)+' FC'
+  $('riskNotice').textContent=paused?'Основные ставки на паузе':exceeds?'Уменьшите ставку или измените шанс.':''
   $('action').disabled=!!(state.banned||paused||animating||exceeds||(testMode&&!balance()))
   $('action').textContent=animating?'Идёт раунд…':state.banned?'Ставки заблокированы':paused?'На паузе':!balance()?testMode?'Нет тестовых FC':'Открыть кошелёк':testMode?'Тестовая ставка':'Сделать ставку'
 }

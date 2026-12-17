@@ -721,7 +721,7 @@ test('Mines button waits for a funded preview and sends its step count',async()=
   assert.equal(get('action').disabled,true)
   await quote()
   assert.equal(get('action').disabled,false)
-  assert.match(get('riskNotice').textContent,/742.133333 FC/)
+  assert.equal(get('riskNotice').textContent,'')
   get('action').onclick()
   assert.equal(submitted.mineSteps,15)
   get('stake').value='5'
