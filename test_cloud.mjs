@@ -572,7 +572,7 @@ test('instant games settle once, keep practice isolated and enforce limits',()=>
   assert.equal(Array.from({length:10000},(_,i)=>dartX(i)).reduce((n,x)=>n+x),60*10000)
   for(const action of instantKinds){
     const s={score:20e6,practice:{score:5e6},version:0}
-    const c={version:0,action,stake:'1',route:[0,1],level:2,chance:50,side:'high',limitRevision:5}
+    const c={version:0,action,stake:'1',route:[0,1],level:2,target:7,chance:50,side:'high',limitRevision:5}
     const limits={revision:5,quick:{enabled:false,stake:1e6,payout:12e6}}
     const run=(args=c)=>{const e={};play(s,args,100,e,undefined,limits);return e}
     assert.ok(run().error)
@@ -908,7 +908,7 @@ test('draw commitments, limits, private history and admin aggregates',async t=>{
   const {risk}=await logged(d1,1,{action:'setRisk'},()=>riskPanel(d1,{action:'setRisk',revision:1,crash:rule,mines:rule,quick:rule,reserve:10}))
   for(const action of [...instantKinds,'mines']){
     const row={data:JSON.stringify(s)}
-    const c={version:s.version,stake:'1',action,route:[0,1],level:2,chance:50,side:'low',limitRevision:2,client:'customer-key-123',mines:5}
+    const c={version:s.version,stake:'1',action,route:[0,1],level:2,target:7,chance:50,side:'low',limitRevision:2,client:'customer-key-123',mines:5}
     const e={at:now}
     assert.ok(await beforePlay(s,c,now,e))
     c.commit=s.nextDraw.hash
@@ -995,4 +995,28 @@ test('signed local API, real wallet simulation, proof, limits, admin log and pro
   assert.equal((await request(22,'personal')).history.length,1)
   assert.equal((await request(22,'historyPage',{offset:1})).history.length,0)
   assert.equal((await request(owner,'analytics',{days:1})).games.length,1)
+})
+
+test('dice pays exactly the selected sum across all 396 outcomes, with 60% average return',()=>{
+  assert.equal(instantKinds.includes('ladder'),false)
+  for(let target=2;target<=12;target++){
+    let paid=0,wins=0
+    for(let a=1;a<=6;a++)for(let b=1;b<=6;b++){
+      const s={score:1e6,version:0},roll=[a,b],ev={rand:n=>{assert.equal(n,6);return roll.shift()-1}}
+      play(s,{action:'dice',target,stake:'1',version:0},1,ev)
+      assert.deepEqual(s.lastRound.dice,[a,b])
+      assert.equal(ev.payout>0,target===a+b)
+      assert.equal(s.score,ev.payout)
+      paid+=ev.payout
+      if(ev.payout)wins++
+    }
+    assert.equal(wins,6-Math.abs(7-target))
+    assert.equal(paid,21600000)
+  }
+  for(const target of [1,13,2.5,'7',null]){
+    const s={score:1e6,version:0},ev={}
+    play(s,{action:'dice',target,stake:'1',version:0},1,ev)
+    assert.ok(ev.error)
+    assert.equal(s.score,1e6)
+  }
 })

@@ -140,7 +140,7 @@ export async function overview(db,uid,now){
     FROM winvex_bets WHERE uid=? AND ${real} AND started>=? GROUP BY 1`).bind(midnight,uid,now-604800000).all()
   const period=rows=>rows.reduce((a,d)=>({rounds:a.rounds+d.rounds,net:a.net+d.net,wins:a.wins+d.wins}),{rounds:0,net:0,wins:0})
   const {results:popular}=await db.prepare(`SELECT kind,count(*) rounds FROM winvex_bets
-    WHERE ${real} AND started>=? GROUP BY kind ORDER BY rounds DESC,kind LIMIT 5`).bind(now-604800000).all()
+    WHERE ${real} AND kind!='ladder' AND started>=? GROUP BY kind ORDER BY rounds DESC,kind LIMIT 5`).bind(now-604800000).all()
   const {results:history}=await db.prepare(`SELECT id,kind,started,stake,payout FROM winvex_bets
     WHERE uid=? AND ${real} ORDER BY started DESC,id DESC LIMIT 20`).bind(uid).all()
   return {stats,today:period(days.filter(d=>d.today)),seven:period(days),popular,history}

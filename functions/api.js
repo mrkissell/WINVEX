@@ -60,6 +60,7 @@ export async function onRequestPost({request,env}){
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
     const adminAction=['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
+    if(c.action==='ladder')return reply({error:'Лесенку заменили Кости. Перезапустите WINVEX. Ставка не списана.'})
     const track=fn=>logged(db,uid,c,fn)
     if(c.action==='analytics')return reply(await report(db,c.days))
     if(c.action==='historyPage'){

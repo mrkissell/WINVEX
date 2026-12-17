@@ -20,6 +20,9 @@ export async function generator(proof){
     return x%n
   }
 }
+export function diceOdds(target){
+  return Number.isInteger(target)&&target>=2&&target<=12?2160/(6-Math.abs(7-target)):0
+}
 export const wheel=[0,100,0,50,0,300,0,150,0,0]
 export const routes={tower:3,ladder:2,sweeper:6}
 export function routeOdds(kind,route,level){
@@ -72,6 +75,10 @@ export async function verify(bet,detail){
     let a=BigInt(detail.rate)*BigInt(bet.stake),b=100n
     for(let i=0;i<r.opened.length;i++){a*=BigInt(25-i);b*=BigInt(25-bet.mines-i)}
     return bet.payout===(r.lost?0:Number(a/b))&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
+  }
+  if(k==='dice'){
+    const a=rand(6)+1,b=rand(6)+1
+    return !!diceOdds(r.target)&&r.dice.length===2&&a===r.dice[0]&&b===r.dice[1]&&match(a+b===r.target?diceOdds(r.target):0)
   }
   if(k==='plinko'){
     const board={low:[170,125,105,45,30],medium:[470,210,110,30,22],high:[1010,300,90,25,10]}[r.risk]
