@@ -281,6 +281,7 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 #result{font-size:13px;margin:8px 0;color:var(--game-accent);overflow-wrap:anywhere}
 #arena,#space{max-width:100%;border-radius:16px}
 #arena{width:min(100%,43dvh,354px)}
+#play[data-game=darts] #arena{width:min(100%,49dvh,376px)}
 #play[data-game=number] #arena{width:min(100%,354px);aspect-ratio:360/144}
 #pick .controls button{font-size:12px}
 #pick{font-size:12px}
@@ -1171,7 +1172,7 @@ for(const id of ['realBank','practiceBank'])$(id).onclick=()=>{
   if(!state||state.game||busy||animating)return
   testMode=id==='practiceBank'
   showRecent()
-  if(quick())paint(mode,currentResult(),1)
+  if(quick())paint(mode,mode==='darts'?null:currentResult(),1)
   $('stake').value='1'
   draw()
 }
@@ -1285,7 +1286,7 @@ function launch(kind){
   mode=state.game?.kind||kind
   if(!state.game)testMode=!(quick()?state.limits?.quick:state.limits?.[kind])?.enabled&&state.testScore!==undefined
   showRecent()
-  if(quick())paint(mode,currentResult(),1)
+  if(quick())paint(mode,mode==='darts'?null:currentResult(),1)
   if(mode==='crash'&&!$('streaks').childElementCount){
     for(let i=0;i<24;i++){
       const star=make('i')
@@ -1323,7 +1324,7 @@ function quickOdds(){
     $(k).classList.toggle('chosen',side===k)
   }
   $('gain').textContent=(mode==='number'?'':'До ')+peak/100+'×'
-  $('rules').textContent=mode==='number'?'Выпадает одно число от 000000 до 999999. Выберите сторону до ставки.':mode==='plinko'?'На каждом штифте шар с равным шансом отскакивает влево или вправо. Выплата зависит от корзины.':'Случайный бросок по площади мишени. Центр 5×, затем 2×, 0,5× и 0×.'
+  $('rules').textContent=mode==='number'?'Выпадает одно число от 000000 до 999999. Выберите сторону до ставки.':mode==='plinko'?'На каждом штифте шар с равным шансом отскакивает влево или вправо. Выплата зависит от корзины.':'Белое кольцо отмечает попадание. Бросок случайный. От центра к краю — 5×, 2×, 0,5× и 0×.'
   $('odds').hidden=false
   $('odds').textContent='RTP ≈ 60% · Макс. выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
   $('riskNotice').hidden=testMode
@@ -1338,16 +1339,22 @@ function finishRound(r){
   }
   if(quick()){
     let beat=-1
-    const start=performance.now(),duration=reducedMotion?1:r.kind==='plinko'?1950:1280
+    const start=performance.now(),duration=reducedMotion?0:r.kind==='plinko'?1950:r.kind==='darts'?2150:1280
     animating=true
     draw()
     $('result').textContent=''
     function tick(t){
-      const p=Math.min(1,Math.max(0,(t-start)/duration))
-      const step=r.kind==='plinko'?Math.floor(p*10.5):r.kind==='darts'?Number(p>=.68):Math.floor(p*8)
+      const p=duration?Math.min(1,Math.max(0,(t-start)/duration)):1
+      const step=r.kind==='plinko'?Math.floor(p*10.5):r.kind==='darts'?p>=dartImpact?2:p>=.2?1:0:Math.floor(p*8)
       if(beat!==step&&p<1){
         beat=step
-        if(r.kind==='darts')tone(step?140:800,step?130:250,0,step?48:180)
+        if(r.kind==='darts'){
+          if(step===1)tone(730,380,0,145)
+          if(step===2){
+            tone(160,125,0,45)
+            if(page==='round')tg?.HapticFeedback?.impactOccurred?.('medium')
+          }
+        }
         else tone(r.kind==='plinko'?310+step*36:510,45)
       }
       paint(r.kind,r,p)
@@ -1357,7 +1364,7 @@ function finishRound(r){
       tone(r.lost?180:680,160,0,r.lost?92:900)
       if(page==='games')$('playing').textContent=''
       draw()
-      if(page==='round')tg?.HapticFeedback?.impactOccurred?.('light')
+      if(page==='round'&&r.kind!=='darts')tg?.HapticFeedback?.impactOccurred?.('light')
     }
     requestAnimationFrame(tick)
   }else if(r.kind==='mines'){
@@ -1487,10 +1494,150 @@ function artwork(c,k,h){
   }
   x.restore()
 }
+// Local units: the face is z=0, positive z points towards the thrower.
+const dartImpact=.6
+function dartScene(canvas,result,p){
+  const {x,tau,disk,glow,metal,poly}=brush(canvas)
+  const clamp=v=>Math.max(0,Math.min(1,v))
+  const ease=v=>clamp(v)**2*(3-2*clamp(v))
+  const thrown=!!result,hit=thrown&&p>=dartImpact
+  const flight=thrown?clamp((p-.2)/.4):0,follow=hit?ease((p-dartImpact)/.32):0
+  const time=hit?(p-dartImpact)/.4:0
+  const yaw=.28+.1*flight+.41*follow,pitch=.17+.19*follow
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
+  const R=107,angle=(result?.angle??0)*tau/360
+  const radius=R*Math.sqrt((result?.radius??0)/10000)
+  const tx=Math.cos(angle)*radius,ty=Math.sin(angle)*radius
+  function project(a,b,z){
+    const depth=z*cy-a*sy
+    const scale=720/(720-depth*cp-b*sp)
+    return [(a*cy+z*sy)*scale,(b*cp-depth*sp)*scale]
+  }
+  const zoom=1+.52*follow
+  const center=project(tx,ty,0)
+  const left=197-(center[0]*zoom+45)*follow
+  const top=134-(center[1]*zoom-24)*follow
+  function point(a,b,z=0){
+    const [u,v]=project(a,b,z)
+    return [left+u*zoom,top+v*zoom]
+  }
+  function rim(r,t,z){return point(r*Math.cos(t),r*Math.sin(t),z)}
+  function circle(r,z,fill,stroke,width=1){
+    x.beginPath()
+    for(let j=0;j<100;j++)x.lineTo(...rim(r,j*tau/100,z))
+    x.closePath()
+    if(fill){x.fillStyle=fill;x.fill()}
+    if(stroke){x.lineWidth=width;x.strokeStyle=stroke;x.stroke()}
+  }
+  x.fillStyle=metal(0,0,360,270,'#1a171d','#301b24','#0e1016')
+  x.fillRect(0,0,360,270)
+  glow(197,122,189,'#a94937')
+  x.save()
+  x.shadowColor='#000c';x.shadowBlur=28;x.shadowOffsetY=16
+  circle(117,-16,'#0a090d')
+  x.restore()
+  for(let z=-16;z<0;z+=2)circle(117,z,z===-14||z===-4?'#55474a':'#211f27')
+  circle(117,0,metal(80,0,296,260,'#504956','#f5e5d9','#66575b','#27262d','#a28574'))
+  circle(115,0,'#17151f')
+  const zones=[[1,'#343341'],[.48,'#995369'],[.16,'#f26b43'],[.04,'#ffce69']]
+  for(const [area,color] of zones)circle(R*Math.sqrt(area),0,color)
+  for(let j=0;j<40;j++){
+    const t=j*tau/40,u=(j+1)*tau/40
+    poly(j%2?'#0e051537':'#ffffff06',...rim(R*.2,t),...rim(R,t),...rim(R,u),...rim(R*.2,u))
+    disk(...rim(111,t),j%5?.7:1.4,j%5?'#85797d':'#ffdeb1')
+  }
+  for(const [area] of zones)circle(R*Math.sqrt(area),0,null,'#fff0dcab',.8)
+  circle(2,0,'#fff1b2')
+  if(thrown){
+    const draw=ease(p/.18)
+    const k=flight*flight*(2-flight)
+    const z=222*(1-k)
+    const a=tx*k-(1-k)*(88-8*draw)
+    const b=ty*k+(1-k)*(92+65*(1-draw))-34*4*k*(1-k)
+    const wobble=.115*Math.sin(32*time)*Math.exp(-7*time)
+    // Barrel follows the throw and oscillates around a fixed needle after impact.
+    const tilt=(1-flight)*.20+wobble
+    const axis=(l,u=0,v=0)=>point(a+l*tilt+u,b-l*(.13*(1-flight)+wobble)+v,z+l)
+    const tip=axis(0),end=axis(123)
+    x.save()
+    x.globalAlpha=ease(p/.11)
+    if(hit){
+      x.save()
+      circle(R,0,null)
+      x.clip()
+      x.beginPath();x.moveTo(...tip);x.lineTo(...point(tx+34,ty+50))
+      x.strokeStyle='#0005';x.lineWidth=5;x.stroke()
+      x.restore()
+      disk(...tip,3,'#1a0e12')
+      const pulse=clamp(time*2.2)
+      circleAtTip(5+30*pulse,'rgba(255,239,183,'+(1-pulse)+')',2)
+    }
+    function circleAtTip(size,color,line){
+      x.beginPath();x.arc(...tip,size,0,tau)
+      x.strokeStyle=color;x.lineWidth=line;x.stroke()
+    }
+    if(!hit&&flight>0){
+      const speed=Math.sin(Math.PI*flight)
+      const plume=axis(126+45*speed)
+      x.strokeStyle=metal(...end,...plume,'#ffb46f90','#f34e2400')
+      x.lineWidth=3
+      x.beginPath();x.moveTo(...end);x.lineTo(...plume);x.stroke()
+    }
+    const theta=Math.atan2(end[1]-tip[1],end[0]-tip[0])
+    const nx=-Math.sin(theta),ny=Math.cos(theta)
+    const scale=zoom*720/(720-z)
+    function edge(l,w){
+      const [u,v]=axis(l)
+      return [u+nx*w*scale,v+ny*w*scale]
+    }
+    const steel=metal(...edge(48,-5),...edge(48,5),'#252832','#b6bfd3','#fff','#686d77','#222534','#e6eaff')
+    poly('#181a23',...tip,...edge(28,-2),...edge(28,2))
+    poly('#f5f6ff',...tip,...edge(28,-1.4),...edge(28,.3))
+    poly(steel,...edge(24,-2),...edge(30,-5),...edge(66,-4),...edge(88,-2),...edge(122,-1),...edge(122,1),...edge(88,2),...edge(66,4),...edge(30,5),...edge(24,2))
+    for(let l=33;l<64;l+=3)poly('#15132099',...edge(l,-4.3),...edge(l+1,-4.3),...edge(l+1,4.3),...edge(l,4.3))
+    for(const l of [69,74])poly('#ff7551',...edge(l,-3),...edge(l+3,-3),...edge(l+3,3),...edge(l,3))
+    const roll=flight*4.5+.2
+    const fins=Array.from({length:4},(_,j)=>{
+      const rad=roll+j*tau/4
+      return [Math.cos(rad),Math.sin(rad)]
+    }).sort(([u,v],[m,n])=>(m-u)*sy+(v-n)*sp)
+    for(const [u,v] of fins){
+      const side=axis(107,17*u,17*v)
+      poly(metal(...axis(104),...side,'#912133','#ff562e','#ffb567'),...axis(84),...side,...axis(125,14*u,14*v),...axis(116))
+    }
+    poly('#ffde9d',...axis(86),...edge(119,-1),...edge(119,.5))
+    if(hit){
+      circleAtTip(8,'#0c0a12bd',3)
+      circleAtTip(8,'#fff',1.2)
+      disk(...tip,2.2,'#fff')
+    }
+    x.restore()
+  }
+  // Keep the key in screen coordinates, clear of the landed point.
+  const multiplier=result?.x/100
+  x.fillStyle='#101018df'
+  x.beginPath()
+  if(x.roundRect)x.roundRect(8,74,52,122,11)
+  else x.rect(8,74,52,122)
+  x.fill()
+  x.textAlign='left';x.font='bold 13px Arial'
+  for(const [j,m] of [5,2,.5,0].entries()){
+    const y=94+j*27
+    if(hit&&multiplier===m){x.fillStyle='#ffffff2b';x.fillRect(10,y-11,48,22)}
+    disk(18,y,3.4,zones[3-j][1])
+    x.fillStyle=hit&&multiplier!==m?'#b1a8ae':'white'
+    x.fillText(m+'×',26,y+4)
+  }
+  if(hit){
+    x.fillStyle='#121219e6';x.fillRect(8,15,65,39)
+    x.fillStyle='#fff';x.font='900 23px Arial';x.textAlign='center'
+    x.fillText(multiplier+'×',40,42)
+  }
+}
 function paint(kind,r,p){
   const height=kind==='number'?288:540
   if($('arena').height!==height)$('arena').height=height
-  const {x,tau,disk,glow,ball,target,dart,metal}=brush($('arena'))
+  const {x,tau,disk,glow,ball,metal}=brush($('arena'))
   x.setTransform(2,0,0,2,0,0)
   x.fillStyle='#101016';x.fillRect(0,0,360,270)
   x.textAlign='center'
@@ -1554,37 +1701,7 @@ function paint(kind,r,p){
       label(r.x/100+'×',180,33,'#fff',25)
     }
   }else if(kind==='darts'){
-    const u=r?Math.min(1,p/.68):0
-    const hit=r&&u===1
-    const bounce=hit?Math.sin((p-.68)*36)*Math.exp(-13*(p-.68)):0
-    const radius=102+12*u+5*bounce
-    glow(180,135,204,'#973c42')
-    target(180,135,radius)
-    for(let i=0;i<60;i++){
-      const theta=tau*i/60
-      disk(180+Math.cos(theta)*(radius+10),135+Math.sin(theta)*(radius+10),i%5?.65:1.6,'#ffd5bc9a')
-    }
-    for(const [i,value] of ['5×','2×','0.5×','0×'].entries()){
-      disk(13,98+i*25,3,['#ffce69','#ec6046','#bb6d87','#716e89'][i])
-      label(value,35,102+i*25,'#f4e6dc',14)
-    }
-    if(!r){dart(135,191,1.15);return}
-    const theta=r.angle*tau/360,d=radius*Math.sqrt(r.radius/10000)
-    const a=180+d*Math.cos(theta),b=135+d*Math.sin(theta)
-    const distance=(1-u)**2
-    const dx=a+(140-a)*distance,dy=b+(242-b)*distance-54*Math.sin(u*Math.PI)
-    if(hit){
-      glow(a,b,34,'#ffcd6a')
-      sparks(a,b,(p-.68)/.32)
-      x.strokeStyle='rgba(255,220,156,'+Math.max(0,1-(p-.68)/.32)+')'
-      x.beginPath();x.arc(a,b,6+(p-.68)*125,0,tau);x.stroke()
-      label(r.x/100+'×',318,39,'white',20)
-    }
-    x.save()
-    x.translate(dx,dy);x.rotate(.48*distance+.15*bounce)
-    x.shadowColor='#000b';x.shadowOffsetY=7+distance*40;x.shadowBlur=9
-    dart(0,0,.59+1.7*distance)
-    x.restore()
+    dartScene($('arena'),r,p)
   }else{
     const digits=String(r?.value??0).padStart(6,'0')
     glow(180,70,210,'#16435a')

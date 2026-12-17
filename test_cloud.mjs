@@ -728,3 +728,27 @@ test('Mines button waits for a funded preview and sends its step count',async()=
   get('stake').oninput()
   assert.equal(get('action').disabled,true)
 })
+
+test('Darts: empty target, flight, then a visible tip marker for each scoring zone',()=>{
+  const code=readFileSync('public/index.html','utf8').split('<script>')[1].split('</script>')[0]
+  const dots=[],labels=[]
+  const ctx=new Proxy({
+    createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
+    arc(a,b,r){if(r===2.2)dots.push([a,b])},fillText(s){labels.push(s)}
+  },{get:(o,k)=>o[k]??(()=>{})})
+  const canvas={getContext:()=>ctx,height:540}
+  const render=vm.runInNewContext(code.slice(code.indexOf('function brush('),code.indexOf('async function boot('))+';paint',{ $:()=>canvas })
+  render('darts',null,1)
+  assert.equal(dots.length,0)
+  for(const [radius,angle] of [[0,0],[400,90],[1600,180],[4800,270],[9999,0]]){
+    const r={angle,radius,x:dartX(radius)}
+    dots.length=0
+    render('darts',r,.38)
+    assert.equal(dots.length,0)
+    render('darts',r,1)
+    assert.equal(dots.length,1)
+    const [[a,b]]=dots
+    assert.ok(Math.abs(a-152)<.01&&Math.abs(b-158)<.01)
+    assert.equal(labels.at(-1),r.x/100+'×')
+  }
+})
