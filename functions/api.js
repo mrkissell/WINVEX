@@ -2,7 +2,7 @@ import {setupRisk,riskPanel,clientLimits,capacity} from '../risk.js'
 import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
 import {play} from '../games.js'
-import {dashboard,save} from '../management.js'
+import {dashboard,save,personalStats} from '../management.js'
 import {reserve,autoOnline} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
 const OWNER=8716738710, SERVICE='64a9c1b9030d', UNIT=1000000
@@ -57,6 +57,7 @@ export async function onRequestPost({request,env}){
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
     const adminAction=['admin','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
+    if(c.action==='personal')return reply({stats:await personalStats(db,uid,Date.now())})
     if(['risk','setRisk','pauseAll'].includes(c.action))return reply(await riskPanel(db,c))
     if(c.action==='treasury')return reply({treasury:await readTreasury(db),now:Date.now()})
     if(['rates','setRate','setLuck'].includes(c.action))return reply(await ratesPanel(db,c))

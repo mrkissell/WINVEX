@@ -6,6 +6,7 @@ export async function ensure(db){
   if(ready===db)return
   await db.prepare('CREATE TABLE IF NOT EXISTS winvex_bets(id TEXT PRIMARY KEY,uid INTEGER,username TEXT,kind TEXT,stake INTEGER,mines INTEGER,started INTEGER,payout INTEGER,multiplier INTEGER)').run()
   await db.prepare('CREATE INDEX IF NOT EXISTS bet_time ON winvex_bets(started DESC)').run()
+  await db.prepare('CREATE INDEX IF NOT EXISTS personal_bets ON winvex_bets(uid,started)').run()
   ready=db
 }
 export async function save(db,uid,row,s,event){
@@ -78,4 +79,14 @@ export async function dashboard(db,c,owner){
   const {results}=await (bets?query.bind(term,term,term,term,offset):query.bind(term,term,term,offset)).all()
   const counts=await db.prepare("SELECT count(*) n,count(coalesce(json_extract(data,'$.game'),json_extract(data,'$.practice.game'))) active,sum(json_array_length(data,'$.receipts')) payments,sum(json_extract(data,'$.total')) total FROM winvex_v2").first()
   return {rows:results.slice(0,20),more:results.length>20,offset,bets,counts}
+}
+
+export async function personalStats(db,uid,now){
+  await ensure(db)
+  return db.prepare(`SELECT
+    coalesce(sum(max(0,stake-payout)),0) losses,
+    coalesce(sum(CASE WHEN started>=? THEN max(0,stake-payout) ELSE 0 END),0) week,
+    coalesce(sum(payout-stake),0) net,count(*) rounds
+    FROM winvex_bets WHERE uid=? AND payout IS NOT NULL AND kind NOT LIKE 'test:%'`)
+    .bind(now-604800000,uid).first()
 }

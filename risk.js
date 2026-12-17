@@ -1,5 +1,6 @@
 import {UNIT,parseStake,mineQuote} from './games.js'
 
+const quickDefault={enabled:false,stake:UNIT,payout:12*UNIT}
 const defaults={reserve:10*UNIT,crash:{enabled:false,stake:UNIT,payout:3*UNIT},mines:{enabled:false,stake:UNIT,payout:3*UNIT}}
 let initialized
 export async function setupRisk(db){
@@ -30,8 +31,8 @@ export const capacityGuard=` AND EXISTS(SELECT 1 FROM (${snapshot})
 export const guardArgs=(revision,needed,now)=>[revision,now-65000,now+5000,needed]
 
 export function clientLimits(config,revision){
-  const {crash,mines}=JSON.parse(config)
-  return {revision,crash,mines}
+  const {crash,mines,quick=quickDefault}=JSON.parse(config)
+  return {revision,crash,mines,quick}
 }
 export async function capacity(db){
   const row=await db.prepare(snapshot).first()
@@ -41,7 +42,7 @@ export async function capacity(db){
   else if(row.stamp<=row.lastPaid+15000)reason='Ожидается сверка после выплаты.'
   else if(row.unknown)reason='Есть старые раунды без расчёта резерва.'
   else if(row.free<=0)reason='Свободного резерва нет.'
-  return {...row,config:JSON.parse(row.config),reason}
+  return {...row,config:{quick:quickDefault,...JSON.parse(row.config)},reason}
 }
 async function priceLegacy(db){
   const {results}=await db.prepare("SELECT uid,data FROM winvex_v2 WHERE json_extract(data,'$.game') IS NOT NULL AND json_extract(data,'$.game.exposure') IS NULL LIMIT 20").all()
@@ -57,7 +58,7 @@ export async function riskPanel(db,c){
   if(c.action==='pauseAll'){
     // Atomically disable only new real bets, independent of the open editor.
     const row=await db.prepare(`UPDATE winvex_limits
-      SET config=json_set(config,'$.crash.enabled',json('false'),'$.mines.enabled',json('false')),
+      SET config=json_set(config,'$.crash.enabled',json('false'),'$.mines.enabled',json('false'),'$.quick',json_set(coalesce(json_extract(config,'$.quick'),json('{"stake":1000000,"payout":12000000}')),'$.enabled',json('false'))),
           revision=revision+1 WHERE id=1 RETURNING revision,config`).first()
     if(!row)throw Error('Limits unavailable')
     return {paused:true,revision:row.revision,config:JSON.parse(row.config)}
@@ -65,7 +66,7 @@ export async function riskPanel(db,c){
   if(c.action==='setRisk'){
     const config={reserve:parseStake(c.reserve)}
     if(!config.reserve||!Number.isSafeInteger(c.revision))return {error:'Укажите положительный минимальный резерв.'}
-    for(const k of ['crash','mines']){
+    for(const k of (c.quick?['crash','mines','quick']:['crash','mines'])){
       const {stake,payout,enabled}=c[k]||{}
       const rule=config[k]={stake:parseStake(stake),payout:parseStake(payout),enabled}
       if(typeof enabled!=='boolean'||!rule.stake||rule.payout<=rule.stake)

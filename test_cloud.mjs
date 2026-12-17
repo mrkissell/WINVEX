@@ -552,3 +552,90 @@ test('luck applies only to new unscripted practice rounds',()=>{
   assert.equal(real.game.scenario,undefined)
   assert.equal(real.practice.score,2e6)
 })
+
+import {bins,dartX,instantKinds} from './games.js'
+import {personalStats} from './management.js'
+test('instant games settle once, keep practice isolated and enforce limits',()=>{
+  assert.equal(bins.reduce((n,x,i)=>n+x*[1,8,28,56,70,56,28,8,1][i],0),60*256)
+  assert.equal(Array.from({length:10000},(_,i)=>dartX(i)).reduce((n,x)=>n+x),60*10000)
+  for(const action of instantKinds){
+    const s={score:20e6,practice:{score:5e6},version:0}
+    const c={version:0,action,stake:'1',chance:50,side:'high',limitRevision:5}
+    const limits={revision:5,quick:{enabled:false,stake:1e6,payout:12e6}}
+    const run=(args=c)=>{const e={};play(s,args,100,e,undefined,limits);return e}
+    assert.ok(run().error)
+    limits.quick.enabled=true
+    assert.ok(run({...c,limitRevision:3}).error)
+    assert.ok(run({...c,stake:'2'}).error)
+    if(action==='number')assert.ok(run({...c,chance:0}).error)
+    const event=run()
+    assert.ok(event.risk.needed>0)
+    assert.equal(s.score,19e6+event.payout)
+    assert.equal(s.lastRound.kind,action)
+    assert.ok(run().error)
+    const demo=run({...c,version:1,test:true})
+    assert.ok(demo.test)
+    assert.equal(s.score,19e6+event.payout)
+    assert.equal(s.practice.score,4e6+demo.payout)
+  }
+})
+test('mine result retains the selected mine only after loss',()=>{
+  const s={score:5e6,version:0}
+  const g=play(s,{version:0,action:'mines',stake:'1',mines:3},0)
+  assert.equal(g.bombs,undefined)
+  const cell=s.game.bombs[0]
+  play(s,{version:1,action:'open',cell},500)
+  assert.equal(s.lastRound.hit,cell)
+  assert.equal(s.lastRound.bombs,undefined)
+})
+test('personal stats exclude practice, open games and other players',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const bound=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:bound,...bound()}
+  },batch:qs=>{db.exec('BEGIN IMMEDIATE');try{const out=qs.map(q=>q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
+  await setupRates(d1)
+  await setupRisk(d1)
+
+  const now=1000000000
+  await personalStats(d1,1,now)
+  const add=db.prepare('INSERT INTO winvex_bets(id,uid,kind,stake,payout,started) VALUES(?,?,?,100,?,?)')
+  add.run('1',1,'plinko',25,now)
+  add.run('2',1,'mines',0,0)
+  add.run('3',1,'number',120,now)
+  add.run('4',1,'test:darts',0,now)
+  add.run('5',2,'crash',0,now)
+  add.run('6',1,'mines',null,now)
+  assert.deepEqual({...await personalStats(d1,1,now)},{rounds:3,week:75,losses:175,net:-155})
+})
+
+test('instant round writes exactly one real bet under the treasury guard',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const bound=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:bound,...bound()}
+  },batch:qs=>{db.exec('BEGIN IMMEDIATE');try{const out=qs.map(q=>q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
+  await setupRates(d1)
+  await setupRisk(d1)
+
+  const rule={enabled:true,stake:1,payout:12}
+  const {risk}=await riskPanel(d1,{action:'setRisk',revision:1,crash:rule,mines:rule,quick:rule,reserve:10})
+  const s={version:0,score:10e6},row={data:JSON.stringify(s)}
+  db.prepare('INSERT INTO winvex_v2 VALUES(1,?)').run(row.data)
+  const event={}
+  play(s,{action:'plinko',stake:'1',version:0,limitRevision:2},Date.now(),event,undefined,{...risk.config,revision:2})
+  assert.equal(await save(d1,1,row,s,event),false)
+  db.prepare('INSERT INTO winvex_treasury VALUES(1,100,0,?)').run(Date.now())
+  assert.ok(await save(d1,1,row,s,event))
+  assert.equal(await save(d1,1,row,s,event),false)
+  const stats=await personalStats(d1,1,Date.now())
+  assert.equal(stats.rounds,1)
+  assert.equal(stats.net,s.score-10e6)
+  assert.equal((await riskPanel(d1,{action:'pauseAll'})).config.quick.enabled,false)
+})

@@ -40,6 +40,53 @@ export function boundedRound(kind,stake,mines,rtp,rule){
   }
   return {steps,exposure}
 }
+// Instant rounds settle atomically. Each distribution has a 60% expected return before rounding.
+export const instantKinds=['plinko','darts','number']
+export const bins=[1010,300,90,25,10,25,90,300,1010]
+export function dartX(r){return r<400?500:r<1600?200:r<4800?50:0}
+function instant(s,c,now,event,limits){
+  if(s.banned||s.version!==c.version){event.error='Обновите игру перед ставкой.';return null}
+  const stake=parseStake(c.stake),kind=c.action
+  if(!stake||stake>s.score){event.error='Проверьте сумму ставки.';return null}
+  const chance=c.chance,side=c.side
+  if(kind==='number'&&(!Number.isInteger(chance)||chance<5||chance>55||!['low','high'].includes(side))){
+    event.error='Проверьте диапазон.';return null
+  }
+  const max=kind==='plinko'?1010:kind==='darts'?500:Math.floor(6000/chance)
+  const pay=x=>Number(BigInt(stake)*BigInt(x)/100n)
+  const peak=pay(max)
+  if(!Number.isSafeInteger(peak)||!Number.isSafeInteger(s.score-stake+peak)){event.error='Уменьшите ставку.';return null}
+  if(limits){
+    const rule=limits.quick
+    if(!rule?.enabled||limits.revision!==c.limitRevision||stake>rule.stake||peak>rule.payout){
+      event.error='Проверьте лимиты и максимальную выплату.';return null
+    }
+    event.risk={revision:limits.revision,needed:peak-stake}
+  }
+  const id=crypto.randomUUID()
+  let x,detail={}
+  if(kind==='plinko'){
+    detail.path=Array.from({length:8},()=>random(2))
+    x=bins[detail.path.reduce((a,b)=>a+b,0)]
+  }else if(kind==='darts'){
+    detail.radius=random(10000)
+    detail.angle=random(360)
+    x=dartX(detail.radius)
+  }else{
+    const value=random(1000000)
+    detail={value,chance,side}
+    x=(side==='low'?value<chance*10000:value>=1000000-chance*10000)?max:0
+  }
+  const payout=pay(x)
+  event.round={kind,id,stake,start:now,rtp:60}
+  event.payout=payout
+  event.x=x
+  s.score=s.score-stake+payout
+  s.version++
+  s.lastRound={kind,id,at:now,x,payout,lost:payout<stake,...detail}
+  s.result=(x/100)+'× · Выплата '+payout/UNIT+' FC'
+  return null
+}
 export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null){
   // Keep practice rounds out of the payout wallet, even for legacy clients.
   const test=!!s.practice?.game||(!s.game&&c.test===true)
@@ -67,6 +114,7 @@ export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null
 }
 function round(s,c,now,event,preset,rates,limits,bonus=false){
   const valid=s.version===c.version, a=c.action
+  if(!s.game&&instantKinds.includes(a))return instant(s,c,now,event,limits)
   if(!s.game&&valid&&['crash','mines'].includes(a)){
     if(s.banned){event.error='Новые ставки заблокированы.';return null}
     const stake=parseStake(c.stake)
@@ -139,7 +187,7 @@ function round(s,c,now,event,preset,rates,limits,bonus=false){
   event.round=g
   event.payout=payout
   event.x=lost&&flying?g.limit:x
-  s.lastRound={kind:g.kind,lost,x:event.x,at:now}
+  s.lastRound={kind:g.kind,id:g.id,lost,x:event.x,at:now,payout,...(flying?{}:{opened:g.opened,size,hit:lost?i:null})}
   s.game=null
   s.version++
   return null
