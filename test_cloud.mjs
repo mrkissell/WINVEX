@@ -579,14 +579,16 @@ test('instant games settle once, keep practice isolated and enforce limits',()=>
     assert.equal(s.practice.score,4e6+demo.payout)
   }
 })
-test('mine result retains the selected mine only after loss',()=>{
+test('mine layout is disclosed only after losing the round',()=>{
   const s={score:5e6,version:0}
   const g=play(s,{version:0,action:'mines',stake:'1',mines:3},0)
   assert.equal(g.bombs,undefined)
   const cell=s.game.bombs[0]
   play(s,{version:1,action:'open',cell},500)
   assert.equal(s.lastRound.hit,cell)
-  assert.equal(s.lastRound.bombs,undefined)
+  assert.equal(s.lastRound.bombs.length,3)
+  assert.ok(s.lastRound.bombs.includes(cell))
+  assert.equal(s.game,null)
 })
 test('personal stats exclude practice, open games and other players',async t=>{
   const db=new DatabaseSync(':memory:')
@@ -654,7 +656,8 @@ test('large practice crash balance accepts Max at 10x and rejects one extra micr
   assert.doesNotMatch(event.error,/мин/)
   assert.equal(s.practice.score,score)
   assert.equal(s.version,0)
-  play(s,{...c,stake:String(max/1e6)},0)
+  // Keep the test round alive through the first tick even on an instant-crash roll.
+  play(s,{...c,stake:String(max/1e6)},0,{},undefined,undefined,100)
   s.practice.game.limit=1001
   play(s,{action:'view'},90000)
   assert.equal(s.practice.score,score+9*max)

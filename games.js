@@ -112,7 +112,7 @@ export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null
   bank.game=local.game||null
   s.version=local.version
   if(local.result!==undefined)s.result=local.result?'Тест · '+local.result:''
-  if(local.lastRound)s.lastRound=local.lastRound
+  if(local.lastRound)s.lastRound={...local.lastRound,test:true}
   if(event.round)event.test=true
   return visible?{...visible,test:true,luck:local.game?.luck,scenario:local.game?.scenario||'normal'}:null
 }
@@ -195,7 +195,7 @@ function round(s,c,now,event,preset,rates,limits,bonus=false){
   event.round=g
   event.payout=payout
   event.x=lost&&flying?g.limit:x
-  s.lastRound={kind:g.kind,id:g.id,lost,x:event.x,at:now,payout,...(flying?{}:{opened:g.opened,size,hit:lost?i:null})}
+  s.lastRound={kind:g.kind,id:g.id,lost,x:event.x,at:now,payout,...(flying?{}:{opened:g.opened,size,hit:lost?i:null,...(lost?{bombs:g.bombs}:{})})}
   s.game=null
   s.version++
   return null
