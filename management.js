@@ -1,3 +1,4 @@
+import {normalizeName} from './profiles.js'
 import {capacityGuard,guardArgs} from './risk.js'
 import {parseStake} from './games.js'
 let ready
@@ -62,7 +63,7 @@ export async function dashboard(db,c,owner){
     const result=await db.prepare("UPDATE winvex_v2 SET data=json_set(data,'$.banned',json(?)) WHERE uid=?").bind(String(c.banned),c.target).run()
     if(!result.meta.changes)return {error:'Игрок не найден'}
   }
-  const term=String(c.search||'').trim().replace(/^@/,'').toLowerCase().slice(0,64)
+  const term=normalizeName(c.search)
   const offset=Number.isSafeInteger(c.offset)&&c.offset>=0?c.offset:0
   const bets=c.section==='bets'
   const sql=bets?

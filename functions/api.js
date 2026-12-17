@@ -76,7 +76,7 @@ export async function onRequestPost({request,env}){
       await db.prepare('CREATE TABLE IF NOT EXISTS winvex_v2(uid INTEGER PRIMARY KEY,data TEXT NOT NULL)').run()
     }
     if(!row){
-      const init={joined:Math.floor(Date.now()/1000)*1000,version:0,score:0,total:0,receipts:[],game:null,result:'',checked:0,ok:false}
+      const init={username,joined:Math.floor(Date.now()/1000)*1000,version:0,score:0,total:0,receipts:[],game:null,result:'',checked:0,ok:false}
       await q('INSERT OR IGNORE INTO winvex_v2 VALUES(?,?)',uid,JSON.stringify(init)).run()
     }
     let relay=false

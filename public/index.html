@@ -281,7 +281,7 @@ main::-webkit-scrollbar{display:none}
 <form id="riskConfig"></form>
 </div>
 <div id="ratePanel" hidden></div>
-<form id="lookup" class="controls"><input type="search" id="query" placeholder="@username или ID" maxlength="64"><button>Найти</button></form>
+<form id="lookup" class="controls"><input type="search" id="query" placeholder="@username, ID или ссылка" maxlength="64"><button>Найти</button></form>
 <div id="records"></div><div class="controls" id="pager"><button id="back">Назад</button><button id="next">Далее</button></div>
 </section>
 </div>
@@ -797,7 +797,7 @@ function showAdmin(data){
   $('back').disabled=!offset
   $('next').disabled=!data.more
   const list=$('records')
-  list.textContent=data.rows.length?'':'Ничего не найдено'
+  list.textContent=data.rows.length?'':data.bets?'Ставки не найдены.':'Игрок не найден. Для регистрации нужно открыть Mini App. Если у игрока нет юзернейма, ищите по ID из кошелька.'
   for(const r of data.rows){
     const item=document.createElement('article')
     const title=document.createElement('b'),detail=document.createElement('small'),info=document.createElement('div')
