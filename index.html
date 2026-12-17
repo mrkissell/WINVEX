@@ -374,6 +374,42 @@ body:has(#profile:not([hidden])) #score{display:none}
 .fragment{position:absolute;width:5px;height:4px;border-radius:100%;background:#ffca8b;box-shadow:0 0 6px #ff806a}
 #stats pre{font:12px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#cee4f7}
 nav button{min-width:0;font-size:11px}
+
+/* WINVEX • copper */
+:root{--copper:#f3be94}
+#profile .vault{text-align:left;border-radius:18px;padding:18px 16px 15px;background:radial-gradient(ellipse at 96% 0,#633d2c,transparent 57%),linear-gradient(116deg,#312a27,#1b1919);border-color:#edbe932e}
+#profile .vault:before{inset:0;transform:none;opacity:.42;background:repeating-linear-gradient(112deg,transparent 0 8px,#fec89c30 9px,transparent 10px);mask-image:linear-gradient(100deg,transparent 44%,black)}
+.fold{position:absolute;width:36%;max-width:140px;right:3%;top:10px;filter:drop-shadow(0 8px 9px #0006);z-index:-1}
+#profile .vault>small{color:#f2cdae;letter-spacing:1.5px}
+#profile .vault strong{width:62%;font-size:clamp(25px,7.7vw,36px);margin:5px 0 17px;text-shadow:none;letter-spacing:-1px}
+#profile .vault:has(strong[data-long]) .fold{opacity:.16}
+#profile .vault strong[data-long]{width:100%;font-size:24px}
+.cashbuttons{grid-template-columns:1fr 1fr 44px;gap:7px}
+#profile .cashbuttons button{border-radius:11px;min-height:44px;box-shadow:none;font-size:13px}
+#depositHome{background:var(--copper);color:#241913}
+#profile #past{border:1px solid #ffffff28;color:#f7e1cc;padding:0}
+#profile #past svg{width:21px}
+#profile .sectionHead button,#profile #online{color:var(--copper)}
+#profile .sectionHead h2,#catalog h2{letter-spacing:-.55px}
+#featured .feature{flex-basis:74%;height:115px;border-radius:15px;background:#242325;padding:13px;border-color:#ffffff17}
+#featured .feature:only-child{flex-basis:100%}
+.feature:before{background:linear-gradient(90deg,#242325 31%,transparent 94%)}
+.feature canvas{filter:saturate(.65);width:61%}
+.feature em{color:var(--copper);padding:0;background:none;font-size:13px}
+.feature b{font-size:19px}
+.feature small{font-size:10px;color:#d3c9c4}
+.periods{display:block;background:#242324;border-radius:16px;border:1px solid #ffffff14}
+.periods article{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;background:none;border:none;padding:12px;gap:2px 10px;border-radius:0}
+.periods article+article{border-top:1px solid #ffffff12}
+.periods article small{grid-column:2;font-size:11px;color:#bcb8b5}
+.periods article small:first-child{font-weight:650;font-size:14px;color:#faf5f0}
+.periods article strong{grid-column:3;grid-row:1/3;font-size:16px;max-width:34vw;text-align:right}
+.periods .meter{grid-area:1/1/3/2;width:35px;height:35px;margin:0;border-radius:50%;background:conic-gradient(var(--copper) var(--wins),#474343 0);mask:radial-gradient(circle,transparent 50%,black 53%)}
+nav{background:#201f1ff7;border-radius:20px;border-color:#ffffff1a}
+nav .on{color:var(--copper);background:#efae7914;border-radius:14px}
+nav .on:after{display:none}
+nav .on .icon{filter:none}
+@media(max-width:360px){#profile .cashbuttons button{font-size:12px}.feature b{font-size:16px}.periods article{gap:3px 6px;padding:10px}}
 </style>
 <div id="intro" aria-hidden="true" onclick="this.hidden=true"><div class="lockup"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div></div>
 <main>
@@ -388,14 +424,21 @@ nav button{min-width:0;font-size:11px}
 <nav><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="games"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5h10q3 0 4 5l1 7c0 3-2 4-4 2l-3-3H9l-3 3c-2 2-4 1-4-2l1-7q1-5 4-5ZM6 10.5h5M8.5 8v5M15 11h.3M18 9h.3"/></svg>Игры</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="topNav"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v6c0 8-12 8-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10"/></svg>Рейтинг</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
 <section id="profile">
 <div class="row userstrip"><span id="greet">Мой профиль</span><small id="online"></small></div>
-<div class="vault"><small>ОСНОВНОЙ БАЛАНС</small><strong id="personalBalance">—</strong>
-<div class="cashbuttons"><button id="depositHome">＋ Пополнить</button><button id="toWallet">↗ Вывести</button></div>
-<button id="past">История ставок <span>›</span></button></div>
+<div class="vault"><svg class="fold" aria-hidden="true" viewBox="0 0 160 95">
+<defs><linearGradient id="foil" x2="0.25" y2="1"><stop stop-color="#fff0d6"/><stop offset=".45" stop-color="#e7aa7a"/><stop offset="1" stop-color="#854425"/></linearGradient>
+<linearGradient id="shade" x2="0" y2="1"><stop stop-color="#693822"/><stop offset="1" stop-color="#f9bf92"/></linearGradient></defs>
+<g transform="skewX(-10) translate(18 6)">
+<path d="M0 0H23L54 76H31ZM55 0H78L109 76H86Z" fill="url(#shade)"/>
+<path d="M31 76 55 0H78L54 76ZM86 76 110 0H133L109 76Z" fill="url(#foil)"/>
+<path d="M55 1H78M110 1H133" stroke="#ffedd2" stroke-width="2"/>
+</g></svg><small>ОСНОВНОЙ БАЛАНС</small><strong id="personalBalance">—</strong>
+<div class="cashbuttons"><button id="depositHome">＋ Пополнить</button><button id="toWallet">↗ Вывести</button>
+<button id="past" aria-label="История ставок" title="История ставок"><svg class="icon" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v6l4 2"/></svg></button></div></div>
 <div id="pastList" class="panel" hidden></div>
 <button id="resume" hidden></button>
-<div class="row sectionHead"><h2>Популярные игры</h2><button id="enter">Все игры ↗</button></div>
+<div class="row sectionHead"><h2>В центре внимания</h2><button id="enter">Все игры ↗</button></div>
 <div id="featured"></div>
-<div class="row sectionHead"><h2>Моя статистика</h2><button id="openTop">Топ игроков ↗</button></div>
+<div class="row sectionHead"><h2>Мои результаты</h2><button id="openTop">Топ игроков ↗</button></div>
 <div class="periods"><article id="dayCard"><small>Сегодня</small></article><article id="weekCard"><small>За 7 дней</small></article></div>
 <details class="ledger"><summary>Все результаты <small id="roundCount"></small></summary>
 <div class="row"><span>Проиграно за 7 дней</span><b id="week">—</b></div>
@@ -782,6 +825,7 @@ function draw(){
   $('app').hidden=false
   const g=state.game, flying=mode==='crash'
   $('personalBalance').textContent=whole(state.score)
+  $('personalBalance').toggleAttribute?.('data-long',Number(state.score)>=9999999.5)
   $('greet').textContent=state.username?'@'+state.username:'Мой профиль'
   $('resume').hidden=!g
   $('resume').textContent=g?'Продолжить · '+titles[g.kind]:''
