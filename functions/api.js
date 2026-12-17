@@ -97,7 +97,7 @@ export async function onRequestPost({request,env}){
       (SELECT max(id) FROM winvex_rates WHERE kind='mines') minesRev,
       (SELECT rate FROM winvex_rates WHERE kind='crash' ORDER BY id DESC LIMIT 1) crash,
       (SELECT rate FROM winvex_rates WHERE kind='mines' ORDER BY id DESC LIMIT 1) mines,
-      (SELECT chance FROM practice_luck WHERE id=1 AND enabled=1) luck
+      (SELECT chance FROM real_mines_luck WHERE id=1 AND enabled=1) luck
       FROM winvex_v2 WHERE uid=?`,uid).first()
     let row
     try{row=await userRow()}
@@ -139,6 +139,7 @@ export async function onRequestPost({request,env}){
         const stake=parseStake(c.stake)
         if(s.banned||s.game||s.practice?.game||!stake||stake>s.score)
           return reply({error:'Проверьте баланс и доступность игры.'})
+        if((c.luck??null)!==(row.luck??null))return reply({error:'Условия бонуса изменились. Обновите игру перед ставкой.'})
         const bank={config:limits,revision:limits.revision}
         if(c.limitRevision!==limits.revision)
           return reply({error:'Условия изменились. Дождитесь обновления игры.'})
@@ -156,6 +157,7 @@ export async function onRequestPost({request,env}){
         c.scenario='normal'
       }
       const game=play(s,c,now,event,rates,roundLimits,row.luck,shared)
+      if(event.start&&!event.test&&event.round.kind==='mines')event.checkLuck=true
       if(event.error)return reply({error:event.error,limits})
       const manual=c.action==='sync'
       const interval=s.issue==='limit'?60000:manual?5000:s.ok?15000:60000

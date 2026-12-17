@@ -22,6 +22,10 @@ export async function save(db,uid,row,s,event){
   const checkRate=event.start&&!g?.flightId
   let guard=checkRate?' AND (SELECT rate FROM winvex_rates WHERE kind=? ORDER BY id DESC LIMIT 1)=?':''
   const params=checkRate?[g.kind,g.rtp]:[]
+  if(event.checkLuck){
+    guard+=' AND (SELECT chance FROM real_mines_luck WHERE id=1 AND enabled=1) IS ?'
+    params.push(g.luck??null)
+  }
   if(event.start&&g.flightId){
     guard+=" AND CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)<?"
     params.push(g.start)
@@ -39,7 +43,7 @@ export async function save(db,uid,row,s,event){
   const audit={action:['view','settle','open','cash','mines','crash','plinko','number','darts'].includes(event.action)?event.action:(move?'open':event.start?'start':'finish'),
     version:s.version,before:bank(before),after:bank(s),test,stake:g.stake,kind:g.kind,
     flight:g.flightId,auto:g.auto,ceiling:g.ceiling,steps:g.steps,rate:g.rtp,
-    opened:g.opened,cell:event.cell,scenario:g.scenario,bonus:g.luck,
+    opened:g.opened,cell:event.cell,scenario:g.scenario,bonus:g.luck,protectedFirst:g.protectedFirst,
     ...(closed?{outcome:s.lastRound,bombs:g.bombs,payout:event.payout}:{}),
     ...(closed&&g.kind==='crash'?{elapsed:Math.max(0,(event.at||Date.now())-g.start)}:{})}
   const journal=db.prepare(`INSERT INTO round_events(bet,uid,at,detail)

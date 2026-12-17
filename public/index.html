@@ -628,7 +628,7 @@ async function api(action='view',cell,extra={}){
     }
     if(action==='rates'||action==='setRate'||action==='setLuck'){
       showRates(next.rates,next.luck,next.quickRate)
-      if(action==='setLuck')$('notice').textContent=next.luck.enabled?'Удача · '+next.luck.chance+'% для тестовых раундов':'Удача выключена'
+      if(action==='setLuck')$('notice').textContent=next.luck.enabled?'Удача · '+next.luck.chance+'% для новых ставок в Минах на основные FC':'Удача выключена'
       if(action==='setRate')$('notice').textContent=(extra.kind==='mines'?'Мины':'Краш')+' · RTP '+extra.rate+'% для новых раундов'
       return
     }
@@ -694,7 +694,7 @@ function maxStake(){
 }
 let minePreview=null,mineTimer
 function previewMines(stake,mines,label){
-  const query={action:'mineOffer',stake:$('stake').value.trim(),mines,termsId:state.terms?.mines,limitRevision:state.limits.revision}
+  const query={action:'mineOffer',luck:state.luck,stake:$('stake').value.trim(),mines,termsId:state.terms?.mines,limitRevision:state.limits.revision}
   const key=JSON.stringify([query,state.version,state.score])
   if(minePreview?.key!==key||Date.now()>minePreview.until){
     clearTimeout(mineTimer)
@@ -838,13 +838,13 @@ function draw(){
   $('realBank').classList.toggle('on',!testMode)
   $('practiceBank').classList.toggle('on',testMode)
   $('realBank').disabled=$('practiceBank').disabled=!!g||animating
-  $('testNote').hidden=!testMode
+  const protection=mode==='mines'&&!testMode?(g?g.luck:state.luck):null
+  $('testNote').hidden=!testMode&&!protection
+  if(protection)$('testNote').textContent=g?.opened?.length?'Бонус действует только на первый ход.':'Защита первого хода · '+protection+'% шанс обезвредить мину. Без защиты действуют обычные правила.'
   if(testMode){
     const choice=mode==='crash'?'normal':g?.scenario||state.scenarios?.[mode]||'normal'
     const terms={safe:'Первая клетка безопасна',bomb:'Первая клетка — мина','120':'Краш на 1,20×','200':'Краш на 2×','500':'Краш на 5×'}
-    const chance=mode!=='mines'?null:g?g.luck:state.luck
-    const hint=chance!=null?'Удача '+chance+'% · '+(mode==='mines'?'бонус защищает первый ход. ':'бонус гарантирует рост до 2×. '):''
-    $('testNote').textContent=(terms[choice]?'Тестовый сценарий · '+terms[choice]+'. ':hint)+'Тестовые FC без вывода.'
+    $('testNote').textContent=(terms[choice]?'Тестовый сценарий · '+terms[choice]+'. ':'')+'Тестовые FC без вывода.'
   }
   $('realBank').textContent='Основной · '+state.score+' FC'
   $('practiceBank').textContent='Тест · '+(state.testScore||0)+' FC'
@@ -1211,9 +1211,9 @@ function showRates(rows,luck,quickRate){
     slider.min=0
     slider.max=100
     slider.value=luck.chance
-    slider.setAttribute('aria-label','Шанс бонуса в тестовых играх')
+    slider.setAttribute('aria-label','Шанс бонуса в Минах на основные FC')
     toggle.setAttribute('role','switch')
-    toggle.setAttribute('aria-label','Удача в тестовых играх')
+    toggle.setAttribute('aria-label','Удача в Минах на основные FC')
     const draw=()=>{
       toggle.textContent=enabled?'Включена':'Выключена'
       toggle.setAttribute('aria-checked',String(enabled))
@@ -1224,11 +1224,14 @@ function showRates(rows,luck,quickRate){
     toggle.onclick=()=>{enabled=!enabled;draw()}
     slider.oninput=draw
     draw()
-    head.append(make('h3','','Удача · тестовые FC'),toggle)
+    head.append(make('h3','','Удача · основные FC'),toggle)
     line.append(slider,value)
     const save=make('button','','Сохранить удачу')
-    save.onclick=()=>api('setLuck',undefined,{enabled,chance:Number(slider.value),revision:luck.revision})
-    box.append(head,line,make('p','','Шанс безопасной первой клетки в тестовых Минах. В общем Краше один исход для всех. Без бонуса действуют обычные правила. Разовый сценарий имеет приоритет.'),save)
+    save.onclick=()=>{
+      if(enabled&&Number(slider.value)>0&&!confirm('Включить защиту первого хода для всех новых ставок на реальные FC? При большом числе мин выплаты могут превысить казну.'))return
+      api('setLuck',undefined,{scope:'real-mines',enabled,chance:Number(slider.value),revision:luck.revision})
+    }
+    box.append(head,line,make('p','','Шанс защиты первого хода для всех новых ставок на основном балансе в Минах. Коэффициенты сохраняются. При 100% первый ход всегда безопасен. Риск крупных выплат особенно высок при 24 минах.'),save)
     panel.append(box)
   }
   const info=make('p','','RTP Краша и Мин для всех игроков. В трёх быстрых играх RTP фиксирован около '+quickRate+'%. Изменения действуют только на новые ставки. Процент означает среднюю долю возврата на длинной дистанции.')
@@ -1442,7 +1445,7 @@ $('action').onclick=()=>{
     limitsPreview()
     if($('action').disabled||!minePreview?.steps)return
   }
-  api(mode,undefined,{stake,risk:plinkoRisk,autoX:mode==='crash'?autoValue():null,flightId:live?.id,mineSteps:mode==='mines'&&!testMode?minePreview.steps:undefined,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,termsId:state.terms?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
+  api(mode,undefined,{stake,luck:state.luck,risk:plinkoRisk,autoX:mode==='crash'?autoValue():null,flightId:live?.id,mineSteps:mode==='mines'&&!testMode?minePreview.steps:undefined,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,termsId:state.terms?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
 }
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{

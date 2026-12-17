@@ -312,8 +312,9 @@ test('separate global rates, frozen rounds, settings conflicts and real settleme
     return {bind:bound,...bound()}
   },batch:qs=>qs.map(q=>q.run())}
   const panel=async c=>(await ratesPanel(d1,c||{})).rates
-  const luck={action:'setLuck',enabled:true,chance:100,revision:0}
+  const luck={action:'setLuck',scope:'real-mines',enabled:true,chance:100,revision:0}
   assert.equal((await ratesPanel(d1,{})).luck.enabled,0)
+  assert.ok((await ratesPanel(d1,{...luck,scope:undefined})).error)
   assert.ok((await ratesPanel(d1,{...luck,chance:101})).error)
   assert.equal((await ratesPanel(d1,luck)).luck.chance,100)
   assert.ok((await ratesPanel(d1,luck)).error)
@@ -542,23 +543,23 @@ test('admin access is limited to three numeric Telegram IDs',async()=>{
   for(const id of [6036759968,'5902905385',undefined,null])assert.equal(isAdmin(id),false)
 })
 
-test('luck applies only to new unscripted practice rounds',()=>{
-  const user=()=>({score:5e6,version:0,practice:{score:2e6}})
-  const start=(s,chance,action='mines',test=true)=>play(s,{action,version:0,test,stake:'1',mines:3},0,{},undefined,undefined,chance)
-  const s=user()
-  start(s,100)
-  const cell=s.practice.game.bombs[0]
-  const opened=play(s,{action:'open',cell,version:s.version},100)
-  assert.deepEqual(opened.opened,[cell])
-  assert.equal(s.score,5e6)
-  assert.equal(start(user(),0).scenario,'normal')
-  const flight=user()
-  start(flight,100,'crash')
-  assert.ok(flight.practice.game.limit>200)
-  const real=user()
-  start(real,100,'mines',false)
-  assert.equal(real.game.scenario,undefined)
-  assert.equal(real.practice.score,2e6)
+test('first move protection is fixed for real Mines only and expires after one pick',()=>{
+  for(const [test,chance] of [[true,100],[false,0],[false,100]]){
+    const s={score:5e6,version:0,practice:{score:2e6}}
+    const visible=play(s,{action:'mines',version:0,test,stake:'1',mines:3},0,{},undefined,undefined,chance)
+    const bank=test?s.practice:s
+    const cell=bank.game.bombs[0]
+    assert.equal(visible.luck,test?undefined:chance)
+    const opened=play(s,{action:'open',cell,version:s.version},100,{},undefined,undefined,0)
+    if(test||!chance)assert.equal(opened,null)
+    else{
+      assert.deepEqual(opened.opened,[cell])
+      assert.equal(bank.game.bombs.length,3)
+      assert.equal(play(s,{action:'open',cell:bank.game.bombs[0],version:s.version},200),null)
+    }
+    assert.equal(s.score,test?5e6:4e6)
+    assert.equal(s.practice.score,test?1e6:2e6)
+  }
 })
 
 import {bins,dartX,instantKinds} from './games.js'
@@ -664,9 +665,8 @@ test('large practice crash balance accepts Max at 10x and rejects one extra micr
   assert.equal(s.practice.score,score)
   assert.equal(s.version,0)
   // Keep the test round alive through the first tick even on an instant-crash roll.
-  play(s,{...c,stake:String(max/1e6)},0,{},undefined,undefined,100)
-  s.practice.game.limit=1001
-  play(s,{action:'view'},90000)
+  play(s,{...c,stake:String(max/1e6),flightId:1},0,{},undefined,undefined,null,{id:1,start:1,stop:1001,rate:60})
+  play(s,{action:'view'},90001)
   assert.equal(s.practice.score,score+9*max)
   assert.equal(s.score,42)
 })
@@ -848,4 +848,37 @@ test('shared crash stop, offline settlement, audit and rankings',async t=>{
   db.prepare("INSERT INTO winvex_bets(id,uid,username,kind,stake,payout,started) VALUES('win',1,'tester','plinko',10,20,?)").run(now)
   assert.equal((await overview(d1,1,now)).today.rounds,1)
   assert.deepEqual((await leaders(d1,1,{period:'week'},now)).rows,[{me:true,name:'@tes•••',value:10}])
+})
+
+test('real Mines rejects changed protection atomically and records protected moves',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const bound=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:bound,...bound()}
+  },batch:qs=>{db.exec('BEGIN IMMEDIATE');try{const out=qs.map(q=>q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
+  await setupRates(d1)
+  await setupRisk(d1)
+
+
+  const s={score:10e6,version:0},row={data:JSON.stringify(s)}
+  db.prepare('INSERT INTO winvex_v2 VALUES(1,?)').run(row.data)
+  const set=chance=>db.prepare('UPDATE real_mines_luck SET enabled=1,chance=? WHERE id=1').run(chance)
+  set(100)
+  const ev={checkLuck:true}
+  play(s,{action:'mines',stake:'1',version:0,mines:5},1,ev,undefined,undefined,100)
+  set(50)
+  assert.equal(await save(d1,1,row,s,ev),false)
+  assert.equal(db.prepare('SELECT data FROM winvex_v2').get().data,row.data)
+  assert.equal(db.prepare('SELECT count(*) n FROM round_events').get().n,0)
+  set(100)
+  assert.ok(await save(d1,1,row,s,ev))
+  const before={data:JSON.stringify(s)},move={}
+  set(0)
+  play(s,{action:'open',version:s.version,cell:s.game.bombs[0]},2,move)
+  assert.ok(await save(d1,1,before,s,move))
+  const log=await dashboard(d1,{action:'audit',bet:s.game.id},true)
+  assert.equal(log.events[1].detail.protectedFirst,true)
 })
