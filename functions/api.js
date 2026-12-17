@@ -7,9 +7,9 @@ import {boards,play,practiceCrashMax,parseStake,boundedRound} from '../games.js'
 import {dashboard,save,overview,leaders} from '../management.js'
 import {reserve,autoOnline} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
-const OWNER=8716738710, SERVICE='64a9c1b9030d', UNIT=1000000
-const admins=new Set([OWNER,6036759969,5902905385])
-export const isAdmin=uid=>admins.has(uid)
+import {OWNER,isAdmin} from '../admins.js'
+export {isAdmin}
+const SERVICE='64a9c1b9030d', UNIT=1000000
 const bytes=s=>new TextEncoder().encode(s)
 async function key(secret,usage){
   return crypto.subtle.importKey('raw',secret,{name:'HMAC',hash:'SHA-256'},false,[usage])
@@ -60,7 +60,7 @@ export async function onRequestPost({request,env}){
     const adminAction=['admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
     if(c.action==='fundReserve'){
-      if(uid!==OWNER)return reply({},403)
+      if(!isAdmin(uid))return reply({},403)
       const result=await fundReserve(db,uid,parseStake(c.amount),c.version)
       if(!result.ok)return reply(result)
       return reply({funded:true,score:String(result.score/UNIT),version:result.version})

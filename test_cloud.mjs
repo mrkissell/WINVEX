@@ -776,14 +776,27 @@ test('owner funding preserves receipts, rejects stale, unauthorized and repeated
   }}
   const owner=8716738710, receipt={id:'test',time:12}
   db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(owner,JSON.stringify({version:4,score:450e6,receipts:[['430',12,'test']]}))
+  const wallet=id=>JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').get(id).data)
+  for(const uid of [42,6036759969,5902905385])
+    db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(uid,JSON.stringify({score:5e6,version:4,practice:{score:7e6}}))
   assert.ok((await fundReserve(d1,42,1e6,4)).error)
+  for(const uid of [6036759969,5902905385]){
+    assert.ok((await fundReserve(d1,uid,6e6,4)).error)
+    assert.ok((await fundReserve(d1,uid,2e6,4)).ok)
+    assert.ok((await fundReserve(d1,uid,2e6,4)).error)
+    assert.equal(wallet(uid).score,3e6)
+    assert.equal(wallet(uid).practice.score,7e6)
+    assert.equal(wallet(uid).funding.length,1)
+  }
+  assert.equal(wallet(owner).score,450e6)
+  assert.equal(wallet(42).score,5e6)
   assert.ok((await fundReserve(d1,owner,430e6,null,{...receipt,time:13})).error)
   assert.ok((await fundReserve(d1,owner,430e6,null,receipt)).ok)
   assert.ok((await fundReserve(d1,owner,430e6,null,receipt)).already)
   assert.ok((await fundReserve(d1,owner,1e6,4)).error)
   assert.ok((await fundReserve(d1,owner,21e6,5)).error)
   assert.ok((await fundReserve(d1,owner,2e6,5)).ok)
-  const s=JSON.parse(db.prepare('SELECT data FROM winvex_v2').get().data)
+  const s=wallet(owner)
   assert.equal(s.score,18e6)
   assert.equal(s.funding.length,2)
   assert.deepEqual(s.receipts,[['430',12,'test']])

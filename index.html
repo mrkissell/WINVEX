@@ -1039,7 +1039,7 @@ function riskSummary(r){
   const refresh=make('button','','Обновить расчёт')
   refresh.onclick=()=>api('risk')
   box.append(refresh)
-  if(state.uid===8716738710){
+  if(state.admin){
     const panel=make('article')
     panel.id='fundBox'
     const input=make('input'),button=make('button','','В резерв')

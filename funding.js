@@ -1,10 +1,10 @@
-const owner=8716738710
-// Reclassify the owner's personal funds. The FoxCoin receipt stays credited
+import {OWNER,isAdmin} from './admins.js'
+// Reclassify the acting administrator's personal funds. The FoxCoin receipt stays credited
 // so reconciliation cannot add the same transfer a second time.
 export async function fundReserve(db,uid,amount,version,receipt){
-  if(uid!==owner||!Number.isSafeInteger(amount)||amount<=0)return {error:'Недопустимая операция.'}
-  const row=await db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').bind(owner).first()
-  if(!row)return {error:'Кошелёк владельца не найден.'}
+  if(!isAdmin(uid)||(receipt&&uid!==OWNER)||!Number.isSafeInteger(amount)||amount<=0)return {error:'Недопустимая операция.'}
+  const row=await db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').bind(uid).first()
+  if(!row)return {error:'Кошелёк администратора не найден.'}
   const s=JSON.parse(row.data)
   const funds=s.funding??=[]
   if(receipt){
@@ -18,6 +18,6 @@ export async function fundReserve(db,uid,amount,version,receipt){
   s.score-=amount
   s.version++
   funds.push({amount,at:Date.now(),receipt:receipt?.id})
-  const result=await db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(JSON.stringify(s),owner,row.data).run()
+  const result=await db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(JSON.stringify(s),uid,row.data).run()
   return result.meta.changes?{ok:true,score:s.score,version:s.version}:{error:'Баланс изменился. Обновите данные.'}
 }
