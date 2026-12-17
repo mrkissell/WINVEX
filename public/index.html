@@ -463,7 +463,7 @@ let testMode=false
 const balance=()=>Number(testMode?state.testScore:state.score)
 const wager=()=>Number($('stake').value.replace(',','.'))
 function tab(name){
-  if(page==='round'&&name!==page)$('notice').textContent=''
+  if(page==='round'&&name!==page){$('notice').textContent='';minePreview=null;clearTimeout(mineTimer)}
   if(page!==name){window.scrollTo?.(0,0);document.querySelector('main').scrollTop=0}
   page=name
   $('play').hidden=name!=='round'
@@ -490,6 +490,10 @@ async function api(action='view',cell,extra={}){
       body:JSON.stringify({action,cell,...extra,version:state?.version,auth:tg?.initData||''})})
     if(!response.ok)throw Error(response.status===403?'Откройте приложение заново через Telegram':'Запрос не выполнен. Проверьте подключение и повторите.')
     const next=await response.json()
+    if(action==='mines'&&!extra.test){
+      minePreview=null
+      if(next.error)drawOdds()
+    }
     if(next.error){
       if(['crash','mines','plinko','darts','number'].includes(action))$('result').textContent=next.error
       if(next.limits&&state){state.limits=next.limits;draw()}
@@ -572,6 +576,35 @@ function maxStake(){
   }
   return Math.min(balance(),testMode||!state.limits?Infinity:state.limits[mode].stake/1e6)
 }
+let minePreview=null,mineTimer
+function previewMines(stake,mines,label){
+  const query={action:'mineOffer',stake:$('stake').value.trim(),mines,rate:state.rates.mines,limitRevision:state.limits.revision}
+  const key=JSON.stringify([query,state.version,state.score])
+  if(minePreview?.key!==key||Date.now()>minePreview.until){
+    clearTimeout(mineTimer)
+    const entry=minePreview={key,until:Date.now()+12000}
+    mineTimer=setTimeout(async()=>{
+      const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000)
+      try{
+        const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...query,auth:tg?.initData||''}),signal:ctrl.signal})
+        if(!res.ok)throw Error()
+        const data=await res.json()
+        if(data.error)entry.error=data.error
+        else if(Number.isInteger(data.steps)&&data.steps>0&&data.steps<=25-mines&&Number.isSafeInteger(data.exposure)&&data.exposure>stake)
+          Object.assign(entry,{steps:data.steps,exposure:data.exposure})
+        else throw Error()
+      }catch{entry.error='Не удалось проверить автовыплату. Повторяем проверку…'}
+      finally{clearTimeout(timer)}
+      entry.until=Date.now()+(entry.error?3000:15000)
+      if(entry===minePreview&&mode==='mines'&&!state.game&&!testMode&&page==='round')drawOdds()
+    },220)
+  }
+  const {error,steps,exposure}=minePreview
+  $('action').disabled=!!state.banned||!steps
+  label.classList.toggle('bad',!!error)
+  label.textContent=error||(!steps?'Проверяем автовыплату…':
+    'Автовыплата '+money(exposure/1e6)+' FC · '+steps+' из '+(25-mines)+' крист. · Ставка до '+money(state.limits.mines.stake/1e6)+' FC')
+}
 function limitsPreview(){
   const g=state.game
   const label=$('riskNotice')
@@ -606,22 +639,19 @@ function limitsPreview(){
     if(balance()>0)$('action').disabled=true
     return
   }
-  let peak=0,unit=''
-  if(mode==='crash'){
-    const x=Math.min(1000,Number(BigInt(rule.payout)*100n/BigInt(stake)))
-    peak=Number(BigInt(stake)*BigInt(x)/100n)
-    unit=x/100+'×'
-    $('gain').textContent='До '+unit
-  }else{
-    const mines=Number($('mineChoice').value)
-    let a=BigInt(state.rates.mines)*BigInt(stake),b=100n
-    for(let n=1;n<=25-mines;n++){
-      a*=BigInt(26-n);b*=BigInt(26-mines-n)
-      const pay=Number(a/b)
-      if(pay>rule.payout)break
-      peak=pay;unit=n+' крист.'
+  if(mode==='mines'){
+    if(page!=='round'||!balance()||state.banned)return
+    if(wager()>balance()){
+      $('action').disabled=true
+      label.textContent='Ставка превышает баланс.'
+      return
     }
+    return previewMines(stake,Number($('mineChoice').value),label)
   }
+  const x=Math.min(1000,Number(BigInt(rule.payout)*100n/BigInt(stake)))
+  const peak=Number(BigInt(stake)*BigInt(x)/100n)
+  const unit=x/100+'×'
+  $('gain').textContent='До '+unit
   if(peak<=stake){
     if(balance()>0)$('action').disabled=true
     label.textContent+=' · Уменьшите ставку, чтобы возможная выплата была выше ставки.'
@@ -1159,7 +1189,11 @@ $('action').onclick=()=>{
     $('result').textContent='Укажите сумму от 0,000001 FC до '+balance()+' FC'
     return
   }
-  api(mode,undefined,{stake,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,rate:state.rates?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
+  if(mode==='mines'&&!testMode){
+    limitsPreview()
+    if($('action').disabled||!minePreview?.steps)return
+  }
+  api(mode,undefined,{stake,mineSteps:mode==='mines'&&!testMode?minePreview.steps:undefined,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,rate:state.rates?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
 }
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{

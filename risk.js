@@ -1,4 +1,4 @@
-import {UNIT,parseStake,mineQuote} from './games.js'
+import {UNIT,parseStake,mineQuote,boundedRound} from './games.js'
 
 const quickDefault={enabled:false,stake:UNIT,payout:12*UNIT}
 const defaults={reserve:10*UNIT,crash:{enabled:false,stake:UNIT,payout:3*UNIT},mines:{enabled:false,stake:UNIT,payout:3*UNIT}}
@@ -43,6 +43,24 @@ export async function capacity(db){
   else if(row.unknown)reason='Есть старые раунды без расчёта резерва.'
   else if(row.free<=0)reason='Свободного резерва нет.'
   return {...row,config:{quick:quickDefault,...JSON.parse(row.config)},reason}
+}
+// A stake releases its own amount from wallet obligations in the same transaction.
+export function mineOffer(snapshot,stake,mines,rate,requestedSteps){
+  if(snapshot.reason)return {error:snapshot.reason+' Приём ставок временно недоступен.'}
+  const rule=snapshot.config.mines
+  if(!rule.enabled||!Number.isSafeInteger(stake)||stake<=0||stake>rule.stake||
+     !Number.isInteger(mines)||mines<1||mines>24||!Number.isInteger(rate)||rate<1||rate>100)
+    return {error:'Проверьте ставку, число мин и лимиты игры.'}
+  const payout=Math.min(rule.payout,stake+snapshot.free)
+  const available=boundedRound('mines',stake,mines,rate,{payout})
+  if(available.exposure<=stake)return {error:'Резерва не хватает даже на первый прибыльный шаг. Уменьшите ставку или попробуйте позже.'}
+  if(requestedSteps===undefined)return available
+  if(!Number.isInteger(requestedSteps)||requestedSteps<1||requestedSteps>available.steps)
+    return {error:'Резерв изменился. Проверьте новую автовыплату. FC не списаны.'}
+  // Keep the displayed terms even if more capacity becomes available.
+  const exposure=mineQuote(25,mines,requestedSteps,rate,stake).payout
+  if(exposure<=stake)return {error:'Проверьте условия автовыплаты.'}
+  return {steps:requestedSteps,exposure}
 }
 async function priceLegacy(db){
   const {results}=await db.prepare("SELECT uid,data FROM winvex_v2 WHERE json_extract(data,'$.game') IS NOT NULL AND json_extract(data,'$.game.exposure') IS NULL LIMIT 20").all()

@@ -17,7 +17,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const auth=new URLSearchParams({auth_date,user,hash}).toString()
   const row={user_id:42,service_id:'64a9c1b9030d',unique_id:'pay',side:'to_service',sum:12.25,created_at:new Date(Date.now()+1000).toISOString()}
   t.mock.method(globalThis,'fetch',async()=>Response.json({status:'ok',data:[row,row,{...row,user_id:7,unique_id:'other'}]}))
-  const send=(action,version=0,rate=60)=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,rate,limitRevision:2,stake:"10",mines:3})})})
+  const send=(action,version=0,rate=60,extra={})=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,rate,limitRevision:2,stake:"10",mines:3,...extra})})})
   assert.equal((await send('admin')).status,403)
   assert.equal((await send('grantTest')).status,403)
   assert.equal((await send('scenario')).status,403)
@@ -35,8 +35,12 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   await writeTreasury(env.DB,{at:Date.now(),service:'64a9c1b9030d',balance:100,hold:0})
   const rule={enabled:true,stake:'10',payout:'30'}
   await riskPanel(env.DB,{action:'setRisk',revision:1,reserve:'10',crash:rule,mines:rule})
+  const preview=await (await send('mineOffer')).json()
+  assert.ok(preview.exposure<=30e6&&preview.steps>0)
+  assert.equal((await (await send('view')).json()).score,'12.25')
   for(let i=0;i<2;i++){
-    const state=await (await send('mines')).json()
+    const state=await (await send('mines',0,60,i?{}:{mineSteps:preview.steps})).json()
+    assert.equal(state.game.steps,preview.steps)
     assert.equal(state.score,'2.25')
     assert.equal(state.game.bombs,undefined)
   }
@@ -675,4 +679,52 @@ test('practice Crash Max replaces an excessive stake and enables betting',()=>{
   get('allIn').onclick()
   assert.equal(get('stake').value,'23143550.793625')
   assert.equal(get('action').disabled,false)
+})
+
+import {mineOffer} from './risk.js'
+test('4 FC, 5 mines at 88%: offer only funded steps and never shorten accepted terms',()=>{
+  const rule={enabled:true,stake:1000e6,payout:100000000e6}
+  const bank={free:1000e6,config:{mines:rule}}
+  const quote=mineOffer(bank,4e6,5,88)
+  assert.deepEqual(quote,{steps:15,exposure:742133333})
+  assert.equal(boundedRound('mines',4e6,5,88,rule).exposure,187017600000)
+  assert.deepEqual(mineOffer({...bank,free:200000e6},4e6,5,88,15),quote)
+  assert.ok(mineOffer({...bank,free:500e6},4e6,5,88,15).error)
+  assert.ok(mineOffer({...bank,reason:'Нет свежих данных казны.'},4e6,5,88).error)
+  assert.ok(mineOffer({...bank,free:399999},4e6,5,88).error)
+  assert.equal(mineOffer({...bank,free:400000},4e6,5,88).steps,1)
+  const user={score:450e6,version:0},event={}
+  const limits={revision:5,mines:{...rule,payout:quote.exposure}}
+  const g=play(user,{action:'mines',version:0,stake:'4',mines:5,limitRevision:5},0,event,{mines:88},limits)
+  assert.equal(g.steps,15)
+  assert.equal(event.risk.needed,quote.exposure-4e6)
+  const safe=Array.from({length:25},(_,i)=>i).filter(i=>!user.game.bombs.includes(i))
+  for(const cell of safe.slice(0,15))play(user,{action:'open',cell,version:user.version},100)
+  assert.equal(user.game,null)
+  assert.equal(user.score,446e6+quote.exposure)
+})
+
+test('Mines button waits for a funded preview and sends its step count',async()=>{
+  const nodes={},get=id=>nodes[id]??={classList:{toggle(){}}}
+  let quote,submitted
+  const ctx=vm.createContext({document:{getElementById:get,addEventListener(){}},window:{},location:{protocol:'file:'},requestAnimationFrame(){},setInterval(){},performance,AbortController,clearTimeout,
+    setTimeout(fn,ms){if(ms===220)quote=fn},
+    fetch:async(url,opts)=>{
+      const body=JSON.parse(opts.body)
+      assert.equal(body.action,'mineOffer')
+      return Response.json({steps:15,exposure:742133333})
+    },capture:c=>{submitted=c}})
+  vm.runInContext(readFileSync('public/index.html','utf8').split('<script>')[1].split('</script>')[0],ctx)
+  get('stake').value='4'
+  get('mineChoice').value='5'
+  vm.runInContext("mode='mines';page='round';state={score:'450',version:1,rates:{mines:88},limits:{revision:2,mines:{enabled:true,stake:1e9,payout:1e14}}};api=(a,b,c)=>capture(c);drawOdds()",ctx)
+  assert.equal(get('action').disabled,true)
+  await quote()
+  assert.equal(get('action').disabled,false)
+  assert.match(get('riskNotice').textContent,/742.133333 FC/)
+  get('action').onclick()
+  assert.equal(submitted.mineSteps,15)
+  get('stake').value='5'
+  get('stake').oninput()
+  assert.equal(get('action').disabled,true)
 })

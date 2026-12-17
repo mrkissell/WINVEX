@@ -1,7 +1,7 @@
-import {setupRisk,riskPanel,clientLimits,capacity} from '../risk.js'
+import {setupRisk,riskPanel,clientLimits,capacity,mineOffer} from '../risk.js'
 import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
-import {play,practiceCrashMax} from '../games.js'
+import {play,practiceCrashMax,parseStake,boundedRound} from '../games.js'
 import {dashboard,save,personalStats} from '../management.js'
 import {reserve,autoOnline} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
@@ -111,7 +111,20 @@ export async function onRequestPost({request,env}){
       if(['crash','mines'].includes(c.action)&&c.rate!==rates[c.action]){
         return reply({error:'RTP изменился. Проверьте новый процент и повторите ставку. Если значение не видно, перезапустите приложение.',rates})
       }
-      const game=play(s,c,now,event,rates,limits,row.luck)
+      let roundLimits=limits
+      if(c.action==='mineOffer'||(c.action==='mines'&&c.test!==true&&!s.game&&!s.practice?.game)){
+        const stake=parseStake(c.stake)
+        if(s.banned||s.game||s.practice?.game||!stake||stake>s.score)
+          return reply({error:'Проверьте баланс и доступность игры.'})
+        const bank=await capacity(db)
+        if(bank.revision!==limits.revision||c.limitRevision!==limits.revision||c.rate!==rates.mines)
+          return reply({error:'Условия изменились. Дождитесь обновления игры.'})
+        const offer=mineOffer(bank,stake,c.mines,rates.mines,c.action==='mines'?c.mineSteps:undefined)
+        if(offer.error||c.action==='mineOffer')return reply(offer)
+        if(c.mineSteps===undefined&&offer.steps!==boundedRound('mines',stake,c.mines,c.rate,limits.mines).steps)return reply({error:'Перезапустите WINVEX для проверки автовыплаты. FC не списаны.'})
+        roundLimits={...limits,mines:{...limits.mines,payout:offer.exposure}}
+      }
+      const game=play(s,c,now,event,rates,roundLimits,row.luck)
       if(event.error)return reply({error:event.error,limits})
       const manual=c.action==='sync'
       const interval=s.issue==='limit'?60000:manual?5000:s.ok?15000:60000
@@ -124,7 +137,7 @@ export async function onRequestPost({request,env}){
       if(!await save(db,uid,row,s,event)){
         if(event.risk){
           const check=await capacity(db)
-          if(check.reason||check.free<event.risk.needed)return reply({error:'Ставка не принята. Не хватает подтверждённого резерва. FC не списаны.'})
+          if(check.reason||check.free<event.risk.needed)return reply({error:(check.reason||'Свободный резерв уменьшился. Проверьте условия ставки.')+' FC не списаны.'})
         }
         row=null;continue
       }
