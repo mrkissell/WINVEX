@@ -298,6 +298,12 @@ test('separate global rates, frozen rounds, settings conflicts and real settleme
     return {bind:bound,...bound()}
   },batch:qs=>qs.map(q=>q.run())}
   const panel=async c=>(await ratesPanel(d1,c||{})).rates
+  const luck={action:'setLuck',enabled:true,chance:100,revision:0}
+  assert.equal((await ratesPanel(d1,{})).luck.enabled,0)
+  assert.ok((await ratesPanel(d1,{...luck,chance:101})).error)
+  assert.equal((await ratesPanel(d1,luck)).luck.chance,100)
+  assert.ok((await ratesPanel(d1,luck)).error)
+  assert.equal((await ratesPanel(d1,{...luck,revision:1,enabled:false})).luck.enabled,0)
   const [crash,mines]=await panel()
   assert.deepEqual([crash.rate,mines.rate],[60,60])
   const update={action:'setRate',kind:'mines',rate:48,revision:mines.id}
@@ -526,4 +532,23 @@ test('admin access is limited to three numeric Telegram IDs',async()=>{
   const {isAdmin}=await import('./functions/api.js')
   for(const id of [8716738710,6036759969,5902905385])assert.equal(isAdmin(id),true)
   for(const id of [6036759968,'5902905385',undefined,null])assert.equal(isAdmin(id),false)
+})
+
+test('luck applies only to new unscripted practice rounds',()=>{
+  const user=()=>({score:5e6,version:0,practice:{score:2e6}})
+  const start=(s,chance,action='mines',test=true)=>play(s,{action,version:0,test,stake:'1',mines:3},0,{},undefined,undefined,chance)
+  const s=user()
+  start(s,100)
+  const cell=s.practice.game.bombs[0]
+  const opened=play(s,{action:'open',cell,version:s.version},100)
+  assert.deepEqual(opened.opened,[cell])
+  assert.equal(s.score,5e6)
+  assert.equal(start(user(),0).scenario,'normal')
+  const flight=user()
+  start(flight,100,'crash')
+  assert.ok(flight.practice.game.limit>200)
+  const real=user()
+  start(real,100,'mines',false)
+  assert.equal(real.game.scenario,undefined)
+  assert.equal(real.practice.score,2e6)
 })

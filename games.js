@@ -40,7 +40,7 @@ export function boundedRound(kind,stake,mines,rtp,rule){
   }
   return {steps,exposure}
 }
-export function play(s,c,now,event={},rates={mines:60,crash:60},limits){
+export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null){
   // Keep practice rounds out of the payout wallet, even for legacy clients.
   const test=!!s.practice?.game||(!s.game&&c.test===true)
   if(!test)return round(s,c,now,event,'normal',rates,limits)
@@ -52,7 +52,10 @@ export function play(s,c,now,event={},rates={mines:60,crash:60},limits){
     event.error='Тестовый сценарий изменился. Обновите игру и проверьте условия.'
     return null
   }
-  const visible=round(local,c,now,event,preset,rates)
+  const chance=starting&&preset==='normal'&&Number.isInteger(luck)&&luck>=0&&luck<=100?luck:null
+  const bonus=chance!==null&&random(100)<chance
+  const visible=round(local,c,now,event,bonus&&c.action==='mines'?'safe':preset,rates,undefined,bonus)
+  if(starting&&local.game)local.game.luck=chance
   if(starting&&event.round&&bank.scenarios)delete bank.scenarios[c.action]
   bank.score=local.score
   bank.game=local.game||null
@@ -60,9 +63,9 @@ export function play(s,c,now,event={},rates={mines:60,crash:60},limits){
   if(local.result!==undefined)s.result=local.result?'Тест · '+local.result:''
   if(local.lastRound)s.lastRound=local.lastRound
   if(event.round)event.test=true
-  return visible?{...visible,test:true,scenario:local.game?.scenario||'normal'}:null
+  return visible?{...visible,test:true,luck:local.game?.luck,scenario:local.game?.scenario||'normal'}:null
 }
-function round(s,c,now,event,preset,rates,limits){
+function round(s,c,now,event,preset,rates,limits,bonus=false){
   const valid=s.version===c.version, a=c.action
   if(!s.game&&valid&&['crash','mines'].includes(a)){
     if(s.banned){event.error='Новые ставки заблокированы.';return null}
@@ -93,7 +96,7 @@ function round(s,c,now,event,preset,rates,limits){
     s.version++
     const g=s.game={...bounds,id:crypto.randomUUID(),rtp,stake,kind:a,start:now,opened:[]}
     if(preset!=='normal')g.scenario=preset
-    if(a==='crash')g.limit=['120','200','500'].includes(preset)?Number(preset):crashLimit(rtp,1+random(1000000))
+    if(a==='crash')g.limit=['120','200','500'].includes(preset)?Number(preset):Math.max(bonus?201:100,crashLimit(rtp,1+random(1000000)))
     else{
       g.size=25
       g.bombs=[]

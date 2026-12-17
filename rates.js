@@ -6,11 +6,20 @@ export async function setupRates(db){
   await db.prepare('CREATE TABLE IF NOT EXISTS winvex_rates(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,rate INTEGER NOT NULL CHECK(rate BETWEEN 1 AND 100),since INTEGER NOT NULL)').run()
   const now=Date.now()
   await db.prepare("INSERT OR IGNORE INTO winvex_rates(id,kind,rate,since) VALUES(1,'crash',60,?),(2,'mines',60,?)").bind(now,now).run()
+  await db.prepare('CREATE TABLE IF NOT EXISTS practice_luck(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL,chance INTEGER NOT NULL,revision INTEGER NOT NULL)').run()
+  await db.prepare('INSERT OR IGNORE INTO practice_luck VALUES(1,0,50,0)').run()
   initialized=db
 }
 export async function ratesPanel(db,c){
   await setupRates(db)
   await ensure(db)
+  if(c.action==='setLuck'){
+    if(typeof c.enabled!=='boolean'||!Number.isInteger(c.chance)||c.chance<0||c.chance>100||!Number.isSafeInteger(c.revision))
+      return {error:'Выберите шанс от 0 до 100%.'}
+    const result=await db.prepare('UPDATE practice_luck SET enabled=?,chance=?,revision=revision+1 WHERE id=1 AND revision=?')
+      .bind(Number(c.enabled),c.chance,c.revision).run()
+    if(!result.meta.changes)return {error:'Настройки изменились. Откройте RTP заново.'}
+  }
   if(c.action==='setRate'){
     if(!['mines','crash'].includes(c.kind)||!Number.isInteger(c.rate)||c.rate<1||c.rate>100||!Number.isSafeInteger(c.revision))
       return {error:'Укажите целый процент от 1 до 100.'}
@@ -25,5 +34,5 @@ export async function ratesPanel(db,c){
       ON b.kind=r.kind AND b.started>=r.since AND b.payout IS NOT NULL
     WHERE r.id IN (SELECT max(id) FROM winvex_rates GROUP BY kind)
     GROUP BY r.id ORDER BY r.kind`).all()
-  return {rates:results}
+  return {rates:results,luck:await db.prepare('SELECT enabled,chance,revision FROM practice_luck WHERE id=1').first()}
 }

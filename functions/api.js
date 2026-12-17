@@ -55,11 +55,11 @@ export async function onRequestPost({request,env}){
     const raw=await request.text()
     if(raw.length>16384)return reply({},400)
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
-    const adminAction=['admin','ban','grantTest','scenario','rates','setRate','treasury','risk','setRisk','pauseAll'].includes(c.action)
+    const adminAction=['admin','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
     if(['risk','setRisk','pauseAll'].includes(c.action))return reply(await riskPanel(db,c))
     if(c.action==='treasury')return reply({treasury:await readTreasury(db),now:Date.now()})
-    if(['rates','setRate'].includes(c.action))return reply(await ratesPanel(db,c))
+    if(['rates','setRate','setLuck'].includes(c.action))return reply(await ratesPanel(db,c))
     if(adminAction){
       if(c.action==='ban'&&isAdmin(c.target))return reply({error:'Administrator account'},403)
       const data=await dashboard(db,c,OWNER)
@@ -74,7 +74,8 @@ export async function onRequestPost({request,env}){
     await setupRisk(db)
     const userRow=()=>q(`SELECT data,(SELECT config FROM winvex_limits WHERE id=1) config,(SELECT revision FROM winvex_limits WHERE id=1) revision,
       (SELECT rate FROM winvex_rates WHERE kind='crash' ORDER BY id DESC LIMIT 1) crash,
-      (SELECT rate FROM winvex_rates WHERE kind='mines' ORDER BY id DESC LIMIT 1) mines
+      (SELECT rate FROM winvex_rates WHERE kind='mines' ORDER BY id DESC LIMIT 1) mines,
+      (SELECT chance FROM practice_luck WHERE id=1 AND enabled=1) luck
       FROM winvex_v2 WHERE uid=?`,uid).first()
     let row
     try{row=await userRow()}
@@ -109,7 +110,7 @@ export async function onRequestPost({request,env}){
       if(['crash','mines'].includes(c.action)&&c.rate!==rates[c.action]){
         return reply({error:'RTP изменился. Проверьте новый процент и повторите ставку. Если значение не видно, перезапустите приложение.',rates})
       }
-      const game=play(s,c,now,event,rates,limits)
+      const game=play(s,c,now,event,rates,limits,row.luck)
       if(event.error)return reply({error:event.error,limits})
       const manual=c.action==='sync'
       const interval=s.issue==='limit'?60000:manual?5000:s.ok?15000:60000
@@ -126,7 +127,7 @@ export async function onRequestPost({request,env}){
         }
         row=null;continue
       }
-      return reply({limits,rates,scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      return reply({limits,rates,luck:row.luck,scenarios:s.practice?.scenarios||{},testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

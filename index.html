@@ -335,8 +335,9 @@ async function api(action='view',cell,extra={}){
       if(action==='setRisk')$('pauseStatus').textContent='Сохранено. '+$('pauseStatus').textContent
       return
     }
-    if(action==='rates'||action==='setRate'){
-      showRates(next.rates)
+    if(action==='rates'||action==='setRate'||action==='setLuck'){
+      showRates(next.rates,next.luck)
+      if(action==='setLuck')$('notice').textContent=next.luck.enabled?'Удача · '+next.luck.chance+'% для тестовых раундов':'Удача выключена'
       if(action==='setRate')$('notice').textContent=(extra.kind==='mines'?'Мины':'Краш')+' · RTP '+extra.rate+'% для новых раундов'
       return
     }
@@ -438,7 +439,7 @@ function drawOdds(){
   const note=$('odds')
   note.hidden=!rate
   if(!rate)return
-  const scripted=testMode&&(g?g.scenario:state.scenarios?.[mode])
+  const scripted=testMode&&((g?g.luck:state.luck)>0?'luck':g?g.scenario:state.scenarios?.[mode])
   const label=scripted&&scripted!=='normal'?'Тестовый сценарий':('RTP '+rate+'%')
   if(mode==='crash'){
     note.textContent=label+(scripted&&scripted!=='normal'?'':' · Мгновенный краш '+(100-rate)+'%'+(testMode||!state.limits?' · Автовыплата на 10×':''))
@@ -491,7 +492,9 @@ function draw(){
   if(testMode){
     const choice=g?.scenario||state.scenarios?.[mode]||'normal'
     const terms={safe:'Первая клетка безопасна',bomb:'Первая клетка — мина','120':'Краш на 1,20×','200':'Краш на 2×','500':'Краш на 5×'}
-    $('testNote').textContent=(terms[choice]?'Тестовый сценарий · '+terms[choice]+'. ':'')+'Тестовые FC и выигрыши нельзя вывести.'
+    const chance=g?g.luck:state.luck
+    const hint=chance!=null?'Удача '+chance+'% · '+(mode==='mines'?'бонус защищает первый ход. ':'бонус гарантирует рост до 2×. '):''
+    $('testNote').textContent=(terms[choice]?'Тестовый сценарий · '+terms[choice]+'. ':hint)+'Тестовые FC и выигрыши нельзя вывести.'
   }
   $('realBank').textContent='Основной · '+state.score
   $('practiceBank').textContent='Тест · '+(state.testScore||0)
@@ -735,11 +738,40 @@ function rateVisibility(active){
     for(const id of ['players','bets'])$(id).classList.remove('on')
   }
 }
-function showRates(rows){
+function showRates(rows,luck){
   tab('admin')
   rateVisibility(true)
   const panel=$('ratePanel')
   panel.replaceChildren()
+  if(luck){
+    state.luck=luck.enabled?luck.chance:null
+    const box=make('article','rateBox'),head=make('div','row'),line=make('div','row')
+    const toggle=make('button'),slider=make('input'),value=make('output')
+    let enabled=!!luck.enabled
+    slider.type='range'
+    slider.min=0
+    slider.max=100
+    slider.value=luck.chance
+    slider.setAttribute('aria-label','Шанс бонуса в тестовых играх')
+    toggle.setAttribute('role','switch')
+    toggle.setAttribute('aria-label','Удача в тестовых играх')
+    const draw=()=>{
+      toggle.textContent=enabled?'Включена':'Выключена'
+      toggle.setAttribute('aria-checked',String(enabled))
+      toggle.classList.toggle('primary',enabled)
+      slider.disabled=!enabled
+      value.textContent=slider.value+'%'
+    }
+    toggle.onclick=()=>{enabled=!enabled;draw()}
+    slider.oninput=draw
+    draw()
+    head.append(make('h3','','Удача · тестовые FC'),toggle)
+    line.append(slider,value)
+    const save=make('button','','Сохранить удачу')
+    save.onclick=()=>api('setLuck',undefined,{enabled,chance:Number(slider.value),revision:luck.revision})
+    box.append(head,line,make('p','','Шанс бонуса для всех игроков. В Минах первая клетка безопасна, в Краше можно дойти до 2×. Без бонуса действуют обычные правила. Разовый сценарий имеет приоритет.'),save)
+    panel.append(box)
+  }
   const info=make('p','','Общий RTP для всех игроков. Изменения действуют только на новые ставки. Процент означает среднюю долю возврата на длинной дистанции.')
   info.id='rateInfo'
   panel.append(info)
