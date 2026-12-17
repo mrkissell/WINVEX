@@ -47,16 +47,23 @@ export function boundedRound(kind,stake,mines,rtp,rule){
 // Instant rounds settle atomically. Each distribution has a 60% expected return before rounding.
 export const instantKinds=['plinko','darts','number']
 export const bins=[1010,300,90,25,10,25,90,300,1010]
+export const boards={
+  low:[170,125,105,45,30,45,105,125,170],
+  medium:[470,210,110,30,22,30,110,210,470],
+  high:bins
+}
 export function dartX(r){return r<400?500:r<1600?200:r<4800?50:0}
 function instant(s,c,now,event,limits){
   if(s.banned||s.version!==c.version){event.error='Обновите игру перед ставкой.';return null}
   const stake=parseStake(c.stake),kind=c.action
   if(!stake||stake>s.score){event.error='Проверьте сумму ставки.';return null}
   const chance=c.chance,side=c.side
-  if(kind==='number'&&(!Number.isInteger(chance)||chance<5||chance>55||!['low','high'].includes(side))){
+  if(kind==='number'&&(!Number.isInteger(chance)||chance<1||chance>59||!['low','high'].includes(side))){
     event.error='Проверьте диапазон.';return null
   }
-  const max=kind==='plinko'?1010:kind==='darts'?500:Math.floor(6000/chance)
+  const risk=c.risk??'high'
+  if(kind==='plinko'&&!['low','medium','high'].includes(risk)){event.error='Проверьте уровень риска.';return null}
+  const max=kind==='plinko'?boards[risk][0]:kind==='darts'?500:Math.floor(6000/chance)
   const pay=x=>Number(BigInt(stake)*BigInt(x)/100n)
   const peak=pay(max)
   if(!Number.isSafeInteger(peak)||!Number.isSafeInteger(s.score-stake+peak)){event.error='Уменьшите ставку.';return null}
@@ -71,7 +78,8 @@ function instant(s,c,now,event,limits){
   let x,detail={}
   if(kind==='plinko'){
     detail.path=Array.from({length:8},()=>random(2))
-    x=bins[detail.path.reduce((a,b)=>a+b,0)]
+    detail.risk=risk
+    x=boards[risk][detail.path.reduce((a,b)=>a+b,0)]
   }else if(kind==='darts'){
     detail.radius=random(10000)
     detail.angle=random(360)
@@ -91,23 +99,24 @@ function instant(s,c,now,event,limits){
   s.result=(x/100)+'× · Выплата '+payout/UNIT+' FC'
   return null
 }
-export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null){
+export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null,flight=null){
   // Keep practice rounds out of the payout wallet, even for legacy clients.
   const test=!!s.practice?.game||(!s.game&&c.test===true)
-  if(!test)return round(s,c,now,event,'normal',rates,limits)
+  if(!test)return round(s,c,now,event,'normal',rates,limits,false,flight)
   const bank=s.practice??={score:0}
-  const local={score:bank.score,game:bank.game,banned:s.banned,version:s.version}
+  const local={lastFlight:s.lastFlight,score:bank.score,game:bank.game,banned:s.banned,version:s.version}
   const starting=!bank.game&&['crash','mines'].includes(c.action)&&c.version===s.version
-  const preset=starting?bank.scenarios?.[c.action]||'normal':'normal'
+  const preset=starting&&!flight?bank.scenarios?.[c.action]||'normal':'normal'
   if(starting&&preset!==(c.scenario||'normal')){
     event.error='Тестовый сценарий изменился. Обновите игру и проверьте условия.'
     return null
   }
-  const chance=starting&&preset==='normal'&&Number.isInteger(luck)&&luck>=0&&luck<=100?luck:null
+  const chance=starting&&!flight&&preset==='normal'&&Number.isInteger(luck)&&luck>=0&&luck<=100?luck:null
   const bonus=chance!==null&&random(100)<chance
-  const visible=round(local,c,now,event,bonus&&c.action==='mines'?'safe':preset,rates,undefined,bonus)
+  const visible=round(local,c,now,event,bonus&&c.action==='mines'?'safe':preset,rates,undefined,bonus,flight)
   if(starting&&local.game)local.game.luck=chance
   if(starting&&event.round&&bank.scenarios)delete bank.scenarios[c.action]
+  if(local.lastFlight)s.lastFlight=local.lastFlight
   bank.score=local.score
   bank.game=local.game||null
   s.version=local.version
@@ -116,7 +125,7 @@ export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null
   if(event.round)event.test=true
   return visible?{...visible,test:true,luck:local.game?.luck,scenario:local.game?.scenario||'normal'}:null
 }
-function round(s,c,now,event,preset,rates,limits,bonus=false){
+function round(s,c,now,event,preset,rates,limits,bonus=false,flight=null){
   const valid=s.version===c.version, a=c.action
   if(!s.game&&instantKinds.includes(a))return instant(s,c,now,event,limits)
   if(!s.game&&valid&&['crash','mines'].includes(a)){
@@ -127,7 +136,11 @@ function round(s,c,now,event,preset,rates,limits,bonus=false){
     if(a==='mines'&&(!Number.isInteger(mines)||mines<1||mines>24)){
       event.error='Выберите от 1 до 24 мин.';return null
     }
-    const rtp=rates[a]
+    const shared=a==='crash'&&flight
+    const rtp=shared?flight.rate:rates[a]
+    if(shared&&(c.flightId!==flight.id||now>=flight.start||s.lastFlight===flight.id)){
+      event.error='Приём ставок на этот полёт закрыт.';return null
+    }
     if(!Number.isInteger(rtp)||rtp<1||rtp>100)throw Error('Invalid RTP')
     let bounds={}
     if(limits){
@@ -143,6 +156,17 @@ function round(s,c,now,event,preset,rates,limits,bonus=false){
       event.error='Краш · при выплате до 10× максимальная ставка '+practiceCrashMax(s.score)/UNIT+' FC.'
       return null
     }
+    if(shared){
+      if(c.autoX!=null&&(!Number.isInteger(c.autoX)||c.autoX<101||c.autoX>(bounds.ceiling||1000))){
+        event.error='Автовывод должен быть от 1,01× до лимита раунда.';return null
+      }
+      if(c.autoX!=null){
+        bounds.auto=c.autoX
+        bounds.ceiling=c.autoX
+        bounds.exposure=Number(BigInt(stake)*BigInt(c.autoX)/100n)
+        if(event.risk)event.risk.needed=bounds.exposure-stake
+      }
+    }
     const max=bounds.exposure??(a==='crash'?stake*10:mineQuote(25,mines,25-mines,rtp,stake).payout)
     if(!Number.isSafeInteger(s.score-stake+max)){
       event.error=a==='crash'?'Краш · возможная выплата превысит предел баланса. Уменьшите ставку.':'Уменьшите ставку или измените число мин.';return null
@@ -152,7 +176,12 @@ function round(s,c,now,event,preset,rates,limits,bonus=false){
     s.version++
     const g=s.game={...bounds,id:crypto.randomUUID(),rtp,stake,kind:a,start:now,opened:[]}
     if(preset!=='normal')g.scenario=preset
-    if(a==='crash')g.limit=['120','200','500'].includes(preset)?Number(preset):Math.max(bonus?201:100,crashLimit(rtp,1+random(1000000)))
+    if(shared){
+      g.start=flight.start
+      g.flightId=flight.id
+      g.limit=flight.stop
+      s.lastFlight=flight.id
+    }else if(a==='crash')g.limit=['120','200','500'].includes(preset)?Number(preset):Math.max(bonus?201:100,crashLimit(rtp,1+random(1000000)))
     else{
       g.size=25
       g.bombs=[]
@@ -167,6 +196,10 @@ function round(s,c,now,event,preset,rates,limits,bonus=false){
   const g=s.game
   if(!g)return null
   const flying=g.kind==='crash',i=c.cell,size=g.size||16,stake=g.stake||10*UNIT
+  if(flying&&g.flightId&&now<g.start){
+    if(a==='cash')event.error='Полёт ещё не начался.'
+    return {kind:'crash',flightId:g.flightId,waiting:true,starts:g.start,ceiling:g.ceiling,exposure:g.exposure,rtp:g.rtp,x:100,opened:[],stake:stake/UNIT,elapsed:0,payout:stake/UNIT}
+  }
   let lost=false
   if(!flying&&valid&&a==='open'&&Number.isInteger(i)&&i>=0&&i<size&&!g.opened.includes(i)){
     if(!g.opened.length&&['safe','bomb'].includes(g.scenario)){
@@ -191,11 +224,11 @@ function round(s,c,now,event,preset,rates,limits,bonus=false){
     if(!Number.isSafeInteger(s.score+payout))throw Error('Balance overflow')
     s.score+=payout
     s.result='Забрали '+payout/UNIT+' FC при '+(x/100).toFixed(2)+'×'
-  }else return {kind:g.kind,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:stake/UNIT,elapsed,payout:payout/UNIT}
+  }else return {kind:g.kind,flightId:g.flightId,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:stake/UNIT,elapsed,payout:payout/UNIT}
   event.round=g
   event.payout=payout
   event.x=lost&&flying?g.limit:x
-  s.lastRound={kind:g.kind,id:g.id,lost,x:event.x,at:now,payout,...(flying?{}:{opened:g.opened,size,hit:lost?i:null,...(lost?{bombs:g.bombs}:{})})}
+  s.lastRound={kind:g.kind,id:g.id,flightId:g.flightId,lost,x:event.x,at:now,payout,...(flying?{}:{opened:g.opened,size,hit:lost?i:null,...(lost?{bombs:g.bombs}:{})})}
   s.game=null
   s.version++
   return null

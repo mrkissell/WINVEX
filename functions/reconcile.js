@@ -1,8 +1,9 @@
+import {closeExpired} from '../flights.js'
 import {writeTreasury} from '../treasury.js'
 import {processJob} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
 const pub={kty:'EC',crv:'P-256',x:'8sKf18c7-P2fUMZ06miI4RAV62QKFRVT2qICUvbL7J8',y:'VCsp2dgm4GnTJn2bj8149OF31UilwpmIOGe1mTvy3fs'}
-export async function onRequestPost({request,env}){
+export async function onRequestPost({request,env,waitUntil}){
   const reject=()=>new Response(null,{status:403})
   const db=env.DB||env.WINVEX_DB
   if(!db||!request.headers.has('X-Receipt-Signature'))return reject()
@@ -15,7 +16,11 @@ export async function onRequestPost({request,env}){
     const payload=JSON.parse(raw)
     const {at,records}=payload
     if(!Number.isSafeInteger(at)||Math.abs(Date.now()-at)>90000)return reject()
-    if(payload.purpose==='treasury')return Response.json({saved:await writeTreasury(db,payload)})
+    if(payload.purpose==='treasury'){
+      const saved=await writeTreasury(db,payload)
+      if(saved&&waitUntil)waitUntil(closeExpired(db))
+      return Response.json({saved})
+    }
     if(payload.purpose==='withdrawal')return Response.json(await processJob(db,payload))
     if(!Array.isArray(records))return reject()
     let credited=0, registered=0

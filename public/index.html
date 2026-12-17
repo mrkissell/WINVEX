@@ -324,6 +324,56 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 #streaks i{position:absolute;width:24px;height:1px;background:linear-gradient(90deg,#cee3ff,transparent);animation:streak var(--speed,1s) linear infinite}
 @keyframes streak{from{transform:translate(50px,-75px) rotate(-35deg);opacity:0}40%{opacity:.58}to{transform:translate(-175px,85px) rotate(-35deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){.flying #streaks{display:none}}
+body:has(#profile:not([hidden])) #score{display:none}
+.userstrip{font-weight:600;margin-bottom:12px}
+#online{color:#a9dfcc;font-size:12px}
+#profile .vault{text-align:center;border-radius:22px;background:linear-gradient(125deg,#232733,#272631 57%,#1a1a20);padding:17px 16px 0}
+#profile .vault:before{opacity:.26}
+#profile .vault>small{font-weight:650;font-size:10px;letter-spacing:2px}
+#profile .vault strong{margin:2px 0 11px;font-size:clamp(28px,8.5vw,38px)}
+.cashbuttons,.periods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.cashbuttons button{padding:11px 4px;font-size:14px}
+#profile #toWallet{background:#ffffff12;color:white}
+#past,.sectionHead #enter,.sectionHead button{border:none;background:none;box-shadow:none;color:#cdd0da;font-size:13px;padding:11px 0;margin:0;width:auto}
+#past span{font-size:17px}
+.sectionHead #enter:before{display:none}
+.sectionHead{margin:8px 0 3px}
+.sectionHead h2{font-size:17px;margin:0}
+#featured{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.feature{flex:0 0 91%;height:132px;border-radius:20px;position:relative;isolation:isolate;overflow:hidden;justify-content:start;text-align:left;padding:16px;scroll-snap-align:start;background:#191b26}
+.feature:only-child{flex-basis:100%}
+.feature canvas{width:59%;position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:-2}
+.feature:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#191b26 36%,transparent 78%);z-index:-1}
+.feature span{display:grid;justify-items:start;gap:5px;max-width:62%}
+.feature b{font-size:21px;line-height:1.1}
+.feature small{font-size:11px}
+.feature em{background:#eeeef3;border-radius:16px;color:#17181b;padding:6px 12px;font-size:12px;font-style:normal;margin-top:4px}
+.periods article,.rankRow,.ledger{background:#212226;border:1px solid #ffffff16;border-radius:16px;padding:13px}
+.periods article{background:linear-gradient(145deg,var(--tile,#25252c),#191a20)}
+.periods .minus{--tile:#392429;color:#ffadac}
+.periods .plus{--tile:#203731;color:#93e5c3}
+.periods strong{display:block;letter-spacing:-.5px;font-size:clamp(17px,5vw,22px);margin:6px 0;overflow-wrap:anywhere}
+.periods small{font-size:12px;color:#ccd0d9}
+.meter{height:5px;margin-top:10px;background:linear-gradient(90deg,#75d7ad var(--wins),#cb6269 var(--wins));border-radius:9px}
+.ledger{margin-top:10px}
+.ledger summary{cursor:pointer}
+#roundCount{float:right}
+.rankRow{display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:5px;margin-bottom:7px}
+.rankRow b{color:#999faa}
+.rankRow:nth-child(-n+3) b{color:#ffd58a}
+.rankRow.mine{border-color:#99e6ce}
+#pastList .row{font-size:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+#riskLevels{margin:6px 0}
+#riskLevels button{font-size:12px;padding:9px 3px}
+#rangeTrack{clear:both;height:6px;border-radius:6px;margin:4px 0 6px;background:linear-gradient(90deg,#8fecf7 var(--chance),#4a2836 var(--chance))}
+#rangeTrack.reverse{background:linear-gradient(270deg,#ff96bd var(--chance),#273947 var(--chance))}
+#rangeText{font:600 12px monospace}
+#autoLine{margin:6px 0;font-size:13px}
+#autoX{width:115px;padding:7px 10px;text-align:right}
+#flightBadge{position:absolute;right:11px;top:10px;font:600 10px monospace;color:#bcddff}
+.fragment{position:absolute;width:5px;height:4px;border-radius:100%;background:#ffca8b;box-shadow:0 0 6px #ff806a}
+#stats pre{font:12px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#cee4f7}
+nav button{min-width:0;font-size:11px}
 </style>
 <div id="intro" aria-hidden="true" onclick="this.hidden=true"><div class="lockup"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div></div>
 <main>
@@ -335,17 +385,29 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 </aside>
 <p id="notice"></p>
 <div id="app" hidden>
-<nav><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="games"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5h10q3 0 4 5l1 7c0 3-2 4-4 2l-3-3H9l-3 3c-2 2-4 1-4-2l1-7q1-5 4-5ZM6 10.5h5M8.5 8v5M15 11h.3M18 9h.3"/></svg>Игры</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
+<nav><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="games"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5h10q3 0 4 5l1 7c0 3-2 4-4 2l-3-3H9l-3 3c-2 2-4 1-4-2l1-7q1-5 4-5ZM6 10.5h5M8.5 8v5M15 11h.3M18 9h.3"/></svg>Игры</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="topNav"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v6c0 8-12 8-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10"/></svg>Рейтинг</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
 <section id="profile">
+<div class="row userstrip"><span id="greet">Мой профиль</span><small id="online"></small></div>
 <div class="vault"><small>ОСНОВНОЙ БАЛАНС</small><strong id="personalBalance">—</strong>
-<button id="toWallet">Кошелёк ↗</button></div>
+<div class="cashbuttons"><button id="depositHome">＋ Пополнить</button><button id="toWallet">↗ Вывести</button></div>
+<button id="past">История ставок <span>›</span></button></div>
+<div id="pastList" class="panel" hidden></div>
 <button id="resume" hidden></button>
-<button id="enter"><span>Игровой зал<small>5 игр</small></span><span>→</span></button>
-<div class="panel ledger"><div class="row"><h2>Статистика</h2><small id="roundCount"></small></div>
+<div class="row sectionHead"><h2>Популярные игры</h2><button id="enter">Все игры ↗</button></div>
+<div id="featured"></div>
+<div class="row sectionHead"><h2>Моя статистика</h2><button id="openTop">Топ игроков ↗</button></div>
+<div class="periods"><article id="dayCard"><small>Сегодня</small></article><article id="weekCard"><small>За 7 дней</small></article></div>
+<details class="ledger"><summary>Все результаты <small id="roundCount"></small></summary>
 <div class="row"><span>Проиграно за 7 дней</span><b id="week">—</b></div>
 <div class="row"><span>Проиграно за всё время</span><b id="losses">—</b></div>
-<div class="row"><span>Итог с выигрышами</span><b id="net">—</b></div>
-<small>Проигрыш — часть ставки, которую не вернула игра. Итог — все выплаты минус ставки. Учитываются завершённые раунды на основном балансе из истории WINVEX.</small></div>
+<div class="row"><span>С учётом выигрышей</span><b id="net">—</b></div>
+<small>Итог — выплаты минус ставки. Победа — выплата выше ставки. Учтены завершённые раунды на основном балансе. Сегодня с 00:00 по времени Казахстана. Суммы на главной округлены.</small></details>
+</section>
+<section id="ranking" hidden>
+<h2>Топ игроков</h2>
+<div class="tabs"><button id="best">Выигрыш</button><button id="wins">Победы</button></div>
+<div class="tabs"><button id="day">24 часа</button><button id="weekTop">7 дней</button><button id="month">30 дней</button></div>
+<p id="rankHint"></p><div id="rankList"></div>
 </section>
 <section id="catalog" hidden><div class="row"><h2>Игровой зал</h2><small>05 / WINVEX</small></div>
 <div id="covers"></div><small id="playing"></small></section>
@@ -357,8 +419,9 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 <p id="testNote" hidden>Тестовые FC без вывода.</p>
 <div class="tabs" hidden><button id="crash"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19 10 12 14 15 21 5M14 5h7v7"/></svg>Краш</button><button id="mines"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9 7 3h10l5 6-10 12ZM2 9h20M7 3l5 18 5-18M8.7 9 12 3l3.3 6"/></svg>Мины</button></div>
 <div id="instant" hidden><canvas id="arena" width="720" height="540"></canvas>
+<div id="riskLevels" class="tabs" hidden><button id="lowRisk">Низкий</button><button id="mediumRisk">Средний</button><button id="highRisk">Высокий</button></div>
 <div id="pick" hidden><div class="controls"><button id="low"></button><button id="high"></button></div>
-<label class="row">Шанс <b id="chanceOut"></b></label><input id="chance" aria-label="Шанс" type="range" min="5" max="55" value="50"></div></div>
+<label class="row">Шанс <b id="chanceOut"></b></label><input id="chance" aria-label="Шанс" type="range" min="1" max="59" value="50"><div id="rangeTrack"><i></i></div><div class="row"><small>000000</small><b id="rangeText"></b><small>999999</small></div></div></div>
 <div id="space"><div id="streaks" aria-hidden="true"></div>
 <svg viewBox="0 0 360 270" preserveAspectRatio="none" aria-hidden="true">
 <defs>
@@ -382,7 +445,8 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 <circle cx="364" cy="420" r="238" fill="url(#planet)"/>
 <circle cx="364" cy="420" r="241" stroke="#fff" stroke-opacity=".12" fill="none"/>
 <ellipse cx="300" cy="190" rx="60" ry="12" fill="url(#flare)" transform="rotate(-14 300 190)"/>
-<path id="tail" fill="none" stroke="url(#trail)" stroke-width="2.3"/>
+<defs><linearGradient id="orbitColor" x2="0" y2="1"><stop stop-color="#75bfff" stop-opacity=".32"/><stop offset="1" stop-color="#326aff" stop-opacity="0"/></linearGradient></defs>
+<path id="orbitFill" fill="url(#orbitColor)"/><path id="tail" fill="none" stroke="url(#trail)" stroke-width="2.3"/>
 <g id="ship" transform="translate(245 115) rotate(40)">
 <g transform="scale(.89 1.04)">
 <g id="flame"><ellipse cy="38" rx="23" ry="44" fill="url(#flare)"/><path d="M-7 23Q-6 42 0 78Q6 42 7 23Z" fill="url(#jet)"/><path d="M-4 25L0 56L4 25Z" fill="white"/></g>
@@ -396,8 +460,9 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 <path d="M0-1L-2 23L0 32L2 23Z" fill="#454649"/>
 </g></g>
 </svg>
-<div id="caption">ПЕРЕД СТАРТОМ</div><div id="factor">1.00×</div>
+<div id="flightBadge"></div><div id="caption">ПЕРЕД СТАРТОМ</div><div id="factor">1.00×</div>
 </div>
+<label id="autoLine" class="row" hidden>Автовывод, ×<input id="autoX" inputmode="decimal" placeholder="Вручную" maxlength="5"></label>
 <div id="board" hidden></div><div id="recent" aria-label="Последние раунды в этой сессии"></div>
 <div class="panel">
 <div class="row"><label for="stake">Ставка, FC</label><strong id="gain"></strong></div>
@@ -442,7 +507,7 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 <form id="riskConfig"></form>
 </div>
 <div id="ratePanel" hidden></div>
-<form id="lookup" class="controls"><input type="search" id="query" placeholder="@username, ID или ссылка" maxlength="64"><button>Найти</button></form>
+<form id="lookup" class="controls"><input type="search" id="query" placeholder="@username, ID или номер раунда" maxlength="64"><button>Найти</button></form>
 <div id="records"></div><div class="controls" id="pager"><button id="back">Назад</button><button id="next">Далее</button></div>
 </section>
 </div>
@@ -458,7 +523,7 @@ if(tg?.isVersionAtLeast?.('7.10'))tg.setBottomBarColor?.('#111214')
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 $('intro').addEventListener?.('animationend',e=>{if(e.animationName==='exit')$('intro').hidden=true})
 let state, mode='crash', page='home', busy=false, received=0, polling=false
-let flight=0,crashedUntil=0,lockUntil=0,section='players',offset=0,renderedBoard=''
+let crashedUntil=0,lockUntil=0,section='players',offset=0,renderedBoard=''
 const money=n=>(Math.round(n*1e6)/1e6).toFixed(6).replace(/\.?0+$/,'')
 let testMode=false
 const balance=()=>Number(testMode?state.testScore:state.score)
@@ -470,12 +535,13 @@ function tab(name){
   page=name
   $('play').hidden=name!=='round'
   if(name==='home')loadStats()
+  if(name==='topNav')ranking()
   if(name==='games')catalog()
   if(name!=='round')$('verdict').hidden=true
   if(name==='round')tg?.BackButton?.show?.()
   else tg?.BackButton?.hide?.()
   if(state)draw()
-  for(const [key,value] of Object.entries({home:'profile',games:'catalog',wallet:'funds',admin:'stats'})){
+  for(const [key,value] of Object.entries({home:'profile',topNav:'ranking',games:'catalog',wallet:'funds',admin:'stats'})){
     $(key).classList.toggle('on',key===name||(key==='games'&&name==='round'))
     $(value).hidden=key!==name
   }
@@ -543,16 +609,12 @@ async function api(action='view',cell,extra={}){
     const now=performance.now()
     if(next.game?.kind==='crash'){
       crashedUntil=0
-      const candidate=now-next.game.elapsed-Math.min(350,(now-sent)/2)
-      flight=previous?.kind==='crash'?Math.min(flight,candidate):candidate
     }
     if(previous&&!next.game)lockUntil=now+500
-    if((previous?.kind==='crash'||action==='crash')&&!next.game&&next.lastRound?.lost){
+    if(previous?.kind==='crash'&&!next.game&&next.lastRound?.lost){
       crashedUntil=now+1600
-      lockUntil=now+700
-      $('space').classList.add('burst')
-      if(!reducedMotion&&page==='round'&&$('space').animate){
-        $('space').animate([{transform:'translateX(-2px)'},{transform:'translateX(3px)'},{transform:'translateX(-1px)'},{transform:'none'}],{duration:245})
+      if(previous.flightId&&live?.id===previous.flightId){
+        live={...live,phase:'ended',x:next.lastRound.x}
       }
     }
     const settled=next.lastRound?.id&&next.lastRound.id!==state?.lastRound?.id&&state
@@ -567,7 +629,7 @@ async function api(action='view',cell,extra={}){
       tone(420+30*next.game.opened.length,125)
       tg?.HapticFeedback?.selectionChanged?.()
     }
-    if(action==='crash'&&next.game)tone(100,420,0,360)
+    if(previous?.waiting&&next.game&&!next.game.waiting)tone(100,420,0,360)
     if(page==='home'&&(!statsLoaded||settled))loadStats()
   }catch(e){
     $('notice').textContent=e.message
@@ -582,7 +644,7 @@ function maxStake(){
   if(testMode&&mode==='crash'&&state.testCrashMax!=null)return state.testCrashMax
   if(quick()&&!testMode&&state.limits?.quick){
     const {stake,payout}=state.limits.quick
-    const peak=mode==='plinko'?1010:mode==='darts'?500:Math.floor(6000/Number($('chance').value))
+    const peak=mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/Number($('chance').value))
     return Math.min(balance(),stake/1e6,Math.floor(payout*100/peak)/1e6)
   }
   return Math.min(balance(),testMode||!state.limits?Infinity:state.limits[mode].stake/1e6)
@@ -675,8 +737,8 @@ function drawOdds(){
   const g=state.game,note=$('odds')
   if(mode==='crash'){
     note.hidden=false
-    note.textContent=testMode&&(g?.scenario&&g.scenario!=='normal'||!g&&state.scenarios?.crash)
-      ?'Тестовый сценарий':'Возможен мгновенный краш.'+(testMode?' Автовыплата на 10×.':'')
+    note.textContent='Общий полёт · возможен мгновенный краш.'
+    liveControls()
     return
   }
   const factor=g?g.nextPick:state.firstPicks?.[Number($('mineChoice').value)-1]
@@ -715,12 +777,14 @@ $('refreshCash').onclick=refreshTreasury
 function draw(){
   $('app').hidden=false
   const g=state.game, flying=mode==='crash'
-  $('personalBalance').textContent=state.score+' FC'
+  $('personalBalance').textContent=whole(state.score)
+  $('greet').textContent=state.username?'@'+state.username:'Мой профиль'
   $('resume').hidden=!g
   $('resume').textContent=g?'Продолжить · '+titles[g.kind]:''
   if(page==='round')$('play').dataset.game=mode
   $('instant').hidden=!quick()
   $('pick').hidden=mode!=='number'
+  $('riskLevels').hidden=mode!=='plinko'
   $('gameTitle').textContent=titles[mode]
   const testing=testMode&&page==='round'
   $('score').textContent=testing?'Тест · '+state.testScore+' FC':(state.demo?'Демо · ':state.admin?'Личный · ':'')+state.score+' FC'
@@ -730,9 +794,9 @@ function draw(){
   $('realBank').disabled=$('practiceBank').disabled=!!g||animating
   $('testNote').hidden=!testMode
   if(testMode){
-    const choice=g?.scenario||state.scenarios?.[mode]||'normal'
+    const choice=mode==='crash'?'normal':g?.scenario||state.scenarios?.[mode]||'normal'
     const terms={safe:'Первая клетка безопасна',bomb:'Первая клетка — мина','120':'Краш на 1,20×','200':'Краш на 2×','500':'Краш на 5×'}
-    const chance=quick()?null:g?g.luck:state.luck
+    const chance=mode!=='mines'?null:g?g.luck:state.luck
     const hint=chance!=null?'Удача '+chance+'% · '+(mode==='mines'?'бонус защищает первый ход. ':'бонус гарантирует рост до 2×. '):''
     $('testNote').textContent=(terms[choice]?'Тестовый сценарий · '+terms[choice]+'. ':hint)+'Тестовые FC без вывода.'
   }
@@ -747,6 +811,7 @@ function draw(){
     setInterval(refreshTreasury,15000)
     document.addEventListener('visibilitychange',refreshTreasury)
   }
+  $('autoLine').hidden=!flying
   $('space').hidden=!flying
   $('board').hidden=mode!=='mines'
   for(const k of ['crash','mines']){
@@ -763,9 +828,9 @@ function draw(){
   $('gain').textContent=flying?'До '+((g?.ceiling||1000)/100)+'×':g?.opened.length?'≈ '+(g.payout/g.stake).toFixed(3)+'×':'Поле 5×5'
   $('action').disabled=g?!flying&&!g.opened.length:state.banned||(testMode&&balance()<=0)
   $('action').textContent=!g?(state.banned?'Ставки заблокированы':balance()>0?(testMode?'Тестовая ставка':'Сделать ставку'):testMode?'Нет тестовых FC':'Открыть кошелёк'):$('action').disabled?'Откройте клетку':'Забрать '+money(g.payout)+' FC'
-  $('rules').textContent=flying?'Коэффициент фиксируется, когда сервер получает запрос.':'Открывайте кристаллы или заберите выигрыш. Мина завершает раунд.'
+  $('rules').textContent=flying?'Ручной вывод по времени получения запроса сервером. Для точной цели задай автовывод до ставки. При равенстве с крашем ставка проигрывает.':'Открывайте кристаллы или заберите выигрыш. Мина завершает раунд.'
   drawOdds()
-  $('result').textContent=!g&&!animating&&currentResult()?state.result:''
+  $('result').textContent=!g&&!animating&&currentResult()&&(mode!=='plinko'||state.lastRound.risk===plinkoRisk)?state.result:''
   const end=!g&&mode==='mines'?currentResult():null
   const boardKey=JSON.stringify([mode,!!g,g?.size,g?.opened,end?.id])
   if(mode==='mines'&&boardKey!==renderedBoard){
@@ -832,40 +897,115 @@ function draw(){
     $('history').append(row)
   }
 }
+let live=null,liveAt=0,fetchingFlight=false,nextFlightPoll=0,blastId=0
+const autoValue=()=>{
+  const raw=$('autoX').value.trim().replace(',','.')
+  return !raw?null:/^\d{1,2}(\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):0
+}
+function liveControls(){
+  if(mode!=='crash'||page!=='round'||!state)return
+  const g=state.game,btn=$('action'),fresh=live&&performance.now()-liveAt<1800
+  $('autoX').disabled=!!g
+  if(g){
+    if(g.waiting||live?.phase==='ended'&&g.flightId===live.id||performance.now()-received>1800){
+      btn.disabled=true
+      btn.textContent=g.waiting?'Ставка принята · ждём старт':'Проверяем результат…'
+    }
+    return
+  }
+  if(!fresh||live.phase!=='boarding'||state.lastFlight===live.id){
+    btn.disabled=true
+    btn.textContent=!fresh?'Подключение…':live.phase==='boarding'?'Ставка принята':'Следующий полёт скоро'
+  }
+}
+async function pollFlight(){
+  if(document.hidden||mode!=='crash'||page!=='round'||fetchingFlight||performance.now()<nextFlightPoll)return
+  fetchingFlight=true
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),3500)
+  try{
+    const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth:tg?.initData||'',action:'flight'}),signal:ctrl.signal})
+    if(!res.ok)throw Error()
+    const r=await res.json()
+    if(!r.phase||live&&(r.now<live.now||r.id===live.id&&live.phase==='ended'&&r.phase!=='ended'))return
+    const changed=live?.phase!==r.phase||live?.id!==r.id||performance.now()-liveAt>1800
+    live=r
+    liveAt=performance.now()
+    if(page==='round'&&mode==='crash'){
+      if(changed)draw()
+      liveControls()
+      if(r.phase==='ended'&&state.game?.flightId===r.id&&!busy)api()
+    }
+  }catch{liveControls()}
+  finally{
+    clearTimeout(timer)
+    fetchingFlight=false
+    nextFlightPoll=performance.now()+(live?.phase==='flying'?110:380)
+  }
+}
+function crashBurst(id){
+  if(blastId===id)return
+  blastId=id
+  tone(150,260,0,36)
+  const el=$('space')
+  if(reducedMotion||!el.animate)return
+  el.animate([{transform:'translateX(-2px)'},{transform:'translateX(3px)'},{transform:'none'}],{duration:220})
+  for(let i=0;i<20;i++){
+    const spark=make('i','fragment')
+    spark.style.left=el.style.getPropertyValue('--impact-x')||'50%'
+    spark.style.top=el.style.getPropertyValue('--impact-y')||'50%'
+    el.append(spark)
+    const d=32+i%6*12,a=i*2.4
+    const fx=spark.animate([{transform:'scale(1.3)'},{transform:'translate('+Math.cos(a)*d+'px,'+(Math.sin(a)*d+18)+'px) scale(.1)',opacity:0}],{duration:450+i*13,easing:'ease-out'})
+    fx.onfinish=()=>spark.remove()
+  }
+}
 function animate(t){
   if(mode==='crash'&&page==='round'&&!document.hidden){
-    const g=state?.game, active=g?.kind==='crash'
-    const burst=!active&&t<crashedUntil
-    $('space').classList.toggle('burst',burst)
-    $('space').classList.toggle('flying',active)
-    const elapsed=active?Math.max(0,Math.min(t,received+1500)-flight):0
-    const x=active?Math.min(g.ceiling||1000,100+Math.floor(elapsed/100)):burst?state.lastRound.x:100
-    const a=active?1-Math.exp(-elapsed/4400):0
-    const p=active ? .14+.71*a : .74
-    const y=222-201*p*p+(reducedMotion?0:Math.sin(t/430)*3+Math.sin(t/900)*2)
-    const left=18+310*p+(reducedMotion?0:Math.cos(t/710)*3)
-    const angle=active?62-30*a+(reducedMotion?0:Math.cos(t/450)*3):40
-    if(!reducedMotion)$('sky').setAttribute('transform','translate('+(-((t/35+elapsed/8)%97))+' '+((t/60+elapsed/13)%78)+')')
-    if(active){
+    const g=state?.game
+    const personal=g?.kind==='crash'
+    const legacy=personal&&!g.flightId
+    const shared=legacy?null:live
+    const stale=legacy?t-received>1800:!shared||t-liveAt>1800
+    const ended=shared?.phase==='ended'
+    const burst=ended&&!shared.capped||!shared&&t<crashedUntil
+    const active=legacy||shared?.phase==='flying'
+    const boarding=shared?.phase==='boarding'
+    const remaining=boarding?Math.max(0,shared.start-shared.now-(t-liveAt)):0
+    // Interpolate only visual motion. Never extrapolate the payout multiplier.
+    const x=legacy?g.x:shared?.x??(personal?g.x:burst?state.lastRound?.x:100)
+    const elapsed=active?Math.max(0,(legacy?g.elapsed:shared.now-shared.start)+Math.min(320,Math.max(0,t-(legacy?received:liveAt)))):0
+    const a=1-Math.exp(-elapsed/4700)
+    const p=active ? .12+.73*a : boarding ? .12 : .74
+    const y=216-185*p*p+(reducedMotion?0:Math.sin(t/430)*3)
+    const left=23+307*p+(reducedMotion?0:Math.cos(t/600)*2)
+    const angle=active?64-33*a:boarding?63:40
+    if(burst)crashBurst(shared?.id||state.lastRound?.id)
+    $('space').classList.toggle('burst',!!burst)
+    $('space').classList.toggle('flying',!!active)
+    if(!reducedMotion)$('sky').setAttribute('transform','translate('+(-((t/50+elapsed/9)%97))+' '+((t/70+elapsed/11)%78)+')')
+    if(!burst){
       $('space').style.setProperty('--impact-x',left/3.6+'%')
       $('space').style.setProperty('--impact-y',y/2.7+'%')
     }
-    $('ship').setAttribute('transform','translate('+left+' '+y+') rotate('+angle+') scale(.87)')
-    if(active&&!reducedMotion){
-      $('space').style.setProperty('--speed',Math.max(.24,1.1-a*.83)+'s')
-    }
+    $('ship').setAttribute('transform','translate('+left+' '+y+') rotate('+angle+') scale(.78)')
     $('tail').setAttribute('d','M-8 250 Q'+(left*.64)+' 234 '+left+' '+y)
-    const label=(x/100).toFixed(2)+'×'
+    $('orbitFill').setAttribute('d','M-8 250 Q'+(left*.64)+' 234 '+left+' '+y+' V270 H-8 Z')
+    $('orbitFill').style.opacity=active?'1':'0'
+    const label=boarding&&!stale?(remaining/1000).toFixed(1)+' с':!shared&&!legacy?'—':(x/100).toFixed(2)+'×'
+    const caption=stale?'ПРОВЕРЯЕМ СВЯЗЬ':boarding?'ДО СТАРТА':ended?shared.capped?'ФИНИШ':'КРАШ':'В ПОЛЁТЕ'
     if($('factor').textContent!==label)$('factor').textContent=label
-    if(!active){
-      const caption=burst?'КРАШ':'ПЕРЕД СТАРТОМ'
-      if($('caption').textContent!==caption)$('caption').textContent=caption
-    }
-    if(active){
-      const caption=t-received>1500?'ПРОВЕРЯЕМ СВЯЗЬ':'В ПОЛЁТЕ'
-      if($('caption').textContent!==caption)$('caption').textContent=caption
-      const text='Забрать '+money(Math.floor(Math.round(g.stake*1e6)*x/100)/1e6)+' FC'
+    if($('caption').textContent!==caption)$('caption').textContent=caption
+    $('flightBadge').textContent=shared?'● LIVE  #'+shared.id:''
+    if(personal&&active&&!g.waiting&&!stale&&t-received<1800){
+      const closing=!legacy&&(shared.id!==g.flightId||x>=g.ceiling)
+      if(closing)$('action').disabled=true
+      const amount=Number(BigInt(Math.round(g.stake*1e6))*BigInt(x)/100n)/1e6
+      const text=closing?'Проверяем выплату…':'Забрать '+money(amount)+' FC'
       if($('action').textContent!==text)$('action').textContent=text
+    }
+    if(stale||boarding&&remaining<=0||personal&&t-received>1800){
+      $('action').disabled=true
+      $('action').textContent=stale?'Проверяем связь…':'Ждём сервер…'
     }
   }
   requestAnimationFrame(animate)
@@ -1042,7 +1182,7 @@ function showRates(rows,luck,quickRate){
     line.append(slider,value)
     const save=make('button','','Сохранить удачу')
     save.onclick=()=>api('setLuck',undefined,{enabled,chance:Number(slider.value),revision:luck.revision})
-    box.append(head,line,make('p','','Шанс бонуса для всех игроков в Минах и Краше. В Минах первая клетка безопасна, в Краше можно дойти до 2×. Без бонуса действуют обычные правила. Разовый сценарий имеет приоритет.'),save)
+    box.append(head,line,make('p','','Шанс безопасной первой клетки в тестовых Минах. В общем Краше один исход для всех. Без бонуса действуют обычные правила. Разовый сценарий имеет приоритет.'),save)
     panel.append(box)
   }
   const info=make('p','','RTP Краша и Мин для всех игроков. В трёх быстрых играх RTP фиксирован около '+quickRate+'%. Изменения действуют только на новые ставки. Процент означает среднюю долю возврата на длинной дистанции.')
@@ -1114,7 +1254,35 @@ function showAdmin(data){
       info.textContent=(r.kind.startsWith('test:')?'Тест · ':'')+(r.kind.endsWith('mines')?'Мины ('+r.mines+')':titles[r.kind.replace('test:','')])+' · '+money(r.stake/1e6)+' FC'
       const result=document.createElement('small')
       result.textContent=r.payout===null?'В игре':r.payout===0?'Проигрыш':'Выплата '+money(r.payout/1e6)+' FC · '+r.multiplier/100+'×'
-      item.append(result)
+      const inspect=make('button','','Журнал раунда')
+      const log=make('pre')
+      log.hidden=true
+      inspect.onclick=async()=>{
+        if(!log.hidden){log.hidden=true;return}
+        log.hidden=false
+        log.textContent='Загрузка…'
+        try{
+          const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'audit',bet:r.id,auth:tg?.initData||''})})
+          const record=await response.json()
+          if(!record.events)throw Error()
+          const lines=['ID '+r.id]
+          for(const e of record.events){
+            const d=e.detail
+            lines.push(new Date(e.at).toISOString()+' · '+d.action,
+              'Баланс '+money(d.before/1e6)+' → '+money(d.after/1e6)+' FC')
+            if(d.cell!=null)lines.push('Клетка '+(d.cell+1))
+            if(d.flight)lines.push('Полёт #'+d.flight)
+            if(d.payout!=null)lines.push('Выплата '+money(d.payout/1e6)+' FC')
+          }
+          if(!record.events.length)lines.push('Старый раунд. Сохранены только итоговые данные.')
+          log.textContent=lines.join('\n')
+          const file=make('a','','Скачать JSON')
+          file.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}))
+          file.download='WINVEX-'+r.id+'.json'
+          log.append(document.createElement('br'),file)
+        }catch{log.textContent='Не удалось открыть журнал.'}
+      }
+      item.append(result,inspect,log)
     }else{
       const head=make('button','person'),who=make('div'),amounts=make('div','amounts')
       if(r.banned)detail.textContent+=' · Бан'
@@ -1151,7 +1319,7 @@ function showAdmin(data){
         make('h3','','Сценарии игр'),make('small','','Только следующий тестовый раунд. Игрок увидит условие до ставки.'))
       for(const [kind,label,selected,choices] of [
         ['mines','Мины',r.mineMode,[['normal','Случайно'],['safe','Кристалл'],['bomb','Мина']]],
-        ['crash','Краш',r.crashMode,[['normal','Случайно'],['120','1,2×'],['200','2×'],['500','5×']]]
+
       ]){
         const line=make('div','choices')
         for(const [choice,caption] of choices){
@@ -1201,7 +1369,7 @@ for(const id of ['realBank','practiceBank'])$(id).onclick=()=>{
   if(!state||state.game||busy||animating)return
   testMode=id==='practiceBank'
   showRecent()
-  if(quick())paint(mode,mode==='darts'?null:currentResult(),1)
+  if(quick())paint(mode,mode==='number'?currentResult():null,1)
   $('stake').value='1'
   draw()
 }
@@ -1212,6 +1380,11 @@ $('action').onclick=()=>{
   if(!state||busy)return
   if(page!=='round'||animating)return
   if(state.game)return api('cash')
+  if(mode==='crash'){
+    if(!live||live.phase!=='boarding'||performance.now()-liveAt>1800)return
+    const auto=autoValue()
+    if(auto!=null&&(auto<101||auto>1000)){$('result').textContent='Введите число от 1,01 до 10 или оставьте поле пустым.';return}
+  }
   if(performance.now()<lockUntil)return
   if(balance()<=0){if(!testMode)tab('wallet');return}
   const stake=$('stake').value.trim()
@@ -1223,7 +1396,7 @@ $('action').onclick=()=>{
     limitsPreview()
     if($('action').disabled||!minePreview?.steps)return
   }
-  api(mode,undefined,{stake,mineSteps:mode==='mines'&&!testMode?minePreview.steps:undefined,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,termsId:state.terms?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
+  api(mode,undefined,{stake,risk:plinkoRisk,autoX:mode==='crash'?autoValue():null,flightId:live?.id,mineSteps:mode==='mines'&&!testMode?minePreview.steps:undefined,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,termsId:state.terms?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
 }
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{
@@ -1298,15 +1471,86 @@ const mineArt='<svg class="mine" viewBox="0 0 44 44" aria-hidden="true"><path st
 const titles={mines:'Мины',crash:'Краш',plinko:'Плинко',darts:'Дартс',number:'Больше или меньше',quick:'Плинко, Дартс и Больше или меньше'}
 let statsLoaded=false,statsRequest=0,side='low',animating=false,verdictTimer
 const quick=()=>['plinko','darts','number'].includes(mode)
+const whole=n=>Math.round(Number(n)).toLocaleString('ru-RU')+' FC'
+function statTile(id,title,d){
+  const tile=$(id),pct=d.rounds?Math.round(d.wins*100/d.rounds):0
+  tile.className=d.net<0?'minus':d.net>0?'plus':''
+  const bar=make('div','meter')
+  bar.style.setProperty('--wins',pct+'%')
+  if(!d.rounds)bar.style.background='#414148'
+  tile.replaceChildren(make('small','',title),make('strong','',(d.net>=500000?'+':'')+whole(d.net/1e6)),make('small','','Игр '+d.rounds+' · Побед '+pct+'%'),bar)
+}
+function features(rows){
+  const box=$('featured')
+  const list=rows.length?rows:[{kind:'mines'},{kind:'crash'},{kind:'plinko'}]
+  const key=list.map(r=>r.kind+r.rounds).join(',')
+  if(box.dataset.key===key)return
+  box.dataset.key=key
+  box.replaceChildren()
+  for(const r of list){
+    if(!Object.hasOwn(titles,r.kind))continue
+    const btn=make('button','feature'),c=make('canvas')
+    c.width=500;c.height=r.kind==='number'?220:560
+    artwork(c,r.kind,({mines:155,crash:214,plinko:281,darts:12,number:186})[r.kind])
+    const copy=make('span')
+    copy.append(make('small','',r.rounds?'За 7 дней · '+r.rounds+' игр':'WINVEX'),make('b','',titles[r.kind]),make('em','','Играть →'))
+    btn.append(c,copy)
+    btn.onclick=()=>state.game&&state.game.kind!==r.kind?tab('games'):launch(r.kind)
+    box.append(btn)
+  }
+}
+let period='week',metric='best',leaderRequest=0
+async function ranking(){
+  const id=++leaderRequest
+  for(const k of ['day','week','month'])$(k==='week'?'weekTop':k).classList.toggle('on',period===k)
+  for(const k of ['best','wins'])$(k).classList.toggle('on',k===metric)
+  $('rankHint').textContent=metric==='best'?'Крупнейший выигрыш за одну игру за вычетом ставки':'Количество раундов с выплатой выше ставки'
+  const box=$('rankList')
+  box.textContent='Загрузка…'
+  try{
+    const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'leaders',period,metric,auth:tg?.initData||''})})
+    const {rows}=await res.json()
+    if(id!==leaderRequest)return
+    box.textContent=rows.length?'':'За этот период побед пока нет.'
+    rows.forEach((r,i)=>{
+      const row=make('div','rankRow'+(r.me?' mine':''))
+      row.append(make('b','',String(i+1).padStart(2,'0')),make('span','',r.me?'Вы':r.name),make('strong','',metric==='wins'?String(r.value):whole(r.value/1e6)))
+      box.append(row)
+    })
+  }catch{if(id===leaderRequest)box.textContent='Не удалось загрузить рейтинг.'}
+}
+for(const k of ['day','week','month'])$(k==='week'?'weekTop':k).onclick=()=>{period=k;ranking()}
+for(const k of ['best','wins'])$(k).onclick=()=>{metric=k;ranking()}
+$('openTop').onclick=$('topNav').onclick=()=>tab('topNav')
+$('past').onclick=()=>{$('pastList').hidden=!$('pastList').hidden}
+$('depositHome').onclick=()=>{tab('wallet');$('pay').scrollIntoView({block:'center'})}
+async function presence(){
+  if(!state||document.hidden||state.demo)return
+  try{
+    const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'presence',auth:tg?.initData||''})})
+    const data=await res.json()
+    if(Number.isInteger(data.online))$('online').textContent='● Онлайн · '+data.online
+  }catch{$('online').textContent=''}
+}
 async function loadStats(){
   const n=++statsRequest
   statsLoaded=true
   try{
     const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'personal',auth:tg?.initData||''})})
-    const {stats}=await res.json()
+    const {stats,today,seven,popular,history}=await res.json()
     if(n!==statsRequest)return
+    statTile('dayCard','Сегодня',today)
+    statTile('weekCard','За 7 дней',seven)
+    features(popular)
+    const box=$('pastList')
+    box.textContent=history.length?'Последние 20 раундов':'Завершённых ставок пока нет.'
+    for(const b of history){
+      const line=make('div','row')
+      line.append(make('span','',titles[b.kind]+' · '+new Date(b.started).toLocaleDateString('ru')),make('b','',whole(b.stake/1e6)+' → '+whole(b.payout/1e6)))
+      box.append(line)
+    }
     $('roundCount').textContent='Раундов · '+stats.rounds
-    for(const k of ['week','losses','net'])$(k).textContent=(k==='net'&&stats.net>0?'+':'')+money(stats[k]/1e6)+' FC'
+    for(const k of ['week','losses','net'])$(k).textContent=(k==='net'&&stats.net>=500000?'+':'')+whole(stats[k]/1e6)
   }catch{$('roundCount').textContent='Нет данных'}
 }
 function launch(kind){
@@ -1315,7 +1559,7 @@ function launch(kind){
   mode=state.game?.kind||kind
   if(!state.game)testMode=!(quick()?state.limits?.quick:state.limits?.[kind])?.enabled&&state.testScore!==undefined
   showRecent()
-  if(quick())paint(mode,mode==='darts'?null:currentResult(),1)
+  if(quick())paint(mode,mode==='number'?currentResult():null,1)
   if(mode==='crash'&&!$('streaks').childElementCount){
     for(let i=0;i<24;i++){
       const star=make('i')
@@ -1324,6 +1568,7 @@ function launch(kind){
     }
   }
   tab('round')
+  if(mode==='crash'){nextFlightPoll=0;pollFlight()}
 }
 function leave(){
   if(page==='round')tab('games')
@@ -1331,7 +1576,7 @@ function leave(){
 tg?.BackButton?.onClick?.(leave)
 $('enter').onclick=()=>tab('games')
 $('resume').onclick=()=>launch(state.game?.kind||'crash')
-$('toWallet').onclick=()=>tab('wallet')
+$('toWallet').onclick=()=>{tab('wallet');$('withdrawPanel').scrollIntoView({block:'center'})}
 $('leave').onclick=leave
 $('chance').oninput=()=>quickOdds()
 for(const k of ['low','high'])$(k).onclick=()=>{side=k;quickOdds()}
@@ -1339,13 +1584,31 @@ function currentResult(){
   const last=state.lastRound
   return last?.kind===mode&&!!last.test===testMode?last:null
 }
+let plinkoRisk='low'
+const selectedBoard=()=>state?.boards?.[plinkoRisk]||[170,125,105,45,30,45,105,125,170]
+for(const level of ['low','medium','high'])$(level+'Risk').onclick=()=>{
+  if(animating||busy)return
+  plinkoRisk=level
+  paint('plinko',null,1)
+  quickOdds()
+  $('result').textContent=''
+}
 function quickOdds(){
   const chance=Number($('chance').value)
-  const peak=mode==='plinko'?1010:mode==='darts'?500:Math.floor(6000/chance)
+  const peak=mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/chance)
   const rule=state.limits?.quick, paused=!testMode&&!rule?.enabled
   const maxPay=Math.floor(Math.round(wager()*1e6)*peak/100)
   const exceeds=!testMode&&rule&&(maxPay>rule.payout||wager()>rule.stake/1e6)
   $('chanceOut').textContent=chance+'%'
+  if(mode==='number'){
+    $('rangeTrack').style.setProperty('--chance',chance+'%')
+    $('rangeTrack').classList.toggle('reverse',side==='high')
+    $('rangeText').textContent=side==='low'?'000000 – '+String(chance*10000-1).padStart(6,'0'):String(1000000-chance*10000).padStart(6,'0')+' – 999999'
+  }
+  if(mode==='plinko')for(const level of ['low','medium','high']){
+    $(level+'Risk').classList.toggle('on',level===plinkoRisk)
+    $(level+'Risk').disabled=animating
+  }
   $('low').textContent='Меньше '+chance*10000
   $('high').textContent='Больше '+(999999-chance*10000)
   for(const k of ['low','high','chance']){
@@ -1355,7 +1618,7 @@ function quickOdds(){
   $('gain').textContent=(mode==='number'?'':'До ')+peak/100+'×'
   $('rules').textContent=mode==='number'?'Выпадает одно число от 000000 до 999999. Выберите сторону до ставки.':mode==='plinko'?'На каждом штифте шар с равным шансом отскакивает влево или вправо. Выплата зависит от корзины.':'Белое кольцо отмечает попадание. Бросок случайный. От центра к краю — 5×, 2×, 0,5× и 0×.'
   $('odds').hidden=false
-  $('odds').textContent='Макс. выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
+  $('odds').textContent=(mode==='plinko'?'Шанс выплаты выше ставки · '+(plinkoRisk==='high'?'7,03':'28,91')+'% · ':'')+'Макс. выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
   $('riskNotice').hidden=testMode
   $('riskNotice').textContent=paused?'Основные ставки на паузе':exceeds?'Уменьшите ставку или измените шанс.':'Ставка до '+money(rule.stake/1e6)+' FC · выплата до '+money(rule.payout/1e6)+' FC'
   $('action').disabled=!!(state.banned||paused||animating||exceeds||(testMode&&!balance()))
@@ -1795,7 +2058,7 @@ function paint(kind,r,p){
       }
       ball(a,b,hit?5:3.2,hit?'#fff':'#ceadff')
     }
-    ;[10.1,3,.9,.25,.1,.25,.9,3,10.1].forEach((m,i)=>{
+    ;(state?.boards?.[r?.risk||plinkoRisk]||selectedBoard()).map(n=>n/100).forEach((m,i)=>{
       const hit=t===9&&point(8)===36+i*36
       const lift=hit?5:0
       const hue=270+Math.abs(4-i)*13
@@ -1804,7 +2067,7 @@ function paint(kind,r,p){
       if(x.roundRect)x.roundRect(19+i*36,239-lift,34,25,5)
       else x.rect(19+i*36,239-lift,34,25)
       x.fill()
-      label(m+'×',36+i*36,256-lift,hit?'#222':'white',m===10.1||m===.25?12:13)
+      label(m+'×',36+i*36,256-lift,hit?'#222':'white',String(m).length>=4?10:13)
     })
     function pos(t){
       if(t<1)return [180,9+21*t*t]
@@ -1876,7 +2139,10 @@ async function boot(){
     return
   }
   await api()
-  setInterval(()=>{if(!document.hidden&&state?.game?.kind==='crash'&&!busy)api()},350)
+  presence()
+  setInterval(presence,25000)
+  setInterval(pollFlight,110)
+  setInterval(()=>{if(!document.hidden&&state?.game?.kind==='crash'&&!busy)api()},250)
   setInterval(()=>{if(!document.hidden&&state?.game?.kind!=='crash'&&!busy&&!state?.pending?.auto)api()},5000)
   setInterval(()=>{if(!document.hidden&&state?.pending?.auto&&state.game?.kind!=='crash'&&!busy)api()},2000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)api()})

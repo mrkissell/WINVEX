@@ -798,3 +798,51 @@ test('owner funding preserves receipts, rejects stale, unauthorized and repeated
   assert.equal(s.funding.length,2)
   assert.deepEqual(s.receipts,[['430',12,'test']])
 })
+
+import {currentFlight,publicFlight,closeExpired} from './flights.js'
+import {overview,leaders} from './management.js'
+import {boards} from './games.js'
+test('all risk boards have 60 percent expected return',()=>{
+  for(const board of Object.values(boards))
+    assert.equal(board.reduce((sum,x,i)=>sum+x*[1,8,28,56,70,56,28,8,1][i],0),60*256)
+})
+test('shared crash stop, offline settlement, audit and rankings',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  const d1={prepare(sql){
+    const stmt=db.prepare(sql)
+    const bound=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})
+    return {bind:bound,...bound()}
+  },batch:qs=>{db.exec('BEGIN IMMEDIATE');try{const out=qs.map(q=>q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
+  await setupRates(d1)
+  await setupRisk(d1)
+
+
+  const now=Date.now()
+  await personalStats(d1,1,now)
+  const flight=await currentFlight(d1,now)
+  assert.deepEqual(await currentFlight(d1,now+1),flight)
+  flight.stop=127
+  assert.equal(publicFlight(flight,now).stop,undefined)
+  assert.equal(publicFlight(flight,flight.start+2699).x,126)
+  assert.equal(publicFlight(flight,flight.start+2700).phase,'ended')
+  for(const uid of [1,2,3]){
+    const s={score:0,practice:{score:10e6},version:0}
+    const data=JSON.stringify(s),ev={}
+    db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(uid,data)
+    const c={action:'crash',test:true,version:0,stake:'1',flightId:flight.id,autoX:[null,126,127,null][uid]}
+    assert.ok(play(s,c,now,ev,undefined,undefined,null,flight)?.waiting)
+    assert.ok(await save(d1,uid,{data},s,ev))
+  }
+  await closeExpired(d1,flight.start+3000)
+  await closeExpired(d1,flight.start+4000)
+  for(const {id,uid,payout} of db.prepare('SELECT * FROM winvex_bets').all()){
+    assert.equal(payout,uid===1?1260000:0)
+    assert.equal((await dashboard(d1,{action:'audit',bet:id},true)).events.length,2)
+  }
+  assert.equal(db.prepare('SELECT count(*) n FROM round_events').get().n,6)
+  db.prepare("INSERT INTO winvex_bets(id,uid,username,kind,stake,payout,started) VALUES('win',1,'tester','plinko',10,20,?)").run(now)
+  assert.equal((await overview(d1,1,now)).today.rounds,1)
+  assert.deepEqual((await leaders(d1,1,{period:'week'},now)).rows,[{me:true,name:'@tes•••',value:10}])
+})
