@@ -331,7 +331,7 @@ body:has(#play:not([hidden])) main{max-width:444px;height:100dvh;padding-top:cal
 <aside id="treasury" hidden>
 <div class="row"><div>Казна FoxCoin · <b id="cashTotal">—</b></div><button id="refreshCash">Обновить</button></div>
 <small id="cashTime" role="status"></small>
-<small id="cashNote" hidden>Поступления увеличивают казну, выплаты уменьшают её после перевода в FoxCoin. Ставки и заявки на вывод меняют только внутренние балансы.</small>
+<small id="cashNote" hidden>Пополнение кошелька увеличивает казну и личный баланс на одну сумму. Свободный резерв показан в разделе «Риски».</small>
 </aside>
 <p id="notice"></p>
 <div id="app" hidden>
@@ -484,7 +484,7 @@ async function api(action='view',cell,extra={}){
   if(busy||(poll&&polling))return
   if(poll)polling=true
   else busy=true
-  if(!poll)$('notice').textContent=''
+  if(!poll&&action!=='risk')$('notice').textContent=''
   const sent=performance.now()
   try{
     const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -500,6 +500,15 @@ async function api(action='view',cell,extra={}){
       if(next.limits&&state){state.limits=next.limits;draw()}
       if(next.rates&&state){state.rates=next.rates;draw()}
       throw Error(next.error)
+    }
+    if(action==='fundReserve'&&next.funded){
+      state.score=next.score
+      state.version=next.version
+      draw()
+      $('notice').textContent='Перенесено в резерв · '+extra.amount+' FC. Личный остаток · '+state.score+' FC.'
+      $('fundBox').hidden=true
+      busy=false
+      return api('risk')
     }
     if(action==='risk'||action==='setRisk'){
       if(pausing||next.risk.revision<(riskData?.revision||0))return
@@ -889,6 +898,29 @@ function riskSummary(r){
   const refresh=make('button','','Обновить расчёт')
   refresh.onclick=()=>api('risk')
   box.append(refresh)
+  if(state.uid===8716738710){
+    const panel=make('article')
+    panel.id='fundBox'
+    const input=make('input'),button=make('button','','В резерв')
+    input.placeholder='Сумма в FC'
+    input.inputMode='decimal'
+    input.setAttribute('aria-label','Сколько личных FC перенести в резерв')
+    const line=make('div','row')
+    button.style.flexShrink='0'
+    line.append(input,button)
+    const hint=make('small')
+    panel.append(make('b','','Пополнить резерв'),make('p','','Сумма спишется с вашего основного баланса. Общий баланс FoxCoin не изменится. Обратного перевода нет.'),line,hint)
+    button.onclick=()=>{
+      if(busy)return
+      const amount=input.value.trim().replace(',','.')
+      if(!/^\d{1,10}(?:\.\d{1,6})?$/.test(amount)||!(Number(amount)>0&&Number(amount)<=Number(state.score))){
+        hint.textContent='Доступно на личном балансе · '+state.score+' FC'
+        return
+      }
+      if(confirm('Безвозвратно перенести '+amount+' FC с вашего основного баланса в резерв WINVEX?'))api('fundReserve',undefined,{amount})
+    }
+    box.append(panel)
+  }
 }
 function showRisk(r){
   tab('admin')

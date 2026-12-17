@@ -1,3 +1,4 @@
+import {fundReserve} from '../funding.js'
 import {setupRisk,riskPanel,clientLimits,capacity,mineOffer} from '../risk.js'
 import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
@@ -57,6 +58,12 @@ export async function onRequestPost({request,env}){
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
     const adminAction=['admin','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
+    if(c.action==='fundReserve'){
+      if(uid!==OWNER)return reply({},403)
+      const result=await fundReserve(db,uid,parseStake(c.amount),c.version)
+      if(!result.ok)return reply(result)
+      return reply({funded:true,score:String(result.score/UNIT),version:result.version})
+    }
     if(c.action==='personal')return reply({stats:await personalStats(db,uid,Date.now())})
     if(['risk','setRisk','pauseAll'].includes(c.action))return reply(await riskPanel(db,c))
     if(c.action==='treasury')return reply({treasury:await readTreasury(db),now:Date.now()})

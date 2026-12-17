@@ -19,6 +19,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   t.mock.method(globalThis,'fetch',async()=>Response.json({status:'ok',data:[row,row,{...row,user_id:7,unique_id:'other'}]}))
   const send=(action,version=0,rate=60,extra={})=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,rate,limitRevision:2,stake:"10",mines:3,...extra})})})
   assert.equal((await send('admin')).status,403)
+  assert.equal((await send('fundReserve')).status,403)
   assert.equal((await send('grantTest')).status,403)
   assert.equal((await send('scenario')).status,403)
   assert.equal((await send('rates')).status,403)

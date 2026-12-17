@@ -46,7 +46,11 @@ export async function capacity(db){
 }
 // A stake releases its own amount from wallet obligations in the same transaction.
 export function mineOffer(snapshot,stake,mines,rate,requestedSteps){
-  if(snapshot.reason)return {error:snapshot.reason+' Приём ставок временно недоступен.'}
+  if(snapshot.reason){
+    if(snapshot.stamp&&snapshot.stamp<=snapshot.lastPaid+15000&&Date.now()-snapshot.stamp<=65000)
+      return {error:'После вывода ждём обновления FoxCoin. Обычно до 40 секунд. Проверим автоматически.'}
+    return {error:snapshot.reason+' Приём ставок временно недоступен.'}
+  }
   const rule=snapshot.config.mines
   if(!rule.enabled||!Number.isSafeInteger(stake)||stake<=0||stake>rule.stake||
      !Number.isInteger(mines)||mines<1||mines>24||!Number.isInteger(rate)||rate<1||rate>100)
