@@ -370,7 +370,7 @@ test('treasury snapshots replace previous balance once, reject foreign and stale
 })
 import {capacity,setupRisk,riskPanel} from './risk.js'
 import {boundedRound} from './games.js'
-test('real exposure is locked across users, pending withdrawals and stale snapshots',async t=>{
+test('exposure remains visible without blocking bets against missing or insufficient treasury',async t=>{
   const db=new DatabaseSync(':memory:')
   t.after(()=>db.close())
   db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
@@ -395,26 +395,20 @@ test('real exposure is locked across users, pending withdrawals and stale snapsh
   const stamp=Date.now()
   const tryBet=async uid=>{
     const s=JSON.parse(row.data)
-    // Test the SQL reservation before either player can consume the same funds.
+
     const g={id:crypto.randomUUID(),kind:'crash',limit:999,stake:1e6,rtp:60,exposure:3e6,ceiling:300,start:stamp,opened:[]}
     s.game=g
     s.score-=g.stake
     return save(d1,uid,row,s,{round:g,start:true,risk:{revision:2,needed:2e6}})
   }
-  assert.equal(await tryBet(1),false)
-  await writeTreasury(d1,{at:stamp,service:'64a9c1b9030d',balance:37,hold:1})
-  assert.equal((await capacity(d1)).free,2e6)
   assert.equal(await tryBet(1),true)
+  await writeTreasury(d1,{at:stamp,service:'64a9c1b9030d',balance:1,hold:1})
+  assert.equal(await tryBet(2),true)
   assert.equal(await tryBet(2),false)
-  assert.equal(db.prepare('SELECT count(*) n FROM winvex_bets').get().n,1)
+  assert.equal(db.prepare('SELECT count(*) n FROM winvex_bets').get().n,2)
   const check=await capacity(d1)
-  assert.deepEqual([check.free,check.wallets,check.pending,check.exposure],[0,19e6,4e6,3e6])
-  db.exec('UPDATE winvex_treasury SET balance=500,stamp=1')
-  assert.equal(await tryBet(2),false)
-  db.prepare('UPDATE winvex_treasury SET stamp=?').run(stamp)
-  db.prepare("UPDATE winvex_v2 SET data=json_set(data,'$.lastPaid',?) WHERE uid=1").run(stamp)
-  assert.equal(await tryBet(2),false)
-  assert.ok((await capacity(d1)).reason)
+  assert.deepEqual([check.free,check.wallets,check.pending,check.exposure],[-38e6,18e6,4e6,6e6])
+  assert.ok(check.reason)
   const paused=await riskPanel(d1,{action:'pauseAll',revision:1,reserve:'',mines:{stake:0}})
   assert.equal(paused.paused,true)
   assert.equal(paused.config.mines.enabled,false)
@@ -628,7 +622,7 @@ test('personal stats exclude practice, open games and other players',async t=>{
   assert.deepEqual({...await personalStats(d1,1,now)},{rounds:3,week:75,losses:175,net:-155})
 })
 
-test('instant round writes exactly one real bet under the treasury guard',async t=>{
+test('instant round checks limit revision and writes once without a treasury snapshot',async t=>{
   const db=new DatabaseSync(':memory:')
   t.after(()=>db.close())
   db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
@@ -646,8 +640,7 @@ test('instant round writes exactly one real bet under the treasury guard',async 
   db.prepare('INSERT INTO winvex_v2 VALUES(1,?)').run(row.data)
   const event={}
   play(s,{action:'plinko',stake:'1',version:0,limitRevision:2},Date.now(),event,undefined,{...risk.config,revision:2})
-  assert.equal(await save(d1,1,row,s,event),false)
-  db.prepare('INSERT INTO winvex_treasury VALUES(1,100,0,?)').run(Date.now())
+  assert.equal(await save(d1,1,row,s,{...event,risk:{revision:1}}),false)
   assert.ok(await save(d1,1,row,s,event))
   assert.equal(await save(d1,1,row,s,event),false)
   const stats=await personalStats(d1,1,Date.now())
@@ -692,24 +685,21 @@ test('practice Crash Max replaces an excessive stake and enables betting',()=>{
 })
 
 import {mineOffer} from './risk.js'
-test('4 FC, 5 mines at 88%: offer only funded steps and never shorten accepted terms',()=>{
+test('4 FC, 5 mines at 88%: respect game limits independent of treasury coverage',()=>{
   const rule={enabled:true,stake:1000e6,payout:100000000e6}
   const bank={free:1000e6,config:{mines:rule}}
   const quote=mineOffer(bank,4e6,5,88)
-  assert.deepEqual(quote,{steps:15,exposure:742133333})
-  assert.equal(boundedRound('mines',4e6,5,88,rule).exposure,187017600000)
-  assert.deepEqual(mineOffer({...bank,free:200000e6},4e6,5,88,15),quote)
-  assert.ok(mineOffer({...bank,free:500e6},4e6,5,88,15).error)
-  assert.ok(mineOffer({...bank,reason:'Нет свежих данных казны.'},4e6,5,88).error)
-  assert.ok(mineOffer({...bank,free:399999},4e6,5,88).error)
-  assert.equal(mineOffer({...bank,free:400000},4e6,5,88).steps,1)
+  assert.deepEqual(quote,{steps:20,exposure:187017600000})
+  assert.deepEqual(mineOffer({...bank,free:-500e6,reason:'stale'},4e6,5,88),quote)
+  assert.ok(mineOffer(bank,4e6,5,88,21).error)
+  assert.deepEqual(mineOffer(bank,4e6,5,88,15),{steps:15,exposure:742133333})
   const user={score:450e6,version:0},event={}
   const limits={revision:5,mines:{...rule,payout:quote.exposure}}
   const g=play(user,{action:'mines',version:0,stake:'4',mines:5,limitRevision:5},0,event,{mines:88},limits)
-  assert.equal(g.steps,15)
+  assert.equal(g.steps,20)
   assert.equal(event.risk.needed,quote.exposure-4e6)
   const safe=Array.from({length:25},(_,i)=>i).filter(i=>!user.game.bombs.includes(i))
-  for(const cell of safe.slice(0,15))play(user,{action:'open',cell,version:user.version},100)
+  for(const cell of safe.slice(0,20))play(user,{action:'open',cell,version:user.version},100)
   assert.equal(user.game,null)
   assert.equal(user.score,446e6+quote.exposure)
 })

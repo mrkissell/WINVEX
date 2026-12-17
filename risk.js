@@ -25,10 +25,8 @@ const snapshot=`SELECT a.*,t.stamp,cast(t.balance*1000000 AS INTEGER) balance,
   cast(t.balance*1000000 AS INTEGER)-max(0,cast(t.hold*1000000 AS INTEGER))-a.wallets-a.pending-a.exposure-json_extract(l.config,'$.reserve') free
   FROM (${obligations}) a CROSS JOIN winvex_limits l LEFT JOIN winvex_treasury t ON t.id=1 WHERE l.id=1`
 
-// Evaluated inside the same D1 transaction as BOTH the bet log and user write.
-export const capacityGuard=` AND EXISTS(SELECT 1 FROM (${snapshot})
-  WHERE revision=? AND unknown=0 AND stamp BETWEEN ? AND ? AND stamp>lastPaid+15000 AND free>=?)`
-export const guardArgs=(revision,needed,now)=>[revision,now-65000,now+5000,needed]
+// Treasury coverage is informational. Invalidate stale bets when an admin changes limits.
+export const revisionGuard=' AND EXISTS(SELECT 1 FROM winvex_limits WHERE id=1 AND revision=?)'
 
 export function clientLimits(config,revision){
   const {crash,mines,quick=quickDefault}=JSON.parse(config)
@@ -44,24 +42,18 @@ export async function capacity(db){
   else if(row.free<=0)reason='Свободного резерва нет.'
   return {...row,config:{quick:quickDefault,...JSON.parse(row.config)},reason}
 }
-// A stake releases its own amount from wallet obligations in the same transaction.
 export function mineOffer(snapshot,stake,mines,rate,requestedSteps){
-  if(snapshot.reason){
-    if(snapshot.stamp&&snapshot.stamp<=snapshot.lastPaid+15000&&Date.now()-snapshot.stamp<=65000)
-      return {error:'После вывода ждём обновления FoxCoin. Обычно до 40 секунд. Проверим автоматически.'}
-    return {error:snapshot.reason+' Приём ставок временно недоступен.'}
-  }
   const rule=snapshot.config.mines
   if(!rule.enabled||!Number.isSafeInteger(stake)||stake<=0||stake>rule.stake||
      !Number.isInteger(mines)||mines<1||mines>24||!Number.isInteger(rate)||rate<1||rate>100)
     return {error:'Проверьте ставку, число мин и лимиты игры.'}
-  const payout=Math.min(rule.payout,stake+snapshot.free)
+  const payout=rule.payout
   const available=boundedRound('mines',stake,mines,rate,{payout})
-  if(available.exposure<=stake)return {error:'Резерва не хватает даже на первый прибыльный шаг. Уменьшите ставку или попробуйте позже.'}
+  if(available.exposure<=stake)return {error:'Лимит выплаты ниже первого прибыльного шага. Уменьшите ставку.'}
   if(requestedSteps===undefined)return available
   if(!Number.isInteger(requestedSteps)||requestedSteps<1||requestedSteps>available.steps)
-    return {error:'Резерв изменился. Проверьте новую автовыплату. FC не списаны.'}
-  // Keep the displayed terms even if more capacity becomes available.
+    return {error:'Условия изменились. Проверьте новую автовыплату. FC не списаны.'}
+  // Keep the displayed terms for clients with a shorter accepted round.
   const exposure=mineQuote(25,mines,requestedSteps,rate,stake).payout
   if(exposure<=stake)return {error:'Проверьте условия автовыплаты.'}
   return {steps:requestedSteps,exposure}

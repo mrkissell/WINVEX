@@ -1,6 +1,6 @@
 import {currentFlight,publicFlight} from '../flights.js'
 import {fundReserve} from '../funding.js'
-import {setupRisk,riskPanel,clientLimits,capacity,mineOffer} from '../risk.js'
+import {setupRisk,riskPanel,clientLimits,mineOffer} from '../risk.js'
 import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
 import {boards,play,practiceCrashMax,parseStake,boundedRound} from '../games.js'
@@ -139,8 +139,8 @@ export async function onRequestPost({request,env}){
         const stake=parseStake(c.stake)
         if(s.banned||s.game||s.practice?.game||!stake||stake>s.score)
           return reply({error:'Проверьте баланс и доступность игры.'})
-        const bank=await capacity(db)
-        if(bank.revision!==limits.revision||c.limitRevision!==limits.revision)
+        const bank={config:limits,revision:limits.revision}
+        if(c.limitRevision!==limits.revision)
           return reply({error:'Условия изменились. Дождитесь обновления игры.'})
         const offer=mineOffer(bank,stake,c.mines,rates.mines,c.action==='mines'?c.mineSteps:undefined)
         if(offer.error||c.action==='mineOffer')return reply(offer)
@@ -166,10 +166,6 @@ export async function onRequestPost({request,env}){
         s.checked=Date.now()
       }
       if(!await save(db,uid,row,s,event)){
-        if(event.risk){
-          const check=await capacity(db)
-          if(check.reason||check.free<event.risk.needed)return reply({error:(check.reason||'Свободный резерв уменьшился. Проверьте условия ставки.')+' FC не списаны.'})
-        }
         row=null;continue
       }
       // Public responses contain the quoted payouts and terms revisions only.

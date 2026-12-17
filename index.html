@@ -471,6 +471,7 @@ nav button{min-width:0;font-size:11px}
 <select aria-label="Количество мин" id="mineChoice" hidden><option value="1" >1 мина</option><option value="2" >2 мины</option><option value="3" selected>3 мины</option><option value="4" >4 мины</option><option value="5" >5 мин</option><option value="6" >6 мин</option><option value="7" >7 мин</option><option value="8" >8 мин</option><option value="9" >9 мин</option><option value="10" >10 мин</option><option value="11" >11 мин</option><option value="12" >12 мин</option><option value="13" >13 мин</option><option value="14" >14 мин</option><option value="15" >15 мин</option><option value="16" >16 мин</option><option value="17" >17 мин</option><option value="18" >18 мин</option><option value="19" >19 мин</option><option value="20" >20 мин</option><option value="21" >21 мина</option><option value="22" >22 мины</option><option value="23" >23 мины</option><option value="24" >24 мины</option></select>
 <button id="half">½</button><button id="double">×2</button><button id="allIn">Все</button></div>
 <small id="odds" hidden></small><small id="riskNotice" hidden></small>
+<small id="coverageNote">Если в казне не хватит FC, вывод придётся повторить позже.</small>
 <button class="cta" id="action"></button>
 <p id="result"></p><small id="rules"></small>
 </div>
@@ -480,6 +481,7 @@ nav button{min-width:0;font-size:11px}
 <small id="user"></small>
 <div class="panel"><small>Всего пополнено</small><h1 id="total"></h1>
 <p>FC поступают сервису WINVEX.</p>
+<p>Ставки принимаются даже при пустой казне. Вывод зависит от наличия FC в казне.</p>
 <a id="pay" class="cta" href="https://t.me/foxcoingame_bot/app?startapp=service_64a9c1b9030d">Пополнить через FoxCoin ↗</a>
 <p id="help"></p><button id="sync">Обновить баланс</button></div>
 <div class="panel" id="withdrawPanel" hidden>
@@ -489,6 +491,7 @@ nav button{min-width:0;font-size:11px}
 <label for="amount">Сумма в FC · целое число от 1</label>
 <div class="row"><input id="amount" type="text" inputmode="numeric" placeholder="0" autocomplete="off"><button id="maximum">Максимум</button></div>
 <small>Перевод на ваш Telegram ID выполняется автоматически после проверки казны.</small>
+<small>Баланс может превышать казну. При нехватке FC вывод временно недоступен.</small>
 <button class="cta" id="withdraw">Вывести в FoxCoin</button>
 </div>
 <p id="withdrawNotice" role="status"></p>
@@ -775,6 +778,7 @@ async function refreshTreasury(){
 }
 $('refreshCash').onclick=refreshTreasury
 function draw(){
+  $('coverageNote').hidden=!!testMode
   $('app').hidden=false
   const g=state.game, flying=mode==='crash'
   $('personalBalance').textContent=whole(state.score)
@@ -1024,13 +1028,13 @@ let riskData
 function riskSummary(r){
   const box=$('riskBoard')
   box.replaceChildren()
-  for(const [label,n] of [['Казна',r.balance],['Удержано FoxCoin',r.held],['На счетах игроков',r.wallets],['Заявки на вывод',r.pending],['Открытые игры · максимум',r.exposure],['Минимальный резерв',r.config.reserve],['Свободно для риска',r.unknown?null:r.free]]){
+  for(const [label,n] of [['Казна',r.balance],['Удержано FoxCoin',r.held],['На счетах игроков',r.wallets],['Заявки на вывод',r.pending],['Открытые игры · максимум',r.exposure],['Целевой резерв',r.config.reserve],['Остаток сверх цели',r.unknown?null:r.free]]){
     const line=make('div','row')
     line.append(make('small','',label),make('strong',n<0?'bad':'',n==null?'—':money(n/1e6)+' FC'))
     box.append(line)
   }
   const enabled=['crash','mines','quick'].filter(k=>r.config[k]?.enabled).map(k=>titles[k])
-  box.append(make('p',r.reason?'bad':'',!enabled.length?'Все игры на паузе.':r.reason?'Автопауза · '+r.reason:'Разрешено: '+enabled.join(', ')))
+  box.append(make('p',r.reason?'bad':'',!enabled.length?'Все игры на паузе.':'Разрешено · '+enabled.join(', ')+(r.reason?' · '+r.reason:'')))
   box.append(make('small','',r.stamp?'Сверка казны · '+new Date(r.stamp).toLocaleString('ru'):'Сверка ещё не выполнена'))
   const refresh=make('button','','Обновить расчёт')
   refresh.onclick=()=>api('risk')
@@ -1079,7 +1083,7 @@ function showRisk(r){
     wrap.append(input)
     return wrap
   }
-  form.append(make('p','','Общие лимиты в FC. Выплата включает ставку. Лимиты меняются только для новых раундов.'),field('Минимальный резерв',r.config.reserve,'reserve'))
+  form.append(make('p','','Казна не ограничивает ставки. Целевой резерв используется только для расчёта остатка. Общие лимиты в FC. Выплата включает ставку. Лимиты меняются только для новых раундов.'),field('Целевой резерв',r.config.reserve,'reserve'))
   for(const kind of ['crash','mines','quick']){
     const rule=r.config[kind],card=make('article'),toggle=make('input'),label=make('label'),line=make('div','row')
     toggle.type='checkbox';toggle.name=kind;toggle.checked=rule.enabled

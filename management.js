@@ -1,5 +1,5 @@
 import {normalizeName} from './profiles.js'
-import {capacityGuard,guardArgs} from './risk.js'
+import {revisionGuard} from './risk.js'
 import {parseStake} from './games.js'
 let ready
 export async function ensure(db){
@@ -27,8 +27,8 @@ export async function save(db,uid,row,s,event){
     params.push(g.start)
   }
   if(event.risk){
-    guard+=capacityGuard
-    params.push(...guardArgs(event.risk.revision,event.risk.needed,Date.now()))
+    guard+=revisionGuard
+    params.push(event.risk.revision)
   }
   const update=db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?'+guard).bind(data,uid,row.data,...params)
   if(!g)return (await update.run()).meta.changes>0
