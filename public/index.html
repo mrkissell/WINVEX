@@ -1283,42 +1283,64 @@ function showRates(rows,luck,quickRate){
     const toggle=make('button'),slider=make('input'),value=make('output')
     const preview=make('div','luckPreview')
     const rate=rows.find(r=>r.kind==='mines')?.rate
+    const count=make('select'),pick=make('label','row','Пример расчёта')
+    for(let m=1;m<=24;m++)count.add(new Option(m+' '+(m===1||m===21?'мина':m>=2&&m<=4||m>=22?'мины':'мин'),m))
+    count.value='5'
+    count.style.width='auto'
+    pick.append(count)
     let enabled=!!luck.enabled
     slider.type='range'
     slider.min=0
     slider.max=100
     slider.value=luck.chance
-    slider.setAttribute('aria-label','Шанс бонуса в Минах на основные FC')
+    slider.setAttribute('aria-label','Шанс защиты первого хода')
     toggle.setAttribute('role','switch')
-    toggle.setAttribute('aria-label','Удача в Минах на основные FC')
+    toggle.setAttribute('aria-label','Защита первого хода')
+    const pct=n=>n>99.995&&n<100?'>99,99%':n.toLocaleString('ru-RU',{maximumFractionDigits:2})+'%'
     const draw=()=>{
-      toggle.textContent=enabled?'Включена':'Выключена'
+      const chance=enabled?Number(slider.value)/100:0
+      toggle.textContent=enabled?'Вкл':'Выкл'
       toggle.setAttribute('aria-checked',String(enabled))
       toggle.classList.toggle('primary',enabled)
       slider.disabled=!enabled
-      value.textContent=(enabled?slider.value:0)+'%'
-      const chance=enabled?Number(slider.value)/100:0
-      preview.replaceChildren(make('b','','Первый ход · Мины'))
-      for(const m of [5,24]){
-        const hit=m/25*(1-chance)
-        const expected=rate*(1+chance*m/(25-m))
+      value.textContent=pct(chance*100)
+      const m=Number(count.value),base=m/25,hit=base*(1-chance)
+      const expected=rate*(1+chance*m/(25-m))
+      preview.replaceChildren(make('b','',m+' из 25 клеток с миной'))
+      function pair(label,text,warning=false){
         const row=make('div','row')
-        row.append(make('span','',m+' мин · риск '+(hit*100).toFixed(2)+'%'),make('b',expected>100?'bad':'','Возврат '+expected.toFixed(1)+'%'))
+        row.append(make('span','',label),make('b',warning?'bad':'',text))
         preview.append(row)
       }
-      preview.append(make('small','','Риск — шанс попасть на мину. Возврат — расчётная доля выплат от ставок при игре до первого кристалла. Выше 100% означает ожидаемый убыток.'))
+      pair('Риск без защиты',pct(base*100))
+      pair('Риск на первом ходу',pct(hit*100))
+      pair('Кристалл на первом ходу',pct((1-hit)*100))
+      pair('Расчётный возврат',pct(expected),expected>100)
+      preview.append(make('small','',expected>100?'В среднем выплаты превысят ставки.':'Возврат — доля ставок, выплачиваемая в среднем.'))
+      const table=make('table'),tr=table.insertRow()
+      for(const t of ['Ход','На этом ходу','К этому ходу'])tr.append(make('th','',t))
+      let safe=1
+      for(let step=1;step<=25-m;step++){
+        const risk=step===1?hit:m/(26-step)
+        safe*=1-risk
+        const row=table.insertRow()
+        for(const t of [step,pct(100*risk),pct(100*(1-safe))])row.insertCell().textContent=t
+      }
+      const scroll=make('div','riskSteps')
+      scroll.append(table)
+      preview.append(make('b','','Вероятность попасть на мину'),scroll,make('small','','На этом ходу — если до него дошли. К этому ходу — за все попытки с начала раунда без досрочного вывода.'))
     }
     toggle.onclick=()=>{enabled=!enabled;draw()}
-    slider.oninput=draw
+    slider.oninput=count.onchange=draw
     draw()
-    head.append(make('h3','','Общая удача'),toggle)
+    head.append(make('h3','','Защита первого хода'),toggle)
     line.append(slider,value)
-    const save=make('button','','Сохранить удачу')
+    const save=make('button','','Сохранить защиту')
     save.onclick=()=>{
       if(enabled&&Number(slider.value)>0&&!confirm('Включить защиту первого хода для всех новых ставок на реальные FC? При большом числе мин выплаты могут превысить казну.'))return
       api('setLuck',undefined,{scope:'real-mines',enabled,chance:Number(slider.value),revision:luck.revision})
     }
-    box.append(head,make('p','','Для всех игроков на основные FC. Сейчас доступна одна игра — Мины. Бонус защищает первый ход, коэффициенты остаются прежними. 0% — обычная игра.'),line,preview,save,make('small','','После сохранения действует на новые раунды. Текущие ставки и тестовые игры не меняются.'))
+    box.append(head,make('p','','Ползунок задаёт шанс обезвредить мину при первом нажатии. При 0% защиты нет. Дальше риск зависит от числа мин и оставшихся клеток.'),line,save,make('small','','Для всех новых раундов на основные FC. Выбор числа мин ниже меняет только пример.'),pick,preview)
     panel.append(box)
   }
 }

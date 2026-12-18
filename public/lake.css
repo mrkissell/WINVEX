@@ -104,3 +104,10 @@ main :is(.panel,#treasury,.ledger,.periods article){background:#10253e;border-co
 #ratePanel output{min-width:68px;text-align:right;color:var(--gold)}
 #ratePanel article>button{width:100%;margin-bottom:12px}
 #ratePanel .luckPreview .row{margin:0;flex-wrap:wrap;font-size:13px}
+
+.riskSteps{max-height:175px;overflow:auto}
+.riskSteps table{width:100%;border-collapse:collapse;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.riskSteps :is(th,td){padding:6px 2px;border-bottom:1px solid var(--line)}
+.riskSteps th{position:sticky;top:0;background:#10253e;color:var(--gold);font-size:12px}
+.riskSteps tr>:first-child{text-align:center}
+#ratePanel .luckPreview{padding:10px}
