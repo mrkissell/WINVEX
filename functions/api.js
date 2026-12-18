@@ -4,7 +4,7 @@ import {fundReserve} from '../funding.js'
 import {setupRisk,riskPanel,clientLimits} from '../risk.js'
 import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
-import {instantKinds,boards,play,practiceCrashMax,parseStake} from '../games.js'
+import {instantKinds,boards,play,practiceCrashMax,parseStake,mineQuote} from '../games.js'
 import {dashboard,save,overview,leaders} from '../management.js'
 import {reserve,autoOnline} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
@@ -60,8 +60,7 @@ export async function onRequestPost({request,env}){
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
     const adminAction=['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
-    // Settlement and historical proofs remain available after retiring the catalog.
-    if(['ladder','crash','mines','mineOffer',...instantKinds].includes(c.action))
+    if(['ladder','crash','mineOffer',...instantKinds].includes(c.action))
       return reply({error:'Игра удалена из каталога. Ставка не списана.'})
     const track=fn=>logged(db,uid,c,fn)
     if(c.action==='analytics')return reply(await report(db,c.days))
@@ -147,9 +146,21 @@ export async function onRequestPost({request,env}){
       const event={at:now,action:c.action,cell:Number.isInteger(c.cell)?c.cell:undefined}
       const rates={crash:row.crash,mines:row.mines}
       const terms={crash:row.crashRev,mines:row.minesRev}
+      if(c.action==='mines'){
+        if(c.gameVersion!=='amber1'||c.termsId!==terms.mines||c.limitRevision!==limits.revision||
+           c.version!==s.version||s.game||s.practice?.game)
+          return reply({error:'Обновите условия раунда. Новая ставка не списана.'})
+        if(c.test!==true&&(!limits.mines.enabled||row.luck!==(c.luck??null)))
+          return reply({error:'Приём на паузе или условия изменились. Ставка не списана.'})
+      }
       const problem=await beforePlay(s,c,now,event)
       if(problem)return reply({error:problem})
-      const game=play(s,c,now,event,rates,limits,row.luck)
+      // Amber quotes the entire board. Keep the pause and revision guards above.
+      const game=play(s,c,now,event,rates,c.action==='mines'?undefined:limits,row.luck)
+      if(event.start&&!event.test&&event.round.kind==='mines'){
+        event.risk={revision:limits.revision}
+        event.round.exposure=mineQuote(25,c.mines,25-c.mines,rates.mines,event.round.stake).payout
+      }
       if(event.start&&!event.test&&event.round.kind==='mines')event.checkLuck=true
       if(event.error)return reply({error:event.error,limits})
       const manual=c.action==='sync'

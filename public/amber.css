@@ -1,0 +1,56 @@
+#enterMine{cursor:pointer;transition:transform .2s}
+#enterMine:active{transform:scale(.97)}
+main[data-page=amber] :is(header,nav,#inboxPanel){display:none!important}
+body:has(#amber:not([hidden])) main[data-page=amber]{height:100dvh;background:#031426;padding:env(safe-area-inset-top) 12px var(--bottom);max-width:480px;scroll-padding:10px}
+#amber{font-family:"Segoe UI",sans-serif;text-align:center}
+#amber button{min-width:0;background:#112e49;color:#fff6e5;border:1px solid #284760;font-weight:650;padding:7px 10px;min-height:36px}
+#amber button.selected,#amber #aAction{background:var(--amber);color:#07182c;border-color:#ffd67c}
+#amber .roof{display:flex;align-items:center;justify-content:space-between;gap:5px;height:46px}
+#amber .roof button{font:700 18px Georgia;background:none;border:0;padding:3px;min-width:34px}
+#amber .roof h1{flex:1;font:700 27px Georgia;margin:0}
+.shaft{margin:0 -12px;background:linear-gradient(0deg,#031426,transparent 25%),linear-gradient(90deg,#00112595,transparent 55%),url(shaft.png) center/cover;height:clamp(72px,13dvh,144px);display:flex;flex-direction:column;justify-content:end;align-items:start;padding:0 6% 12px;font:bold 4.4cqw Georgia;text-shadow:0 2px 6px #000}
+#aBalance{color:#ffc157;font:bold 5.6cqw "Segoe UI",sans-serif}
+.dig{position:relative;width:min(100%,max(265px,100dvh - 365px));margin:3px auto 8px}
+#amber:has(#aSetup[hidden]) .dig{width:min(100%,max(265px,100dvh - 305px))}
+#stones{display:grid;gap:1.2%;padding:1.7%;aspect-ratio:1;border-radius:6%;border:1px solid #304e66;background:#011022;box-shadow:inset 0 2px 10px #000a}
+#amber #stones button{display:block;padding:0;min-height:0;border-radius:15%;background:#0a1c2d url(tiles.png) left center/300% 100%;border:0;opacity:1;box-shadow:0 2px 4px #0007;position:relative;overflow:hidden}
+#amber #stones button.amberGem{background-position:center}
+#amber #stones button.trap{background-position:right}
+#amber #stones button:is(.trap:not(.hit),.dim){filter:brightness(.56)}
+#amber #stones button.hit{box-shadow:0 0 15px #ff341a;outline:2px solid #ff664a}
+#amber :is(.banks,.amounts,.picker,.presets){display:flex;align-items:center;gap:5px;margin:5px 0}
+#amber :is(.banks,.presets) button{flex:1}
+#amber label{font-size:14px;color:var(--ink);white-space:nowrap;font-weight:600}
+#amber input{height:39px;padding:6px;min-width:0;flex:1;accent-color:#ffb643}
+#amber #aRange{padding:0;border:none;background:none}
+#amber #aAction{width:100%;min-height:49px;font:bold 21px Georgia;border-radius:16px}
+#aHint{font-size:13px;color:#ffe0a8;overflow-wrap:anywhere;margin:6px 0}
+#aInfo,#aOdds{padding:8px 0;font-size:4.4cqw;font-weight:700;white-space:pre-wrap}
+#aOdds{border:1px solid #30506a;border-radius:18px;color:#ffbf58;margin-bottom:10px}
+#aRules{background:#0a2239;border-radius:15px;padding:14px;text-align:left;margin-bottom:8px}
+#aRules button{margin:3px}
+#aVerdict{position:absolute;inset:0;display:grid;align-content:center;gap:6px;pointer-events:none;text-shadow:0 1px 6px #000;font:bold 8cqw Georgia;background:linear-gradient(transparent 22%,#001021ce 42% 58%,transparent 78%)}
+#aVerdict small{font:600 4cqw "Segoe UI";color:#ffc569}
+main[data-page=amber] #notice:not(:empty){position:sticky;top:0;z-index:3;background:#3f2419;color:#ffdeb5;border-radius:10px;padding:9px;margin:0}
+@media(prefers-reduced-motion:no-preference){
+ #amber:not(.quickMine) #stones button:not([class]),#amber:not(.quickMine) #stones button[class=""]{animation:rise .2s calc(var(--i)*10ms) both}
+ #amber:not(.quickMine) #stones .amberGem{animation:reveal .34s ease-out}
+ #amber:not(.quickMine) #stones .hit{animation:blast .6s}
+ #amber:not(.quickMine) #stones :is(.amberGem,.hit):after{content:'';position:absolute;inset:0;background:radial-gradient(circle,#fff9bc,transparent 65%);animation:flash .48s both}
+ #amber:not(.quickMine) #aVerdict{animation:rise .28s .55s both}
+ @keyframes rise{from{opacity:0;transform:translateY(7px)}}
+ @keyframes reveal{0%{transform:perspective(180px) rotateY(85deg) scale(.8)}65%{transform:scale(1.06)}}
+ @keyframes flash{from{transform:scale(.2)}to{opacity:0;transform:scale(1.6)}}
+ @keyframes blast{25%,52%{filter:brightness(2.1);transform:scale(1.12) rotate(3deg)}40%,70%{transform:translateX(-3px)}}
+}
+
+.dig .spark{position:absolute;pointer-events:none;width:4px;height:7px;background:#fff4b8;box-shadow:0 0 6px #ff941b;border-radius:50%;z-index:1}
+.dig .spark:nth-child(3n){background:#37516c;border-radius:1px;box-shadow:none;width:8px}
+@media(max-height:745px){
+ #amber .shaft{height:65px;background-position:center 60%;padding-bottom:7px}
+ #amber :is(.banks,.amounts,.picker,.presets){margin:3px 0}
+ #amber .roof{height:39px}
+ #amber .dig{width:min(100%,max(236px,100dvh - 405px))}
+ #amber #aAction{min-height:43px}
+ #amber #aHint{margin:3px 0;font-size:12px}
+}

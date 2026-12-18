@@ -5,11 +5,11 @@ window.lake=(()=>{
   let filter='all',last=''
   function init(){
     const header=document.querySelector('header')
-    header.insertAdjacentHTML('beforeend','<button id="who"><i></i></button><button id="alerts" aria-label="Уведомления">'+icon('M3 18q3-4 3-9a6 6 0 0 1 12 0q0 5 3 9ZM10 21q2 2 4 0')+'</button>')
+    header.insertAdjacentHTML('beforeend','<button id="who"><i></i></button><button id="lakeAlerts" aria-label="Уведомления">'+icon('M3 18q3-4 3-9a6 6 0 0 1 12 0q0 5 3 9ZM10 21q2 2 4 0')+'</button>')
     $('who').firstChild.append($('portrait'))
     $('who').append($('greet'))
     header.after($('inboxPanel'))
-    $('alerts').onclick=()=>$('inboxPanel').open=!$('inboxPanel').open
+    $('lakeAlerts').onclick=()=>$('inboxPanel').open=!$('inboxPanel').open
     $('who').onclick=()=>{tab('home');$('account').open=true;$('account').scrollIntoView({block:'start'})}
     $('arcade').onclick=()=>tab('arcade')
     const hero=make('div','lakeHero')
@@ -62,7 +62,7 @@ window.lake=(()=>{
     $('amountHero').textContent=page==='wallet'?state.score+' FC':whole(state.score)
     $('amountHero').classList.toggle('long',$('amountHero').textContent.length>10)
     $('takeCash').disabled=!state.canWithdraw
-    $('alerts').classList.toggle('unread',$('bell').textContent.includes('•'))
+    $('lakeAlerts').classList.toggle('unread',$('bell').textContent.includes('•'))
     if(!['home','wallet'].includes(page))return
     const key=JSON.stringify([page,filter,state.payments,state.withdrawals,state.pending])
     if(key===last)return

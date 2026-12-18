@@ -44,7 +44,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const rule={enabled:true,stake:'10',payout:'30'}
   await riskPanel(env.DB,{action:'setRisk',revision:1,reserve:'10',crash:rule,mines:rule})
   const before=db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data
-  for(const action of ['crash','mines','mineOffer','ladder',...instantKinds]){
+  for(const action of ['crash','mineOffer','ladder',...instantKinds]){
     for(const test of [true,false]){
       const denied=await (await send(action,0,2,{test,commit:view.commit,client:'test-client-123'})).json()
       assert.match(denied.error,/удалена/)
@@ -52,6 +52,20 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   }
   assert.equal(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data,before)
   assert.equal((await (await send('view')).json()).score,'12.25')
+  const start={gameVersion:'amber1',mines:1,commit:view.commit,client:'test-client-123'}
+  let v=await (await send('mines',view.version,2,start)).json()
+  assert.equal(v.score,'2.25',JSON.stringify(v))
+  assert.equal(v.game.bombs,undefined)
+  assert.ok((await (await send('mines',view.version,2,start)).json()).error)
+  const bomb=JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data).game.bombs[0]
+  for(let cell=0;cell<25;cell++){
+    if(cell===bomb)continue
+    v=await (await send('open',v.version,2,{cell})).json()
+  }
+  assert.equal(v.game,null)
+  assert.equal(v.lastRound.payout,150000000)
+  assert.equal(v.score,'152.25')
+  assert.equal((await (await send('cash',v.version)).json()).score,'152.25')
 })
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'

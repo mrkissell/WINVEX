@@ -468,7 +468,7 @@ nav .on .icon{filter:none}
 <p id="notice"></p>
 <div id="app" hidden>
 <nav><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="arcade"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 6q-1 5-6-1H8q-5 6-6 1l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2m2-2h.2"/></svg>Игры</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="topNav"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v6c0 8-12 8-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10"/></svg>Рейтинг</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
-<section id="collection" hidden><h1>Игры</h1><h2>Коллекция</h2><div class="covers"><article><small>Скоро</small>Мины</article><article><small>Скоро</small>Краш</article><article><small>Скоро</small>Плинко</article><article><small>Скоро</small>Дартс</article></div></section><section id="profile">
+<section id="collection" hidden><h1>Игры</h1><h2>Коллекция</h2><div class="covers"><article id="enterMine" role="button" tabindex="0">Мины</article><article><small>Скоро</small>Краш</article><article><small>Скоро</small>Плинко</article><article><small>Скоро</small>Дартс</article></div></section><section id="profile">
 <div class="row userstrip"><div class="identity"><img id="portrait" alt="" hidden referrerpolicy="no-referrer"><div><span id="greet">Мой профиль</span><small id="tier"></small></div></div><small id="online"></small></div>
 <div class="vault"><svg class="fold" aria-hidden="true" viewBox="0 0 160 95">
 <defs><linearGradient id="foil" x2="0.25" y2="1"><stop stop-color="#fff0d6"/><stop offset=".45" stop-color="#e7aa7a"/><stop offset="1" stop-color="#854425"/></linearGradient>
@@ -618,7 +618,7 @@ nav .on .icon{filter:none}
 </section>
 </div>
 </main>
-<script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="amber.css"><script src="amber.js"></script><script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 const $=id=>document.getElementById(id), tg=window.Telegram?.WebApp
 tg?.ready()
@@ -640,12 +640,13 @@ function tab(name){
   if(page==='admin'&&name!=='admin')$('notice').textContent=''
   page=name
   window.lake?.switchPage(name)
+  window.amber?.show(name)
   $('play').hidden=name!=='round'
   if(name==='home')loadStats()
   if(name==='admin')analytics()
   if(name==='topNav')ranking()
   if(name!=='round')$('verdict').hidden=true
-  if(name==='round')tg?.BackButton?.show?.()
+  if(name==='round'||name==='amber')tg?.BackButton?.show?.()
   else tg?.BackButton?.hide?.()
   if(state)draw()
   for(const [key,value] of Object.entries({home:'profile',arcade:'collection',topNav:'ranking',wallet:'funds',admin:'stats'})){
@@ -848,6 +849,7 @@ function limitsPreview(){
   }
 }
 function drawOdds(){
+  if(mode==='mines'&&page!=='round')return
   $('allIn').textContent='Все'
   if(quick()){$('riskNotice').classList.toggle('bad',false);return quickOdds()}
   limitsPreview()
@@ -895,6 +897,7 @@ function draw(){
   $('app').hidden=false
   if(page==='home'||page==='wallet')profileData()
   window.lake?.update()
+  window.amber?.render()
   if(page==='round'){
     proofLabel()
     $('liveRoom').hidden=mode!=='crash'
@@ -1164,6 +1167,15 @@ function riskSummary(r){
   const refresh=make('button','','Обновить расчёт')
   refresh.onclick=()=>api('risk')
   box.append(refresh)
+  const enabled=r.config.mines.enabled
+  const toggle=make('button','',enabled?'Мины · приостановить ставки':'Мины · разрешить ставки на основные FC')
+  toggle.onclick=()=>{
+    if(!enabled&&!confirm('Включить реальные ставки в Минах? Выплаты могут превышать казну.'))return
+    const rule=k=>({...r.config[k],stake:money(r.config[k].stake/1e6),payout:money(r.config[k].payout/1e6)})
+    api('setRisk',undefined,{revision:r.revision,reserve:money(r.config.reserve/1e6),crash:rule('crash'),
+      mines:{...rule('mines'),enabled:!enabled},...(r.config.quick?{quick:rule('quick')}:{})})
+  }
+  box.append(toggle,make('small','','Янтарная шахта · автовыплата за последний кристалл. Дополнительного лимита выплаты нет.'))
   if(state.admin){
     const panel=make('article')
     panel.id='fundBox'
@@ -1529,7 +1541,7 @@ $('pay').onclick=event=>{
 }
 let audioBus,soundOn=false
 function tone(hz,ms=90,offset=0,finish=hz){
-  if(!soundOn||!audioBus||document.hidden||page!=='round')return
+  if(!soundOn||!audioBus||document.hidden||!['round','amber'].includes(page))return
   const start=audioBus.currentTime+offset,end=start+ms/1000
   const osc=audioBus.createOscillator(),amp=audioBus.createGain()
   osc.type='sine'
@@ -1661,6 +1673,7 @@ async function loadStats(){
 function resumeRound(){
   if(busy||!state?.game)return
   mode=state.game.kind
+  if(mode==='mines'&&window.amber)return window.amber.enter()
   testMode=!!state.game.test
   updateAudio()
   showRecent()
@@ -1676,6 +1689,7 @@ function resumeRound(){
   if(mode==='crash'){nextFlightPoll=0;pollFlight();refreshRoom()}
 }
 function leave(){
+  if(page==='amber')return tab('arcade')
   if(page==='round')tab('home')
 }
 tg?.BackButton?.onClick?.(leave)
@@ -2680,6 +2694,7 @@ async function boot(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)api()})
 }
 window.lake?.init()
+window.amber?.init()
 boot().catch(()=>$('notice').textContent='Сервер недоступен. Обновите страницу.')
 requestAnimationFrame(animate)
 </script>

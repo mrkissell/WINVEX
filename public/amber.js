@@ -1,0 +1,154 @@
+window.amber=(()=>{
+  let activeId,final,locked=false,fast=false,key='',timer
+  function init(){
+    $('enterMine').onclick=enter
+    $('enterMine').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();enter()}}
+    $('collection').insertAdjacentHTML('afterend',`<section id="amber" hidden>
+      <div class="roof"><button id="aBack">← Игры</button><h1>Мины</h1>
+      <button id="aSound" aria-label="Звук"></button><button id="aHelp" aria-label="Правила">?</button></div>
+      <div class="shaft"><span id="aLabel"></span><strong id="aBalance"></strong></div>
+      <div id="aRules" hidden><b>Янтарная шахта</b><p>Под плитками спрятаны мины. Мина завершает раунд без выплаты. После первого кристалла можно забрать указанную сумму, включая ставку. Она может быть меньше ставки. Последний кристалл оплачивается автоматически.</p>
+      <p>Чем больше мин, тем меньше шанс открыть кристалл. Расклад создаётся на сервере. Выход сохраняет раунд. История и проверка доступны в профиле.</p>
+      <p>Тестовые FC нельзя вывести. Вывод основных FC зависит от наличия средств в казне.</p>
+      <button id="aBuzz"></button><button id="aFast"></button><button id="aClose">Понятно</button></div>
+      <div class="dig"><div id="stones"></div><div id="aVerdict" hidden role="status"></div></div>
+      <div id="aSetup">
+      <div class="banks"><button id="aMain">Основной</button><button id="aTest">Тест</button></div>
+      <div class="amounts"><label for="aBet">Ставка, FC</label><input inputmode="decimal" id="aBet" value="1" maxlength="17"><button id="aHalf">½</button><button id="aTwice">×2</button><button id="aMax">Макс.</button></div>
+      <div class="picker"><label for="aRange" id="aCount"></label><button id="aDown" aria-label="Убрать мину">−</button><input type="range" id="aRange" min="1" max="24" value="3"><button id="aUp" aria-label="Добавить мину">+</button></div>
+      <div class="presets">${[1,3,5,10,24].map(n=>'<button>'+n+'</button>').join('')}</div>
+      </div>
+      <div id="aPlay"><div id="aInfo"></div><div id="aOdds"></div></div>
+      <div id="aHint"></div><button id="aAction"></button></section>`)
+    $('aRange').value=readPref('amberCount','3')
+    fast=readPref('amberFast','0')==='1'
+    $('aBack').onclick=leave
+    $('aHelp').onclick=$('aClose').onclick=()=>{$('aRules').hidden=!$('aRules').hidden}
+    $('aSound').onclick=async()=>{await $('sound').onclick();render()}
+    $('aFast').onclick=()=>{fast=!fast;pref('amberFast',+fast);render()}
+    $('aBuzz').onclick=()=>{$('buzz').click();render()}
+    $('aRange').oninput=()=>{pref('amberCount',$('aRange').value);render()}
+    function choose(n){$('aRange').value=n;$('aRange').oninput()}
+    $('aDown').onclick=()=>choose(+$('aRange').value-1)
+    $('aUp').onclick=()=>choose(+$('aRange').value+1)
+    for(const b of document.querySelectorAll('.presets button'))b.onclick=()=>choose(+b.textContent)
+    for(const [id,f] of [['aHalf',.5],['aTwice',2],['aMax',0]]){
+      $(id).onclick=()=>{
+        const n=Number($('aBet').value.replace(',','.'))||0
+        $('aBet').value=money(f?Math.min(balance(),Math.floor(n*f*1e6)/1e6):balance())
+      }
+    }
+    $('aTest').onclick=$('aMain').onclick=e=>{if(!locked&&!state.game){testMode=e.target.id==='aTest';render()}}
+    $('aAction').onclick=()=>{
+      if(final){reset();render();return}
+      if(state.game)return submit('cash')
+      if(balance()<=0&&!testMode)return tab('wallet')
+      const stake=$('aBet').value.trim()
+      if(!/^\d{1,10}([.,]\d{1,6})?$/.test(stake)||!(+stake.replace(',','.')>0)||+stake.replace(',','.')>balance()){
+        $('notice').textContent='Введите сумму в пределах баланса, до 6 знаков после запятой.'
+        $('aBet').focus();return
+      }
+      const client=crypto.randomUUID()
+      submit('mines',undefined,{stake,mines:+$('aRange').value,test:testMode,gameVersion:'amber1',client,
+        scenario:state.scenarios?.mines,commit:state.commit,expectedHash:state.commit,
+        termsId:state.terms?.mines,limitRevision:state.limits?.revision,luck:state.luck})
+    }
+  }
+  function reset(){clearTimeout(timer);final=null;activeId=null;key='';$('aVerdict').hidden=true}
+  function enter(){
+    if(!state||busy)return
+    if(state.game&&state.game.kind!=='mines')return resumeRound()
+    reset();mode='mines';testMode=!!state.game?.test
+    updateAudio();tab('amber')
+  }
+  function show(name){
+    $('amber').hidden=name!=='amber'
+    $('aRules').hidden=true
+    if(name==='amber'||name==='arcade')$('notice').textContent=''
+  }
+  async function submit(action,cell,extra){
+    if(locked||busy||page!=='amber')return
+    locked=true;render()
+    try{await api(action,cell,extra)}
+    finally{locked=false;render()}
+  }
+  function outcome(r){
+    final=r
+    const v=$('aVerdict'),delta=r.payout-r.stake
+    v.textContent=r.lost?'GAME OVER':delta>0?'Вы победили!':'Раунд завершён'
+    v.append(make('small','',(delta>0?'+':'')+money(delta/1e6)+' FC · Выплата '+money(r.payout/1e6)+' FC'))
+    v.hidden=false
+    timer=setTimeout(()=>{v.hidden=true},fast?900:2350)
+    haptic()?.notificationOccurred?.(r.lost?'error':'success')
+    tone(r.lost?155:580,300,0,r.lost?42:920)
+  }
+  function render(){
+    if(page!=='amber'||!state)return
+    const g=state.game
+    if(g){
+      if(activeId!==g.id){reset();activeId=g.id}
+      testMode=!!g.test
+    }else if(!final&&activeId&&state.lastRound?.id===activeId)outcome(state.lastRound)
+    const n=g?.mines??+$('aRange').value,opened=g?.opened||final?.opened||[]
+    const slow=!fast&&!reducedMotion
+    $('amber').classList.toggle('quickMine',!slow)
+    $('aSound').innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M3 9h4l5-5v16l-5-5H3Z '+(soundOn?'M16 8q4 4 0 8 M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>'
+    $('aSound').setAttribute('aria-pressed',soundOn)
+    $('aBuzz').textContent=$('buzz').textContent
+    $('aFast').textContent='Быстрый режим · '+(fast?'Вкл':'Выкл')
+    $('aBalance').textContent=money(balance())+' FC'
+    $('aLabel').textContent=testMode?'Тестовый баланс':'Баланс'
+    $('aSetup').hidden=!!(g||final)
+    $('aPlay').hidden=!g
+    $('aMain').classList.toggle('selected',!testMode)
+    $('aTest').classList.toggle('selected',testMode)
+    $('aCount').textContent='Мины · '+n
+    for(const b of document.querySelectorAll('.presets button'))b.classList.toggle('selected',+b.textContent===n)
+    const k=[activeId,opened.length,final?.id].join(':')
+    if(key!==k){
+      key=k
+      if(!g||!opened.length||!$('stones').children.length){
+        $('stones').replaceChildren()
+        for(let i=0;i<(g?.size||final?.size||25);i++){
+          const tile=make('button')
+          tile.style.setProperty('--i',i)
+          tile.onclick=()=>submit('open',i)
+          $('stones').append(tile)
+        }
+      }
+      $('stones').style.gridTemplateColumns='repeat('+Math.sqrt($('stones').children.length)+',1fr)'
+      Array.from($('stones').children).forEach((tile,i)=>{
+        const bomb=final?.bombs?.includes(i),gem=opened.includes(i)
+        tile.className=bomb?(i===final.hit?'trap hit':'trap'):gem?'amberGem':final?'amberGem dim':''
+        tile.setAttribute('aria-label','Клетка '+(i+1)+(bomb?' · мина':gem||final?' · кристалл':''))
+      })
+      const last=final?.hit??opened.at(-1)
+      if(slow&&last!=null){
+        const tile=$('stones').children[last]
+        for(let i=0;i<16;i++){
+          const spark=make('i','spark')
+          spark.style.left=tile.offsetLeft+tile.offsetWidth/2+'px'
+          spark.style.top=tile.offsetTop+tile.offsetHeight/2+'px'
+          tile.parentElement.parentElement.appendChild(spark)
+          const a=i*Math.PI/8,d=tile.offsetWidth*(.48+i%4*.14)
+          spark.animate([{transform:'scale(.2)'},{opacity:1,offset:.3},{transform:'translate('+Math.cos(a)*d+'px,'+(Math.sin(a)*d+12)+'px) rotate(220deg)',opacity:0}],{duration:420+20*i,easing:'ease-out'}).onfinish=()=>spark.remove()
+        }
+      }
+      if(g&&opened.length){tone(420+opened.length*28,160);haptic()?.selectionChanged?.()}
+    }
+    Array.from($('stones').children).forEach((b,i)=>b.disabled=locked||!g||opened.includes(i))
+    const btn=$('aAction'),paused=!testMode&&!state.limits?.mines?.enabled
+    btn.disabled=locked||(!final&&(g?!opened.length:state.banned||paused||state.demo))
+    const x=v=>Number(v).toFixed(3).replace(/0+$/,'').replace(/\.$/,'').replace('.',',')+'×'
+    if(g){
+      $('aInfo').textContent='Ставка '+money(g.stake)+' FC     │     Мины '+n
+      $('aOdds').textContent='Сейчас '+x(g.payout/g.stake)+'     Далее '+x(g.nextPick)
+    }
+    btn.textContent=locked?'Подождите…':final?'Новый раунд':g?opened.length?'Забрать '+money(g.payout)+' FC':'Откройте клетку':state.demo?'Откройте в Telegram':state.banned?'Ставки заблокированы':paused?'Ставки на паузе':testMode?'Тестовая ставка':balance()>0?'Сделать ставку':'Открыть кошелёк'
+    const luck=g?g.luck:state.luck
+    const bonus=!testMode&&luck!=null&&!opened.length?' · Защита первого хода '+luck+'%':''
+    const preset={safe:'Первый ход безопасен',bomb:'Мина на первом ходу'}[state.scenarios?.mines]
+    $('aHint').textContent=final?state.result:g?bonus.slice(3):'Кристаллы · '+(25-n)+'   /   Первый ход '+x(state.firstPicks?.[n-1]??0)+bonus+(testMode?' · Тестовые FC без вывода'+(preset?' · '+preset:''):'')
+  }
+  return {init,enter,show,render}
+})()

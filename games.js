@@ -242,7 +242,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   event.round=g
   event.payout=payout
   event.x=lost&&flying?g.limit:x
-  s.lastRound={kind:g.kind,id:g.id,flightId:g.flightId,lost,x:event.x,at:now,payout,...(flying?{}:{opened:g.opened,size,hit:lost?i:null,...(lost?{bombs:g.bombs}:{})})}
+  s.lastRound={kind:g.kind,id:g.id,flightId:g.flightId,lost,x:event.x,at:now,payout,...(flying?{}:{stake,opened:g.opened,size,hit:lost?i:null,bombs:g.bombs})}
   s.game=null
   s.version++
   return null
