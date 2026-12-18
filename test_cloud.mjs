@@ -934,7 +934,7 @@ test('draw commitments, limits, private history and admin aggregates',async t=>{
     assert.equal(await verify(bet,detail),false)
   }
   const data=await report(d1,7)
-  assert.equal(data.games.length,8)
+  assert.equal(data.games.length,9)
   assert.equal(data.logs[0].status,'ok')
   assert.equal(data.flow[0].credit,5)
   assert.equal(data.flow[0].debit,3)
@@ -1019,4 +1019,51 @@ test('dice pays exactly the selected sum across all 396 outcomes, with 60% avera
     assert.ok(ev.error)
     assert.equal(s.score,1e6)
   }
+})
+
+import {aurora,auroraLines,digest,generator} from './public/proof.js'
+test('Aurora pays one longest matching line, including both chevrons',()=>{
+  for(const rows of auroraLines)for(const n of [3,4,5]){
+    const cells=Array.from({length:15},(_,i)=>1+Math.floor(i/3)%3)
+    for(let i=0;i<n;i++)cells[3*i+rows[i]]=0
+    const draw=[0,...cells]
+    const r=aurora(()=>draw.shift())
+    assert.equal(r.spins.length,1)
+    assert.equal(r.spins[0].count,n)
+    assert.equal(r.x,[0,0,0,150,200,350][n])
+  }
+  assert.equal(aurora(()=>0).x,350)
+  for(let lights=0;lights<16;lights++){
+    let i=0
+    const result=aurora(n=>n===16?lights:Math.floor(i++/3)%4)
+    assert.equal(result.spins.length,lights===15?3:1)
+    assert.equal(result.x,lights===15?100:0)
+  }
+})
+test('Aurora bonus is one debit, bounded, replay-safe, verifiable and retained on reload',async()=>{
+  const state={version:0,score:1e6}
+  const request={version:0,action:'aurora',stake:'1',limitRevision:1,lights:15,x:99999}
+  const limits={revision:1,quick:{enabled:true,stake:1e6,payout:11499999}}
+  const fail={}
+  play(state,request,1,fail,undefined,limits)
+  assert.ok(fail.error)
+  assert.equal(state.score,1e6)
+  limits.quick.payout++
+  const ev={rand:n=>n===16?15:0}
+  play(state,request,2,ev,undefined,limits)
+  assert.equal(ev.payout,11500000)
+  assert.equal(state.score,11500000)
+  assert.equal(state.version,1)
+  const copy=JSON.parse(JSON.stringify(state))
+  play(copy,{action:'view'},3)
+  play(copy,request,4,{},undefined,limits)
+  assert.deepEqual(copy,state)
+  const secret='0'.repeat(64)
+  const proof={secret,hash:await digest(secret),kind:'aurora',client:'bonus-test-39'}
+  const result=aurora(await generator(proof))
+  assert.equal(result.spins.length,3)
+  const bet={kind:'aurora',stake:1e6,payout:result.x*10000}
+  assert.ok(await verify(bet,{proof,outcome:result}))
+  result.spins[2].grid[0]^=1
+  assert.equal(await verify(bet,{proof,outcome:result}),false)
 })

@@ -448,6 +448,11 @@ nav .on .icon{filter:none}
 #dicePicker button{grid-column:span 2;min-width:0;padding:10px 0;border-radius:10px;font-size:15px}
 #dicePicker button:nth-child(7){grid-column:2/span 2}
 #dicePicker [aria-pressed=true]{background:var(--copper);color:#261809}
+#covers .polarCover{grid-column:span 2;aspect-ratio:2.5}
+#covers .polarCover canvas{top:-88%}
+#covers .polarCover strong{letter-spacing:1.2px;font-size:17px}
+#covers .polarCover:after{background:linear-gradient(transparent 59%,#04040be6)}
+#play[data-game=aurora] #arena{border-color:#6ad8c85e}
 </style>
 <div id="intro" aria-hidden="true" onclick="this.hidden=true"><div class="forgeMark"><i></i><i></i><i></i><i></i></div><div class="lockup"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div></div>
 <main>
@@ -498,7 +503,7 @@ nav .on .icon{filter:none}
 <div class="tabs"><button id="day">24 часа</button><button id="weekTop">7 дней</button><button id="month">30 дней</button></div>
 <p id="rankHint"></p><div id="rankList"></div>
 </section>
-<section id="catalog" hidden><div class="row"><h2>Игровой зал</h2><small>09 / WINVEX</small></div>
+<section id="catalog" hidden><div class="row"><h2>Игровой зал</h2><small>10 / WINVEX</small></div>
 <div id="covers"></div><small id="playing"></small></section>
 <section id="play" hidden>
 <div class="row gamehead"><button id="leave" aria-label="Вернуться в игровой зал"><svg class="icon" viewBox="0 0 24 24"><path d="M20 12H4M11 5L4 12L11 19"/></svg></button><b id="gameTitle"></b>
@@ -665,7 +670,7 @@ async function api(action='view',cell,extra={}){
       if(next.error)drawOdds()
     }
     if(next.error){
-      if(['crash','mines','dice','plinko','darts','number'].includes(action))$('result').textContent=next.error
+      if(['crash','mines','aurora','dice','plinko','darts','number'].includes(action))$('result').textContent=next.error
       if(next.limits&&state){state.limits=next.limits;draw()}
 
       throw Error(next.error)
@@ -751,7 +756,7 @@ function maxStake(){
   if(testMode&&mode==='crash'&&state.testCrashMax!=null)return state.testCrashMax
   if(quick()&&!testMode&&state.limits?.quick){
     const {stake,payout}=state.limits.quick
-    const peak=mode==='dice'?2160/diceWays():variants[mode]?routePay():mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/Number($('chance').value))
+    const peak=mode==='aurora'?1150:mode==='dice'?2160/diceWays():variants[mode]?routePay():mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/Number($('chance').value))
     return Math.min(balance(),stake/1e6,Math.floor(payout*100/peak)/1e6)
   }
   return Math.min(balance(),testMode||!state.limits?Infinity:state.limits[mode].stake/1e6)
@@ -1307,7 +1312,7 @@ function showRates(rows,luck,quickRate){
     box.append(head,line,make('p','','Шанс защиты первого хода для всех новых ставок на основном балансе в Минах. Коэффициенты сохраняются. При 100% первый ход всегда безопасен. Риск крупных выплат особенно высок при 24 минах.'),save)
     panel.append(box)
   }
-  const info=make('p','','RTP Краша и Мин для всех игроков. В семи быстрых играх RTP фиксирован около '+quickRate+'%. Изменения действуют только на новые ставки. Процент означает среднюю долю возврата на длинной дистанции.')
+  const info=make('p','','RTP Краша и Мин для всех игроков. В восьми быстрых играх RTP фиксирован около '+quickRate+'%. Изменения действуют только на новые ставки. Процент означает среднюю долю возврата на длинной дистанции.')
   info.id='rateInfo'
   panel.append(info)
   for(const r of rows){
@@ -1491,7 +1496,7 @@ for(const id of ['realBank','practiceBank'])$(id).onclick=()=>{
   if(!state||state.game||busy||animating)return
   testMode=id==='practiceBank'
   showRecent()
-  if(quick())paint(mode,mode==='number'?currentResult():null,1)
+  if(quick())paint(mode,['number','aurora'].includes(mode)?currentResult():null,1)
   $('stake').value='1'
   draw()
 }
@@ -1591,9 +1596,9 @@ function storeResult(r){
 }
 const gemArt='<svg aria-hidden="true" viewBox="0 0 60 56"><path fill="#15ac86" d="M2 19 15 5H45L58 19 30 53Z"/><path fill="#cefde9" d="M2 19 15 5 21 19 30 5 40 19 45 5 58 19Z"/><path fill="#4df5b5" d="M15 5H45L40 19 30 5 21 19Z"/><path fill="#047456" d="M40 19H58L30 53Z"/><path fill="#49f1ba" d="M21 19H40L30 53Z"/><path fill="#bcffed" d="M21 19H26L30 53Z"/><path stroke="#edfff5" d="M3 19H57M15 6H45"/></svg>'
 const mineArt='<svg class="mine" viewBox="0 0 44 44" aria-hidden="true"><path stroke="#fee0b5" stroke-width="3" fill="none" d="M25 13Q25 4 35 7M36 0V4M39 6L44 4M39 9L42 13"/><circle cx="20" cy="26" r="15" fill="#1e1b26" stroke="#ff9f86" stroke-width="2"/><path fill="none" stroke="white" stroke-linecap="round" stroke-width="3" d="M11 23Q12 18 18 17"/></svg>'
-const titles={mines:'Мины',crash:'Краш',plinko:'Плинко',darts:'Дартс',number:'Больше или меньше',tower:'Башня',dice:'Кости',ladder:'Лесенка',sweeper:'Сапёр',wheel:'Колесо',quick:'Быстрые игры'}
+const titles={aurora:'Северное сияние',mines:'Мины',crash:'Краш',plinko:'Плинко',darts:'Дартс',number:'Больше или меньше',tower:'Башня',dice:'Кости',ladder:'Лесенка',sweeper:'Сапёр',wheel:'Колесо',quick:'Быстрые игры'}
 let statsLoaded=false,statsRequest=0,side='low',animating=false,verdictTimer
-const quick=()=>!!variants[mode]||['dice','plinko','darts','number'].includes(mode)
+const quick=()=>!!variants[mode]||['aurora','dice','plinko','darts','number'].includes(mode)
 const whole=n=>Math.round(Number(n)).toLocaleString('ru-RU')+' FC'
 function statTile(id,title,d){
   const tile=$(id),pct=d.rounds?Math.round(d.wins*100/d.rounds):0
@@ -1614,7 +1619,7 @@ function features(rows){
     if(!Object.hasOwn(titles,r.kind))continue
     const btn=make('button','feature'),c=make('canvas')
     c.width=500;c.height=r.kind==='number'?220:560
-    artwork(c,r.kind,({mines:155,crash:214,plinko:281,darts:12,wheel:31,tower:277,dice:205,sweeper:158,number:186})[r.kind])
+    artwork(c,r.kind,({aurora:171,mines:155,crash:214,plinko:281,darts:12,wheel:31,tower:277,dice:205,sweeper:158,number:186})[r.kind])
     const copy=make('span')
     copy.append(make('small','',r.rounds?'За 7 дней · '+r.rounds+' игр':'WINVEX'),make('b','',titles[r.kind]),make('em','','Играть →'))
     btn.append(c,copy)
@@ -1707,7 +1712,7 @@ function launch(kind){
   updateAudio()
   if(!state.game)testMode=!(quick()?state.limits?.quick:state.limits?.[kind])?.enabled&&state.testScore!==undefined
   showRecent()
-  if(quick())paint(mode,mode==='number'?currentResult():null,1)
+  if(quick())paint(mode,['number','aurora'].includes(mode)?currentResult():null,1)
   if(mode==='crash'&&!$('streaks').childElementCount){
     for(let i=0;i<24;i++){
       const star=make('i')
@@ -1744,7 +1749,7 @@ for(const level of ['low','medium','high'])$(level+'Risk').onclick=()=>{
 }
 function quickOdds(){
   const chance=Number($('chance').value)
-  const peak=mode==='dice'?2160/diceWays():variants[mode]?routePay():mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/chance)
+  const peak=mode==='aurora'?1150:mode==='dice'?2160/diceWays():variants[mode]?routePay():mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/chance)
   const rule=state.limits?.quick, paused=!testMode&&!rule?.enabled
   const maxPay=Math.floor(Math.round(wager()*1e6)*peak/100)
   const exceeds=!testMode&&rule&&(maxPay>rule.payout||wager()>rule.stake/1e6)
@@ -1782,6 +1787,10 @@ function quickOdds(){
     $('odds').textContent='Шанс '+(diceWays()*100/36).toFixed(2).replace('.',',')+'% · Выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
     $('gain').textContent=peak/100+'×'
   }
+  if(mode==='aurora'){
+    $('rules').textContent='Три ряда и две линии ↘↗ и ↗↘. От первого барабана слева 3 / 4 / 5 одинаковых символов подряд дают 1,5× / 2× / 3,5×. Оплачивается одна лучшая линия. Четыре звезды дают ещё 1× и два бесплатных вращения без повторного бонуса.'
+    $('odds').textContent='Шанс бонуса 6,25% · Макс. выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
+  }
   $('riskNotice').hidden=testMode
   $('riskNotice').textContent=paused?'Основные ставки на паузе':exceeds?(mode==='dice'?'Лимит выплаты или ставки превышен. Уменьшите ставку или выберите другую сумму.':'Уменьшите ставку или измените шанс.'):''
   $('action').disabled=!!(state.banned||paused||animating||exceeds||(testMode&&!balance()))
@@ -1815,16 +1824,20 @@ function finishRound(r){
   }
   if(quick()){
     let beat=-1
-    const start=performance.now(),duration=reducedMotion?0:r.kind==='plinko'?1950:r.kind==='darts'?dartDuration:1280
+    const start=performance.now(),duration=reducedMotion?0:r.kind==='aurora'?2450*r.spins.length:r.kind==='plinko'?1950:r.kind==='darts'?dartDuration:1280
     animating=true
     draw()
     $('result').textContent=''
     function tick(t){
       const p=duration?Math.min(1,Math.max(0,(t-start)/duration)):1
-      const step=r.kind==='plinko'?Math.floor(ballTime(p)):r.kind==='darts'?p>=dartImpact?2:1:Math.floor(p*8)
+      const step=r.kind==='aurora'?Math.floor(p*r.spins.length*10):r.kind==='plinko'?Math.floor(ballTime(p)):r.kind==='darts'?p>=dartImpact?2:1:Math.floor(p*8)
       if(beat!==step&&p<1){
         beat=step
-        if(r.kind==='dice'){
+        if(r.kind==='aurora'){
+          const tick=step%10
+          if(tick>=4&&tick<=8)tone(240+tick*48,76,0,125)
+          if(tick===8&&r.spins.length===3&&step<10)for(const [i,f] of [524,659,784,1048].entries())tone(f,170,i*.1)
+        }else if(r.kind==='dice'){
           if([3,6,7].includes(step))tone(270-step*16,65,0,65)
         }else if(r.kind==='darts'){
           if(step===1)tone(520,510,0,135)
@@ -1876,13 +1889,14 @@ function catalog(){
   box.replaceChildren()
   const active=state?.game?.kind
   $('playing').textContent=active?'Сначала завершите раунд · '+titles[active]:''
-  for(const [k,hue] of [['mines',155],['crash',214],['plinko',281],['darts',12],['wheel',31],['tower',277],['dice',205],['sweeper',158],['number',186]]){
+  for(const [k,hue] of [['aurora',171],['mines',155],['crash',214],['plinko',281],['darts',12],['wheel',31],['tower',277],['dice',205],['sweeper',158],['number',186]]){
     const card=make('button','cover'), c=make('canvas')
     c.width=500;c.height=k==='number'?220:560
+    if(k==='aurora')card.classList.add('polarCover')
     card.style.setProperty('--h',hue)
     card.style.animationDelay=box.children.length*55+'ms'
     card.disabled=!!active&&k!==active
-    card.append(c,make('small','',active===k?'ПРОДОЛЖИТЬ':k==='crash'||k==='mines'?'WINVEX':'NEW'),make('strong','',titles[k]))
+    card.append(c,make('small','',active===k?'ПРОДОЛЖИТЬ':k==='aurora'?'СЛОТ  /  5 × 3':k==='crash'||k==='mines'?'WINVEX':'NEW'),make('strong','',titles[k]))
     card.onclick=()=>launch(k)
     box.append(card)
     artwork(c,k,hue)
@@ -1933,6 +1947,16 @@ function brush(c){
 }
 function artwork(c,k,h){
   const {x,tau,glow,metal,poly,ball,target,dart}=brush(c)
+  if(k==='aurora'){
+    polarSky(x,500,560)
+    polarIcon(x,1,413,257,2.35)
+    for(let i=0;i<3;i++){
+      x.fillStyle='#09152de8';x.strokeStyle='#99eddf';x.lineWidth=4
+      x.beginPath();x.roundRect(62+i*111,222,102,102,17);x.fill();x.stroke()
+      polarIcon(x,[0,3,2][i],113+i*111,273,1.95)
+    }
+    return
+  }
   const tint=l=>'hsl('+h+',95%,'+l+'%)'
   x.fillStyle=metal(0,0,410,560,tint(8),tint(25),'#090911')
   x.fillRect(0,0,500,560)
@@ -2246,6 +2270,7 @@ function paint(kind,r,p){
       disk(a+Math.cos(u)*l,b+Math.sin(u)*l+24*t*t,2*(1-t),'#ffda92')
     }
   }
+  if(kind==='aurora')return polarScene(x,r,p,label,sparks)
   if(kind==='dice')return diceScene(x,r,p,label,glow)
   if(variants[kind])return extraScene(x,kind,r,p)
   if(kind==='plinko'){
@@ -2329,6 +2354,116 @@ function paint(kind,r,p){
     else for(let i=0;i<6;i++)disk(155+i*10,127,2,p>=.48+i*.104?'#8cdeff':'#424653')
   }
 }
+// A single spin and its free spins share the server's settled result.
+function polarSky(x,w,h){
+  x.save()
+  x.scale(w/360,h/270)
+  const g=x.createLinearGradient(0,0,0,270)
+  g.addColorStop(0,'#08152d');g.addColorStop(.54,'#275176');g.addColorStop(1,'#091326')
+  x.fillStyle=g;x.fillRect(0,0,360,270)
+  for(let j=0;j<2;j++){
+    const light=x.createLinearGradient(0,0,360,0)
+    light.addColorStop(0,'#27e8ad');light.addColorStop(.55,'#7cd8ff');light.addColorStop(1,'#b17aff')
+    x.strokeStyle=light;x.lineWidth=2
+    for(let i=0;i<420;i+=2){
+      const y=65+j*50+31*Math.sin(i/57+j)+11*Math.cos(i/24)
+      x.globalAlpha=.06+.12*Math.sin(i*.035)**2+.06*Math.sin(i*4)**2
+      x.beginPath();x.moveTo(i,y);x.lineTo(i-35,y-90-17*Math.sin(i*7));x.stroke()
+    }
+  }
+  x.globalAlpha=.72;x.fillStyle='white'
+  for(let i=0;i<88;i++)x.fillRect(i*137%360,i*i*37%189,i%4?.8:1.6,1)
+  x.globalAlpha=1
+  for(let i=0;i<9;i++){
+    const a=i*51-24,b=103+i*79%88
+    x.fillStyle='#132441';x.beginPath();x.moveTo(a-125,270);x.lineTo(a,b);x.lineTo(a+153,270);x.fill()
+    x.fillStyle='#86abd2';x.beginPath();x.moveTo(a-43,b+58);x.lineTo(a,b);x.lineTo(a+47,b+51);x.lineTo(a+6,b+24);x.lineTo(a+14,b+46);x.lineTo(a-8,b+25);x.fill()
+  }
+  x.restore()
+}
+function polarIcon(x,id,a,b,s=1){
+  x.save();x.translate(a,b);x.scale(s,s)
+  const [hi,mid,lo]=[['#ecffff','#38ddcb','#056778'],['#fffbe8','#ffb349','#ae4721'],['#f7edff','#c088ff','#5828b7'],['#e9fcff','#6bb5ff','#2541a7']][id]
+  const g=x.createLinearGradient(-9,-20,10,23)
+  g.addColorStop(0,hi);g.addColorStop(.47,mid);g.addColorStop(1,lo)
+  x.fillStyle=g;x.strokeStyle=hi;x.lineWidth=1
+  x.beginPath()
+  if(id===0){
+    x.moveTo(0,-21);x.lineTo(17,-5);x.lineTo(0,21);x.lineTo(-17,-5);x.closePath()
+  }else if(id===1){
+    x.arc(0,0,19,-.6,4.2);x.bezierCurveTo(-13,6,8,12,19,-11);x.closePath()
+  }else{
+    const n=id===2?8:16
+    for(let i=0;i<n;i++){
+      const t=i*2*Math.PI/n,r=i%2?9:22
+      x.lineTo(r*Math.sin(t),-r*Math.cos(t))
+    }
+    x.closePath()
+  }
+  x.fill();x.stroke()
+  if(id===0){
+    x.fillStyle=hi;x.beginPath();x.moveTo(-16,-5);x.lineTo(0,-21);x.lineTo(-6,-5);x.lineTo(0,20);x.fill()
+    x.fillStyle=lo;x.beginPath();x.moveTo(6,-5);x.lineTo(16,-5);x.lineTo(0,20);x.fill()
+    x.beginPath();x.moveTo(-16,-5);x.lineTo(16,-5);x.stroke()
+  }else if(id>1){
+    x.fillStyle=hi;x.beginPath();x.arc(0,0,6,0,7);x.fill()
+    x.fillStyle=lo;x.beginPath();x.arc(0,0,3,0,7);x.fill()
+  }
+  x.restore()
+}
+const auroraPaths=[[0,0,0,0,0],[1,1,1,1,1],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2]]
+const auroraIdle=[0,1,2,3,2,0,1,0,3,2,3,1,0,1,2]
+let polarBackdrop
+function polarScene(x,r,p,label,sparks){
+  if(!polarBackdrop){
+    polarBackdrop=document.createElement('canvas')
+    polarBackdrop.width=720;polarBackdrop.height=540
+    polarSky(polarBackdrop.getContext('2d'),720,540)
+  }
+  x.drawImage(polarBackdrop,0,0,360,270)
+  const spins=r?.spins||[],time=p*spins.length,index=Math.max(0,Math.min(spins.length-1,Math.floor(time)))
+  const spin=spins[index],t=spin?time-index:1,grid=spin?.grid||auroraIdle
+  const final=t>=.75,line=auroraPaths[spin?.line]
+  const plate=(a,b,w,h,col,stroke)=>{
+    x.fillStyle=col;x.beginPath();x.roundRect(a,b,w,h,8);x.fill()
+    if(stroke){x.strokeStyle=stroke;x.lineWidth=1.4;x.stroke()}
+  }
+  plate(10,8,340,34,'#071222c9')
+  label(index?'БОНУС  ·  '+index+' / 2':'СЕВЕРНОЕ СИЯНИЕ',88,30,'#e7fffa',12)
+  for(let i=0;i<4;i++){
+    const lit=r&&(index>0||t>.4+i*.108)&&(r.lights&(1<<i))
+    x.save();x.globalAlpha=lit?1:.3
+    polarIcon(x,3,204+38*i,25,.61)
+    if(lit){x.globalCompositeOperation='lighter';polarIcon(x,3,204+38*i,25,.53)}
+    x.restore()
+  }
+  plate(10,49,340,172,'#061224f2','#82dcc7')
+  for(let j=0;j<5;j++){
+    const a=48+j*66,u=Math.max(0,Math.min(1,(t-.025*j)/(.39+.065*j)))
+    const phase=(1-u)*(1-u)*(8+j*2)-Math.sin(Math.PI*u)*.4
+    x.save();x.beginPath();x.rect(a-32,54,64,162);x.clip()
+    for(let k=-1;k<4;k++){
+      const b=81+54*(k+Math.ceil(phase)-phase)
+      const hit=final&&line&&j<spin.count&&line[j]===k
+      plate(a-30,b-25,60,50,hit?'#195558':(k+j)%2?'#162641':'#102038',hit?'#98ffe2':null)
+      const row=k+Math.ceil(phase)
+      const id=row>=0&&row<3?grid[j*3+row]:Math.abs(row*7+j*13+Math.floor(row*row/3))%4
+      polarIcon(x,id,a,b,hit?1.12+.07*Math.sin(36*t):.95)
+    }
+    x.restore()
+  }
+  if(final&&line){
+    x.save();x.strokeStyle='#bcffdd';x.lineWidth=2;x.shadowColor='#4affe3';x.shadowBlur=7
+    x.beginPath()
+    for(let i=0;i<spin.count;i++)x.lineTo(48+66*i,81+54*line[i])
+    x.stroke();x.restore()
+    sparks(48+66*(spin.count-1),81+54*line[spin.count-1],(t-.75)*4)
+  }
+  plate(10,229,340,33,'#071222e6')
+  const status=!r?'4 звезды  ·  1× и два бонусных вращения':!final?'Вращение…':!index&&spins.length>1?'Бонус!  1× + 2 вращения':p===1?(spins.length>1?'Итог серии  ·  ':'Выплата  ·  ')+r.x/100+'×':'Вращение  ·  '+spin.win/100+'×'
+  label(status,180,250,'#ffdbac',13)
+}
+
 let diceTarget=7
 const diceWays=()=>6-Math.abs(7-diceTarget)
 function chooseDice(){
@@ -2529,6 +2664,11 @@ async function roundDetail(id,box){
     const end=events.at(-1)?.detail
     box.textContent=new Date(bet.started).toLocaleString('ru')+' · '+money(bet.stake/1e6)+' → '+money(bet.payout/1e6)+' FC'
     for(const e of events)box.append(make('p','',new Date(e.at).toLocaleTimeString('ru')+' · '+(e.detail.cell!=null?'Клетка '+(e.detail.cell+1):e.detail.payout!=null?'Расчёт':'Старт')+' · '+money(e.detail.after/1e6)+' FC'))
+    if(bet.kind==='aurora'&&end?.outcome?.spins){
+      const r=end.outcome
+      if(r.lights===15)box.append(make('p','','Четыре звезды · +1×'))
+      r.spins.forEach((s,i)=>box.append(make('p','',(i?'Бонус '+i:'Вращение')+' · '+s.win/100+'×')))
+    }
     if(end?.proof){
       const {verify}=await import('/proof.js')
       const savedClient=readPref('client:'+id,'')

@@ -53,6 +53,25 @@ export function layout(n,rand){
   const pool=Array.from({length:25},(_,i)=>i)
   return Array.from({length:n},()=>pool.splice(rand(pool.length),1)[0])
 }
+// Column-major grid. Only the longest left-to-right match pays per spin.
+export const auroraLines=[[0,0,0,0,0],[1,1,1,1,1],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2]]
+export function aurora(rand){
+  const lights=rand(16),spins=[]
+  let x=lights===15?100:0
+  for(let i=0;i<(lights===15?3:1);i++){
+    const grid=Array.from({length:15},()=>rand(4))
+    let line=-1,count=2
+    auroraLines.forEach((rows,j)=>{
+      let n=1
+      while(n<5&&grid[n*3+rows[n]]===grid[rows[0]])n++
+      if(n>count){count=n;line=j}
+    })
+    const win=[0,0,0,150,200,350][count]
+    spins.push({grid,line,count:line<0?0:count,win})
+    x+=win
+  }
+  return {lights,spins,x}
+}
 export async function verify(bet,detail){
   const p=detail.proof,r=detail.outcome,k=bet.kind
   if(!p||!r||k!==p.kind||r.kind&&r.kind!==k)return false
@@ -75,6 +94,10 @@ export async function verify(bet,detail){
     let a=BigInt(detail.rate)*BigInt(bet.stake),b=100n
     for(let i=0;i<r.opened.length;i++){a*=BigInt(25-i);b*=BigInt(25-bet.mines-i)}
     return bet.payout===(r.lost?0:Number(a/b))&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
+  }
+  if(k==='aurora'){
+    const rolled=aurora(rand)
+    return match(rolled.x)&&r.lights===rolled.lights&&JSON.stringify(rolled.spins)===JSON.stringify(r.spins)
   }
   if(k==='dice'){
     const a=rand(6)+1,b=rand(6)+1

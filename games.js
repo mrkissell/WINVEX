@@ -1,4 +1,4 @@
-import {diceOdds,layout,routeOdds,routeResult} from './public/proof.js'
+import {aurora,diceOdds,layout,routeOdds,routeResult} from './public/proof.js'
 export const UNIT=1e6
 // At 10x the final wallet is the starting balance plus nine stakes.
 export function practiceCrashMax(score){
@@ -45,8 +45,8 @@ export function boundedRound(kind,stake,mines,rtp,rule){
   }
   return {steps,exposure}
 }
-// Instant rounds settle atomically. Each distribution has a 60% expected return before rounding.
-export const instantKinds=['dice','plinko','darts','number','tower','sweeper','wheel']
+// Instant rounds settle atomically. Expected returns are approximately 60% before payout rounding.
+export const instantKinds=['aurora','dice','plinko','darts','number','tower','sweeper','wheel']
 export const bins=[1010,300,90,25,10,25,90,300,1010]
 export const boards={
   low:[170,125,105,45,30,45,105,125,170],
@@ -67,7 +67,7 @@ function instant(s,c,now,event,limits){
   if(kind==='plinko'&&!['low','medium','high'].includes(risk)){event.error='Проверьте уровень риска.';return null}
   const extra=['tower','sweeper','wheel'].includes(kind)
   const level=kind==='sweeper'?c.level:1
-  const max=kind==='dice'?diceOdds(c.target):extra?routeOdds(kind,c.route,level):kind==='plinko'?boards[risk][0]:kind==='darts'?500:Math.floor(6000/chance)
+  const max=kind==='aurora'?1150:kind==='dice'?diceOdds(c.target):extra?routeOdds(kind,c.route,level):kind==='plinko'?boards[risk][0]:kind==='darts'?500:Math.floor(6000/chance)
   const pay=x=>Number(BigInt(stake)*BigInt(x)/100n)
   if(!max){event.error=kind==='dice'?'Выберите сумму от 2 до 12.':'Проверьте маршрут.';return null}
   const peak=pay(max)
@@ -81,7 +81,8 @@ function instant(s,c,now,event,limits){
   }
   const id=crypto.randomUUID()
   let x,detail={}
-  if(kind==='dice'){
+  if(kind==='aurora'){detail=aurora(rand);x=detail.x}
+  else if(kind==='dice'){
     const dice=[rand(6)+1,rand(6)+1]
     detail={dice,target:c.target}
     x=dice[0]+dice[1]===c.target?max:0
