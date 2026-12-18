@@ -164,10 +164,14 @@ window.amber=(()=>{
     const pct=v=>v.toLocaleString('ru-RU',{maximumFractionDigits:2})+'%'
     const odds='Кристалл '+pct(100-risk)+' · Мина '+pct(risk)
     const quote=direct!=null?state.firstQuote:state.firstPicks?.[n-1]
-    const note=quote<1?(n===24?' · Даже при успехе вернётся меньше ставки':' · Выплата меньше ставки'):''
-    $('aHint').classList.toggle('belowStake',!g&&!final&&quote<1)
     const preset={safe:'Первый ход безопасен',bomb:'Мина на первом ходу'}[state.scenarios?.mines]
-    $('aHint').textContent=final?state.result:g?(testMode&&g.scenario!=='normal'&&!opened.length?'Тестовый сценарий':odds):[testMode&&preset?preset:odds,'Первый ход '+x(quote??0)+note+(testMode?' · Тестовые FC':'')].join('\n')
+    if(!g&&!final){
+      $('aCount').append(make('small','','Риск '+pct(testMode&&preset?(state.scenarios.mines==='bomb'?100:0):risk)))
+      $('betLabel').textContent='Ставка, FC'
+      $('betLabel').append(make('small','','1-й ход '+x(quote??0)))
+      $('betLabel').classList.toggle('belowStake',quote<1)
+    }
+    $('aHint').textContent=final?state.result:g?(testMode&&g.scenario!=='normal'&&!opened.length?'Тестовый сценарий':odds):testMode&&preset?preset:n===24&&quote<1?'Даже при успехе вернётся меньше ставки':''
   }
   return {init,enter,show,render}
 })()
