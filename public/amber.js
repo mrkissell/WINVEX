@@ -8,7 +8,7 @@ window.amber=(()=>{
       <button id="aSound" aria-label="Звук"></button><button id="aHelp" aria-label="Правила">?</button></div>
       <div class="shaft"><span id="aLabel"></span><strong id="aBalance"></strong></div>
       <div id="aRules" hidden><b>Янтарная шахта</b><p>Под плитками спрятаны мины. Мина завершает раунд без выплаты. После первого кристалла можно забрать указанную сумму, включая ставку. Она может быть меньше ставки. Последний кристалл оплачивается автоматически.</p>
-      <p>Чем больше мин, тем меньше шанс открыть кристалл. Расклад создаётся на сервере. Выход сохраняет раунд. История и проверка доступны в профиле.</p>
+      <p>Чем больше мин, тем меньше шанс открыть кристалл. При заданном шансе первый ход разыгрывается отдельно. Остальные мины распределены случайно. Коэффициент первого хода учитывает показанный шанс. Выход сохраняет раунд. История и проверка доступны в профиле.</p>
       <p><span id="aTestRule" hidden>Тестовые FC нельзя вывести. </span>Вывод основных FC зависит от наличия средств в казне.</p>
       <button id="aBuzz"></button><button id="aFast"></button><button id="aClose">Понятно</button></div>
       <div class="dig"><div id="stones"></div><div id="aVerdict" hidden role="status"></div></div>
@@ -62,7 +62,7 @@ window.amber=(()=>{
       const client=crypto.randomUUID()
       submit('mines',undefined,{stake,mines:+$('aRange').value,test:testMode,gameVersion:'amber1',client,
         scenario:state.scenarios?.mines,commit:state.commit,expectedHash:state.commit,
-        termsId:state.terms?.mines,limitRevision:state.limits?.revision,luck:state.luck})
+        termsId:state.terms?.mines,limitRevision:state.limits?.revision,luck:state.luck,firstChance:state.firstChance,luckRevision:state.luckRevision})
     }
   }
   function reset(){clearTimeout(timer);final=null;activeId=null;key='';$('aVerdict').hidden=true}
@@ -159,9 +159,15 @@ window.amber=(()=>{
     }
     btn.textContent=locked?'Подождите…':final?'Новый раунд':g?opened.length?'Забрать '+money(g.payout)+' FC':'Откройте клетку':state.demo?'Откройте в Telegram':state.banned?'Ставки заблокированы':paused?'Ставки на паузе':testMode?'Тестовая ставка':balance()>0?'Сделать ставку':'Открыть кошелёк'
     const luck=g?g.luck:state.luck
-    const bonus=!testMode&&luck!=null&&!opened.length?' · Защита первого хода '+luck+'%':''
+    const direct=testMode?null:g?g.firstChance:state.firstChance
+    const risk=opened.length?100*n/(25-opened.length):direct!=null?100-direct:4*n*(1-(testMode?0:luck||0)/100)
+    const pct=v=>v.toLocaleString('ru-RU',{maximumFractionDigits:2})+'%'
+    const odds='Кристалл '+pct(100-risk)+' · Мина '+pct(risk)
+    const quote=direct!=null?state.firstQuote:state.firstPicks?.[n-1]
+    const note=quote<1?(n===24?' · Даже при успехе вернётся меньше ставки':' · Выплата меньше ставки'):''
+    $('aHint').classList.toggle('belowStake',!g&&!final&&quote<1)
     const preset={safe:'Первый ход безопасен',bomb:'Мина на первом ходу'}[state.scenarios?.mines]
-    $('aHint').textContent=final?state.result:g?bonus.slice(3):'Кристаллы · '+(25-n)+'   /   Первый ход '+x(state.firstPicks?.[n-1]??0)+bonus+(testMode?' · Тестовые FC без вывода'+(preset?' · '+preset:''):'')
+    $('aHint').textContent=final?state.result:g?(testMode&&g.scenario!=='normal'&&!opened.length?'Тестовый сценарий':odds):[testMode&&preset?preset:odds,'Первый ход '+x(quote??0)+note+(testMode?' · Тестовые FC':'')].join('\n')
   }
   return {init,enter,show,render}
 })()

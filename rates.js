@@ -14,11 +14,12 @@ export async function ratesPanel(db,c){
   await setupRates(db)
   await ensure(db)
   if(c.action==='setLuck'){
-    if(c.scope!=='real-mines')return {error:'Перезапустите приложение для настройки бонуса.'}
-    if(typeof c.enabled!=='boolean'||!Number.isInteger(c.chance)||c.chance<0||c.chance>100||!Number.isSafeInteger(c.revision))
-      return {error:'Выберите шанс от 0 до 100%.'}
+    if(c.scope!=='first-pick')return {error:'Перезапустите приложение для настройки бонуса.'}
+    if(typeof c.enabled!=='boolean'||!Number.isInteger(c.chance)||c.chance<20||c.chance>100||!Number.isSafeInteger(c.revision))
+      return {error:'Выберите шанс от 20 до 100%.'}
+    // 0 = off, 1 = previous shield, 2 = direct probability. Preserve old settings until saved.
     const result=await db.prepare('UPDATE real_mines_luck SET enabled=?,chance=?,revision=revision+1 WHERE id=1 AND revision=?')
-      .bind(Number(c.enabled),c.chance,c.revision).run()
+      .bind(c.enabled?2:0,c.chance,c.revision).run()
     if(!result.meta.changes)return {error:'Настройки изменились. Откройте RTP заново.'}
   }
   if(c.action==='setRate'){

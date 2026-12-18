@@ -53,6 +53,15 @@ export function layout(n,rand){
   const pool=Array.from({length:25},(_,i)=>i)
   return Array.from({length:n},()=>pool.splice(rand(pool.length),1)[0])
 }
+// Position 0 denotes the first pick. The remaining positions are uniform offsets.
+export function firstPickLayout(n,chance,rand){
+  if(!Number.isInteger(chance)||chance<20||chance>100)throw Error('Invalid first pick probability')
+  const offsets=rand(100)<chance?[]:[0]
+  const rest=Array.from({length:24},(_,i)=>i+1)
+  while(offsets.length<n)offsets.push(rest.splice(rand(rest.length),1)[0])
+  return offsets
+}
+export const placeOffsets=(offsets,first)=>offsets.map(x=>(first+x)%25)
 // Column-major grid. Only the longest left-to-right match pays per spin.
 export const auroraLines=[[0,0,0,0,0],[1,1,1,1,1],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2]]
 export function slotPeak(slot='classic'){
@@ -90,15 +99,18 @@ export async function verify(bet,detail){
     return p.client===String(r.flightId)&&stop===p.stop&&(r.lost?r.x===stop&&bet.payout===0:r.x<stop&&match(r.x))
   }
   if(k==='mines'){
-    const bombs=layout(bet.mines,rand)
-    const protectedFirst=rand(100)<(detail.bonus||0)
     const first=r.opened[0]??r.hit
+    const direct=detail.firstChance!=null
+    if(direct&&(!Number.isInteger(detail.firstChance)||detail.firstChance<20||detail.firstChance>100))return false
+    const bombs=direct?placeOffsets(firstPickLayout(bet.mines,detail.firstChance,rand),first):layout(bet.mines,rand)
+    const protectedFirst=!direct&&rand(100)<(detail.bonus||0)
     if(protectedFirst&&bombs.includes(first)){
       const safe=Array.from({length:25},(_,i)=>i).filter(i=>!bombs.includes(i))
       bombs[bombs.indexOf(first)]=safe[rand(safe.length)]
     }
     let a=BigInt(detail.rate)*BigInt(bet.stake),b=100n
-    for(let i=0;i<r.opened.length;i++){a*=BigInt(25-i);b*=BigInt(25-bet.mines-i)}
+    if(direct){a*=100n;b*=BigInt(detail.firstChance)}
+    for(let i=direct?1:0;i<r.opened.length;i++){a*=BigInt(25-i);b*=BigInt(25-bet.mines-i)}
     return bet.payout===(r.lost?0:Number(a/b))&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
   }
   if(k==='aurora'){

@@ -54,3 +54,6 @@ main[data-page=amber] #notice:not(:empty){position:sticky;top:0;z-index:3;backgr
  #amber #aAction{min-height:43px}
  #amber #aHint{margin:3px 0;font-size:12px}
 }
+
+#amber #aHint{white-space:pre-line;line-height:1.25}
+#amber #aHint.belowStake{color:#ffce98;font-weight:650}

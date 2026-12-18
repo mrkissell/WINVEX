@@ -1,4 +1,4 @@
-import {aurora,slotPeak,diceOdds,layout,routeOdds,routeResult} from './public/proof.js'
+import {aurora,slotPeak,diceOdds,layout,routeOdds,routeResult,firstPickLayout,placeOffsets} from './public/proof.js'
 export const UNIT=1e6
 // At 10x the final wallet is the starting balance plus nine stakes.
 export function practiceCrashMax(score){
@@ -17,10 +17,11 @@ function random(n){
 }
 // Inverse probability of n safe picks, scaled by the selected return.
 // Keep the rational value until rounding the payout to micro-FC.
-export function mineQuote(size,bombs,n,rtp,stake){
+export function mineQuote(size,bombs,n,rtp,stake,firstChance=null){
   if(!n)return {x:100,payout:stake}
   let a=BigInt(rtp),b=1n
-  for(let i=0;i<n;i++){a*=BigInt(size-i);b*=BigInt(size-bombs-i)}
+  if(firstChance!=null){a*=100n;b*=BigInt(firstChance)}
+  for(let i=firstChance==null?0:1;i<n;i++){a*=BigInt(size-i);b*=BigInt(size-bombs-i)}
   return {x:Number(a/b),payout:Number(BigInt(stake)*a/(100n*b))}
 }
 export function multiplier(size,bombs,n,rtp=60){
@@ -175,7 +176,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
         if(event.risk)event.risk.needed=bounds.exposure-stake
       }
     }
-    const max=bounds.exposure??(a==='crash'?stake*10:mineQuote(25,mines,25-mines,rtp,stake).payout)
+    const max=bounds.exposure??(a==='crash'?stake*10:mineQuote(25,mines,25-mines,rtp,stake,event.firstChance).payout)
     if(!Number.isSafeInteger(s.score-stake+max)){
       event.error=a==='crash'?'Краш · возможная выплата превысит предел баланса. Уменьшите ставку.':'Уменьшите ставку или измените число мин.';return null
     }
@@ -193,11 +194,16 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
     else{
       if(Number.isInteger(luck)&&luck>=0&&luck<=100)g.luck=luck
       g.size=25
-      g.bombs=layout(mines,event.rand||random)
+      if(bankIsReal&&event.firstChance!=null){
+        g.firstChance=event.firstChance
+        g.bombs=firstPickLayout(mines,g.firstChance,event.rand||random)
+      }else g.bombs=layout(mines,event.rand||random)
       if(event.proof){
         g.proof=event.proof
-        g.shield=event.rand(100)<(g.luck||0)
-        g.swap=event.rand(25-mines)
+        if(g.firstChance==null){
+          g.shield=event.rand(100)<(g.luck||0)
+          g.swap=event.rand(25-mines)
+        }
       }
     }
     event.round=g
@@ -212,6 +218,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   }
   let lost=false
   if(!flying&&valid&&a==='open'&&Number.isInteger(i)&&i>=0&&i<size&&!g.opened.includes(i)){
+    if(!g.opened.length&&g.firstChance!=null)g.bombs=placeOffsets(g.bombs,i)
     if(!g.opened.length&&bankIsReal&&g.luck!=null&&g.scenario==null){
       g.protectedFirst=g.shield??(random(100)<g.luck)
       if(g.protectedFirst)g.scenario='safe'
@@ -229,7 +236,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   }
   const n=g.opened.length,elapsed=Math.max(0,now-g.start)
   const rtp=g.rtp??97
-  const quote=flying?null:mineQuote(size,g.bombs.length,n,rtp,stake)
+  const quote=flying?null:mineQuote(size,g.bombs.length,n,rtp,stake,g.firstChance)
   const x=flying?Math.min(g.ceiling??(g.rtp?1000:Infinity),100+Math.floor(elapsed/100)):quote.x
   if(flying)lost=x>=g.limit
   const payout=lost?0:!flying&&g.rtp?quote.payout:Number(BigInt(stake)*BigInt(x)/100n)
@@ -238,7 +245,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
     if(!Number.isSafeInteger(s.score+payout))throw Error('Balance overflow')
     s.score+=payout
     s.result='Забрали '+payout/UNIT+' FC при '+(x/100).toFixed(2)+'×'
-  }else return {kind:g.kind,id:g.id,hash:g.proof?.hash,luck:g.luck,flightId:g.flightId,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:stake/UNIT,elapsed,payout:payout/UNIT}
+  }else return {kind:g.kind,id:g.id,hash:g.proof?.hash,luck:g.luck,firstChance:g.firstChance,flightId:g.flightId,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:stake/UNIT,elapsed,payout:payout/UNIT}
   event.round=g
   event.payout=payout
   event.x=lost&&flying?g.limit:x

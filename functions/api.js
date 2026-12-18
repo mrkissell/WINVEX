@@ -116,7 +116,9 @@ export async function onRequestPost({request,env}){
       (SELECT max(id) FROM winvex_rates WHERE kind='mines') minesRev,
       (SELECT rate FROM winvex_rates WHERE kind='crash' ORDER BY id DESC LIMIT 1) crash,
       (SELECT rate FROM winvex_rates WHERE kind='mines' ORDER BY id DESC LIMIT 1) mines,
-      (SELECT chance FROM real_mines_luck WHERE id=1 AND enabled=1) luck
+      (SELECT chance FROM real_mines_luck WHERE id=1 AND enabled=1) luck,
+      (SELECT chance FROM real_mines_luck WHERE id=1 AND enabled=2) firstChance,
+      (SELECT revision FROM real_mines_luck WHERE id=1) luckRevision
       FROM winvex_v2 WHERE uid=?`,uid).first()
     let row
     try{row=await userRow()}
@@ -157,6 +159,12 @@ export async function onRequestPost({request,env}){
       const rates={crash:row.crash,mines:row.mines}
       const terms={crash:row.crashRev,mines:row.minesRev}
       if(c.action==='mines'){
+        if(c.test!==true){
+          if((c.firstChance??null)!==row.firstChance||row.firstChance!=null&&c.luckRevision!==row.luckRevision)
+            return reply({error:'Шанс изменился. Проверьте условия перед ставкой. FC не списаны.'})
+          event.firstChance=row.firstChance
+          event.luckRevision=row.luckRevision
+        }
         if(c.gameVersion!=='amber1'||c.termsId!==terms.mines||c.limitRevision!==limits.revision||
            c.version!==s.version||s.game||s.practice?.game)
           return reply({error:'Обновите условия раунда. Новая ставка не списана.'})
@@ -169,7 +177,7 @@ export async function onRequestPost({request,env}){
       const game=play(s,c,now,event,rates,c.action==='mines'?undefined:limits,row.luck)
       if(event.start&&!event.test&&event.round.kind==='mines'){
         event.risk={revision:limits.revision}
-        event.round.exposure=mineQuote(25,c.mines,25-c.mines,rates.mines,event.round.stake).payout
+        event.round.exposure=mineQuote(25,c.mines,25-c.mines,rates.mines,event.round.stake,event.firstChance).payout
       }
       if(event.start&&!event.test&&event.round.kind==='mines')event.checkLuck=true
       if(event.error)return reply({error:event.error,limits})
@@ -189,13 +197,13 @@ export async function onRequestPost({request,env}){
       if(game){
         if(game.kind==='mines'){
           let factor=game.rtp/100
-          for(let i=0;i<=game.opened.length;i++)factor*=(game.size-i)/(game.size-game.mines-i)
+          for(let i=0;i<=game.opened.length;i++)factor*=i===0&&game.firstChance!=null?100/game.firstChance:(game.size-i)/(game.size-game.mines-i)
           game.nextPick=factor
         }
         delete game.rtp
       }
       const hideResult=!admin&&s.lastRound?.test
-      return reply({commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:String(s.score/UNIT),
+      return reply({commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,firstChance:row.firstChance,luckRevision:row.luckRevision,firstQuote:row.firstChance==null?null:rates.mines/row.firstChance,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

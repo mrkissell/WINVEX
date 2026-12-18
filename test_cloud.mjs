@@ -94,6 +94,43 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
     assert.equal(round.testScore,'5')
     assert.equal(round.score,member.score)
   }
+  const config={action:'setLuck',scope:'first-pick',enabled:true,chance:100,revision:0}
+  assert.ok((await ratesPanel(env.DB,{...config,chance:19})).error)
+  await ratesPanel(env.DB,config)
+  const fresh=await (await send('view')).json()
+  assert.equal(fresh.firstChance,100)
+  assert.equal(fresh.firstQuote,0.6)
+  const terms={...start,mines:24,commit:fresh.commit}
+  assert.ok((await (await send('mines',fresh.version,2,terms)).json()).error)
+  const active=await (await send('mines',fresh.version,2,{...terms,firstChance:100,luckRevision:fresh.luckRevision})).json()
+  assert.equal(active.game.nextPick,0.6)
+  assert.equal(active.score,'142.25')
+  await ratesPanel(env.DB,{...config,chance:20,revision:1})
+  const done=await (await send('open',active.version,2,{cell:17})).json()
+  assert.equal(done.firstChance,20)
+  assert.equal(done.firstQuote,3)
+  assert.equal(done.score,'148.25')
+  const audit=await dashboard(env.DB,{action:'audit',bet:active.game.id})
+  assert.equal(await verify(audit.bet,audit.events.at(-1).detail),true)
+})
+test('direct first pick odds and quoted RTP match for all mine counts',()=>{
+  for(const chance of [20,35,80,100])for(let mines=1;mines<=24;mines++){
+    let hits=0
+    for(let roll=0;roll<100;roll++){
+      let calls=0
+      const s={version:0,score:1000000}
+      play(s,{action:'mines',version:0,mines,stake:'1'},0,{firstChance:chance,rand:n=>calls++===0?roll:0},{mines:80})
+      play(s,{action:'open',version:1,cell:13},1)
+      if(s.lastRound?.lost)hits++
+    }
+    assert.equal(hits,100-chance)
+    let prob=chance/100
+    for(let step=1;step<=25-mines;step++){
+      if(step>1)prob*=(26-mines-step)/(26-step)
+      const q=mineQuote(25,mines,step,80,1000000,chance)
+      assert.ok(Math.abs(prob*q.payout-800000)<1.001)
+    }
+  }
 })
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
@@ -352,7 +389,7 @@ test('separate global rates, frozen rounds, settings conflicts and real settleme
     return {bind:bound,...bound()}
   },batch:qs=>qs.map(q=>q.run())}
   const panel=async c=>(await ratesPanel(d1,c||{})).rates
-  const luck={action:'setLuck',scope:'real-mines',enabled:true,chance:100,revision:0}
+  const luck={action:'setLuck',scope:'first-pick',enabled:true,chance:100,revision:0}
   assert.equal((await ratesPanel(d1,{})).luck.enabled,0)
   assert.ok((await ratesPanel(d1,{...luck,scope:undefined})).error)
   assert.ok((await ratesPanel(d1,{...luck,chance:101})).error)

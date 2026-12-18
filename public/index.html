@@ -1278,7 +1278,10 @@ function showRates(rows,luck,quickRate){
   const panel=$('ratePanel')
   panel.replaceChildren()
   if(luck){
-    state.luck=luck.enabled?luck.chance:null
+    state.luck=luck.enabled===1?luck.chance:null
+    state.firstChance=luck.enabled===2?luck.chance:null
+    state.luckRevision=luck.revision
+    state.firstQuote=state.firstChance?rows.find(r=>r.kind==='mines').rate/state.firstChance:null
     const box=make('article','rateBox'),head=make('div','row'),line=make('div','row')
     const toggle=make('button'),slider=make('input'),value=make('output')
     const preview=make('div','luckPreview')
@@ -1288,14 +1291,14 @@ function showRates(rows,luck,quickRate){
     count.value='5'
     count.style.width='auto'
     pick.append(count)
-    let enabled=!!luck.enabled
+    let enabled=luck.enabled===2
     slider.type='range'
-    slider.min=0
+    slider.min=20
     slider.max=100
-    slider.value=luck.chance
-    slider.setAttribute('aria-label','Шанс защиты первого хода')
+    slider.value=Math.max(20,luck.chance)
+    slider.setAttribute('aria-label','Шанс кристалла на первом ходу')
     toggle.setAttribute('role','switch')
-    toggle.setAttribute('aria-label','Защита первого хода')
+    toggle.setAttribute('aria-label','Задать шанс кристалла')
     const pct=n=>n>99.995&&n<100?'>99,99%':n.toLocaleString('ru-RU',{maximumFractionDigits:2})+'%'
     const draw=()=>{
       const chance=enabled?Number(slider.value)/100:0
@@ -1303,18 +1306,19 @@ function showRates(rows,luck,quickRate){
       toggle.setAttribute('aria-checked',String(enabled))
       toggle.classList.toggle('primary',enabled)
       slider.disabled=!enabled
-      value.textContent=pct(chance*100)
-      const m=Number(count.value),base=m/25,hit=base*(1-chance)
-      const expected=rate*(1+chance*m/(25-m))
+      value.textContent=enabled?pct(chance*100):'Авто'
+      const m=Number(count.value),base=m/25,hit=enabled?1-chance:base
+      const expected=rate
       preview.replaceChildren(make('b','',m+' из 25 клеток с миной'))
       function pair(label,text,warning=false){
         const row=make('div','row')
         row.append(make('span','',label),make('b',warning?'bad':'',text))
         preview.append(row)
       }
-      pair('Риск без защиты',pct(base*100))
+      pair('Риск в обычном режиме',pct(base*100))
       pair('Риск на первом ходу',pct(hit*100))
       pair('Кристалл на первом ходу',pct((1-hit)*100))
+      pair('Первый кристалл',(rate/(100*(1-hit))).toFixed(3)+'×')
       pair('Расчётный возврат',pct(expected),expected>100)
       preview.append(make('small','',expected>100?'В среднем выплаты превысят ставки.':'Возврат — доля ставок, выплачиваемая в среднем.'))
       const table=make('table'),tr=table.insertRow()
@@ -1333,14 +1337,14 @@ function showRates(rows,luck,quickRate){
     toggle.onclick=()=>{enabled=!enabled;draw()}
     slider.oninput=count.onchange=draw
     draw()
-    head.append(make('h3','','Защита первого хода'),toggle)
+    head.append(make('h3','','Шанс кристалла'),toggle)
     line.append(slider,value)
-    const save=make('button','','Сохранить защиту')
+    const save=make('button','','Сохранить шанс')
     save.onclick=()=>{
-      if(enabled&&Number(slider.value)>0&&!confirm('Включить защиту первого хода для всех новых ставок на реальные FC? При большом числе мин выплаты могут превысить казну.'))return
-      api('setLuck',undefined,{scope:'real-mines',enabled,chance:Number(slider.value),revision:luck.revision})
+      if(!confirm(enabled?'Первый ход · кристалл '+slider.value+'%, мина '+(100-slider.value)+'%. Пересчитать коэффициенты для новых ставок?':'Вернуть обычные шансы для новых ставок?'))return
+      api('setLuck',undefined,{scope:'first-pick',enabled,chance:Number(slider.value),revision:luck.revision})
     }
-    box.append(head,make('p','','Ползунок задаёт шанс обезвредить мину при первом нажатии. При 0% защиты нет. Дальше риск зависит от числа мин и оставшихся клеток.'),line,save,make('small','','Для всех новых раундов на основные FC. Выбор числа мин ниже меняет только пример.'),pick,preview)
+    box.append(head,make('p','','Первый ход для всех игроков. В режиме «Авто» шанс зависит от числа мин. При заданном шансе меняются коэффициенты, RTP сохраняется.'+(luck.enabled===1?' До сохранения действует прежняя защита '+luck.chance+'%.':'')+''),line,save,make('small','','Для всех новых раундов на основные FC. Выбор числа мин ниже меняет только пример.'),pick,preview)
     panel.append(box)
   }
 }
@@ -2584,7 +2588,7 @@ async function roundDetail(id,box){
       r.spins.forEach((s,i)=>box.append(make('p','',(r.slot==='plus'||r.slot==='bonus'?'Вращение '+(i+1):i?'Бонус '+i:'Вращение')+' · '+s.win/100+'×')))
     }
     if(end?.proof){
-      const {verify}=await import('/proof.js?v=slot-series')
+      const {verify}=await import('/proof.js?v=first-pick')
       const savedClient=readPref('client:'+id,'')
       const ok=(!savedClient||savedClient===end.proof.client)&&await verify(bet,end)
       const initial=readPref('hash:'+id,'')

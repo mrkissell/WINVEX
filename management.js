@@ -30,6 +30,10 @@ export async function save(db,uid,row,s,event){
   if(event.checkLuck){
     guard+=' AND (SELECT chance FROM real_mines_luck WHERE id=1 AND enabled=1) IS ?'
     params.push(g.luck??null)
+    if(event.luckRevision!=null){
+      guard+=' AND (SELECT revision FROM real_mines_luck WHERE id=1)=?'
+      params.push(event.luckRevision)
+    }
   }
   if(event.start&&g.flightId){
     guard+=" AND CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)<?"
@@ -48,7 +52,7 @@ export async function save(db,uid,row,s,event){
   const audit={action:['view','settle','open','cash','mines','crash','plinko','number','darts'].includes(event.action)?event.action:(move?'open':event.start?'start':'finish'),
     version:s.version,before:bank(before),after:bank(s),test,stake:g.stake,kind:g.kind,
     flight:g.flightId,auto:g.auto,ceiling:g.ceiling,steps:g.steps,rate:g.rtp,
-    opened:g.opened,cell:event.cell,scenario:g.scenario,bonus:g.luck,protectedFirst:g.protectedFirst,
+    opened:g.opened,cell:event.cell,scenario:g.scenario,bonus:g.luck,firstChance:g.firstChance,protectedFirst:g.protectedFirst,
     ...(closed?{proof:g.proof,outcome:s.lastRound,bombs:g.bombs,payout:event.payout}:{}),
     ...(closed&&g.kind==='crash'?{elapsed:Math.max(0,(event.at||Date.now())-g.start)}:{})}
   const journal=db.prepare(`INSERT INTO round_events(bet,uid,at,detail)
