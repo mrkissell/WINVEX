@@ -602,10 +602,10 @@ nav .on .icon{filter:none}
 </section>
 <section id="stats" class="panel" hidden>
 <p id="alerts" hidden></p>
-<details class="ledger"><summary>Финансы и журнал действий</summary>
+<details class="ledger" id="performance"><summary>Статистика и финансы</summary><div id="metrics"></div>
 <div class="row"><select id="periodSelect" aria-label="Период"><option value="1">Сутки</option><option selected value="7">7 дней</option><option value="30">30 дней</option></select><button id="refreshReport">Обновить</button></div>
 <div id="report"></div></details><div id="summary"></div>
-<div class="controls adminTabs"><button id="players">Игроки</button><button id="bets">Ставки</button><button hidden id="rates">RTP</button><button id="risk">Риски</button></div>
+<div class="controls adminTabs"><button id="players">Игроки</button><button id="bets">Ставки</button><button id="rates">Удача</button><button id="risk">Риски</button></div>
 <div id="riskPanel" hidden>
 <div id="riskBoard"></div>
 <button hidden id="pauseAll" type="button">Приостановить все игры на реальные FC</button>
@@ -1281,6 +1281,8 @@ function showRates(rows,luck,quickRate){
     state.luck=luck.enabled?luck.chance:null
     const box=make('article','rateBox'),head=make('div','row'),line=make('div','row')
     const toggle=make('button'),slider=make('input'),value=make('output')
+    const preview=make('div','luckPreview')
+    const rate=rows.find(r=>r.kind==='mines')?.rate
     let enabled=!!luck.enabled
     slider.type='range'
     slider.min=0
@@ -1294,59 +1296,31 @@ function showRates(rows,luck,quickRate){
       toggle.setAttribute('aria-checked',String(enabled))
       toggle.classList.toggle('primary',enabled)
       slider.disabled=!enabled
-      value.textContent=slider.value+'%'
+      value.textContent=(enabled?slider.value:0)+'%'
+      const chance=enabled?Number(slider.value)/100:0
+      preview.replaceChildren(make('b','','Первый ход · Мины'))
+      for(const m of [5,24]){
+        const hit=m/25*(1-chance)
+        const expected=rate*(1+chance*m/(25-m))
+        const row=make('div','row')
+        row.append(make('span','',m+' мин · риск '+(hit*100).toFixed(2)+'%'),make('b',expected>100?'bad':'','Возврат '+expected.toFixed(1)+'%'))
+        preview.append(row)
+      }
+      preview.append(make('small','','Риск — шанс попасть на мину. Возврат — расчётная доля выплат от ставок при игре до первого кристалла. Выше 100% означает ожидаемый убыток.'))
     }
     toggle.onclick=()=>{enabled=!enabled;draw()}
     slider.oninput=draw
     draw()
-    head.append(make('h3','','Удача · основные FC'),toggle)
+    head.append(make('h3','','Общая удача'),toggle)
     line.append(slider,value)
     const save=make('button','','Сохранить удачу')
     save.onclick=()=>{
       if(enabled&&Number(slider.value)>0&&!confirm('Включить защиту первого хода для всех новых ставок на реальные FC? При большом числе мин выплаты могут превысить казну.'))return
       api('setLuck',undefined,{scope:'real-mines',enabled,chance:Number(slider.value),revision:luck.revision})
     }
-    box.append(head,line,make('p','','Шанс защиты первого хода для всех новых ставок на основном балансе в Минах. Коэффициенты сохраняются. При 100% первый ход всегда безопасен. Риск крупных выплат особенно высок при 24 минах.'),save)
+    box.append(head,make('p','','Для всех игроков на основные FC. Сейчас доступна одна игра — Мины. Бонус защищает первый ход, коэффициенты остаются прежними. 0% — обычная игра.'),line,preview,save,make('small','','После сохранения действует на новые раунды. Текущие ставки и тестовые игры не меняются.'))
     panel.append(box)
   }
-  const info=make('p','','RTP Краша и Мин для всех игроков. В восьми быстрых играх RTP фиксирован около '+quickRate+'%. Изменения действуют только на новые ставки. Процент означает среднюю долю возврата на длинной дистанции.')
-  info.id='rateInfo'
-  panel.append(info)
-  for(const r of rows){
-    const name=r.kind==='crash'?'Краш':'Мины'
-
-    const box=make('article','rateBox'),top=make('div','row'),out=make('output')
-    top.append(make('h3','',name),out)
-    const line=make('div','row'),slider=make('input'),less=make('button','','−'),more=make('button','', '+')
-    slider.type='range'
-    slider.min=1;slider.max=100;slider.step=1;slider.value=r.rate
-    slider.setAttribute('aria-label','RTP '+name)
-    const save=make('button','cta'),hint=make('small')
-    const update=()=>{
-      const rate=Number(slider.value)
-      out.textContent=rate+'%'
-      save.disabled=rate===r.rate
-      save.textContent=save.disabled?'Действует '+rate+'%':'Установить '+rate+'% для всех'
-      hint.textContent=r.kind==='crash'?'Мгновенный краш · '+(100-rate)+'%':'Первый кристалл при 3 минах ≈ '+(rate/88).toFixed(3)+'×'
-    }
-    slider.oninput=update
-    less.onclick=()=>{slider.stepDown();update()}
-    more.onclick=()=>{slider.stepUp();update()}
-    save.onclick=()=>{
-      const rate=Number(slider.value)
-      if(!busy&&confirm(name+' · Изменить RTP с '+r.rate+'% на '+rate+'% для всех новых ставок?')){
-        api('setRate',undefined,{rate,kind:r.kind,revision:r.id})
-      }
-    }
-    update()
-    line.append(less,slider,more)
-    const actual=r.stakes?(100*r.paid/r.stakes).toFixed(2)+'%':'нет ставок'
-    box.append(top,make('small','','Сейчас '+r.rate+'% · с '+new Date(r.since).toLocaleString('ru')),line,hint,save,
-      make('p','','Фактический возврат · '+actual),
-      make('small','','Завершено: '+r.rounds+' · Ставки: '+money(r.stakes/1e6)+' FC · Выплаты: '+money(r.paid/1e6)+' FC'))
-    panel.append(box)
-  }
-  panel.append(make('small','','Статистика с последнего изменения каждой игры. Тестовые и открытые раунды исключены. Выплаты округляются вниз до 0,000001 FC.'))
 }
 $('rates').onclick=()=>api('rates')
 function showAdmin(data){
@@ -2641,6 +2615,23 @@ async function analytics(){
   try{
     const d=await extraRequest('analytics',{days:Number($('periodSelect').value)})
     if(seq!==analysisSeq)return
+    const metrics=$('metrics')
+    if(d.daily&&d.windows){
+      const net=d.daily.stakes-d.daily.payouts
+      metrics.replaceChildren(make('small','','Итог игр за 24 часа · '+d.daily.rounds+' раундов'),
+        make('strong',net<0?'bad':'', (net>0?'+':'')+fc(net)),
+        make('small','','Ставки '+fc(d.daily.stakes)+' · Выплаты '+fc(d.daily.payouts)),
+        make('h3','','Фактический RTP'))
+      for(const w of d.windows){
+        const row=make('div','row')
+        row.append(make('span','','Последние '+w.n+(w.rounds<w.n?' · есть '+w.rounds:'')),make('b',w.payouts>w.stakes?'bad':'',w.stakes?(100*w.payouts/w.stakes).toFixed(2)+'%':'—'))
+        metrics.append(row)
+      }
+      metrics.append(make('small','','Выплаты / ставки. Только завершённые раунды на основные FC, по времени начала.'),
+        make('h3','','Возможные выплаты по открытым играм'),
+        make('b','',d.exposure==null?'Нет полного расчёта':fc(d.exposure)))
+      if(d.free<0)metrics.append(make('p','bad','До покрытия обязательств и целевого резерва не хватает '+fc(-d.free)))
+    }
     const warn=$('alerts')
     warn.textContent=[d.reason,d.free<0?'Дефицит с учётом резерва · '+fc(-d.free):'',...d.flags.map(v=>'Проверить ID '+v.uid+' · '+v.reason+' ('+v.n+')')].filter(Boolean).join(' • ')
     warn.hidden=!warn.textContent
@@ -2659,7 +2650,7 @@ async function analytics(){
       line.append(make('summary','',new Date(l.at).toLocaleString('ru')+' · '+(names[l.action]||l.action)),make('small','','ID '+l.uid+' · '+({ok:'выполнено',pending:'нет подтверждения',rejected:'отклонено'})[l.status]),make('pre','',l.detail))
       box.append(line)
     }
-  }catch{$('alerts').hidden=false;$('alerts').textContent='Аналитика временно недоступна'}
+  }catch{if(seq!==analysisSeq)return;$('metrics').textContent='Данные не обновились';$('alerts').hidden=false;$('alerts').textContent='Аналитика временно недоступна'}
 }
 $('periodSelect').onchange=analytics
 $('refreshReport').onclick=analytics

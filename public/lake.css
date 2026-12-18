@@ -94,3 +94,13 @@ main :is(.panel,#treasury,.ledger,.periods article){background:#10253e;border-co
  #app>section:not([hidden]),#hero:not([hidden]){animation:arrive .28s ease-out}
  @keyframes arrive{from{opacity:0;transform:translateY(5px)}}
 }
+
+#metrics,.luckPreview{display:grid;gap:8px;padding:14px;margin:12px 0;background:#071a2d;border:1px solid #28435a;border-radius:16px}
+#metrics>strong{font-size:24px;color:var(--gold)}
+#metrics h3{margin:8px 0 2px;font-size:16px}
+#metrics .bad,.luckPreview .bad{color:#ffa291}
+#ratePanel .rateBox{padding:14px;background:var(--sheet);border-radius:18px}
+#ratePanel input[type=range]{flex:1;min-width:0;accent-color:var(--gold)}
+#ratePanel output{min-width:68px;text-align:right;color:var(--gold)}
+#ratePanel article>button{width:100%;margin-bottom:12px}
+#ratePanel .luckPreview .row{margin:0;flex-wrap:wrap;font-size:13px}

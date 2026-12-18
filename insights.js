@@ -23,6 +23,15 @@ export async function report(db,days){
   await ensure(db);await setupRisk(db);await logTable(db)
   const now=Date.now(),span=[1,7,30].includes(days)?days:7,from=now-span*day,step=span===1?3600000:day
   const query=async(sql,...args)=>(await db.prepare(sql).bind(...args).all()).results
+  // Compare by stake volume, not by averaging individual multipliers.
+  const windows=await query(`WITH recent AS (
+      SELECT stake,payout,started,rowid AS seq FROM winvex_bets WHERE ${real} ORDER BY started DESC,rowid DESC LIMIT 1000
+    ), numbered AS (SELECT stake,payout,row_number() OVER (ORDER BY started DESC,seq DESC) AS pos FROM recent),
+    sizes(n) AS (VALUES (100),(500),(1000))
+    SELECT n,count(pos) rounds,total(stake) stakes,total(payout) payouts
+    FROM sizes LEFT JOIN numbered ON pos<=n GROUP BY n ORDER BY n`)
+  const daily=await db.prepare(`SELECT count(*) rounds,total(stake) stakes,total(payout) payouts
+    FROM winvex_bets WHERE ${real} AND started>=?`).bind(now-day).first()
   const games=await query('SELECT kind,count(*) rounds,sum(stake) stakes,sum(payout) payouts FROM winvex_bets WHERE '+real+' AND started>=? GROUP BY kind ORDER BY rounds DESC',from)
   const series=await query('SELECT CAST((started-?)/? AS INTEGER) slot,sum(stake) stakes,sum(payout) payouts FROM winvex_bets WHERE '+real+' AND started>=? GROUP BY 1',from,step,from)
   const flow=await query(`WITH movements AS (
@@ -34,7 +43,7 @@ export async function report(db,days){
     UNION ALL SELECT uid,count(*),'Неудачные выводы за сутки' FROM winvex_v2 u,json_each(u.data,'$.withdrawals') j WHERE json_extract(j.value,'$.finished')>=? AND json_extract(j.value,'$.status') IN ('empty','rejected') GROUP BY uid HAVING count(*)>=3 LIMIT 30`,now-60000,now-day)
   const logs=await query('SELECT * FROM staff_actions ORDER BY id DESC LIMIT ?',100)
   const r=await capacity(db)
-  return {games,series,flow,from,step,span,logs,flags,reason:r.reason,wallets:r.wallets,pending:r.pending,balance:r.balance,held:r.held,free:r.free}
+  return {games,series,flow,from,step,span,logs,flags,daily,windows,exposure:r.unknown?null:r.exposure,reason:r.reason,wallets:r.wallets,pending:r.pending,balance:r.balance,held:r.held,free:r.free}
 }
 export async function room(db){
   await ensure(db)
