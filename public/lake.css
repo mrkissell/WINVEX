@@ -1,0 +1,96 @@
+html:root{--ink:#fff7e8;--muted:#c1cfdf;--line:#264059;--sheet:#10253e;--field:#061629;--copper:#ffb347;--gold:#ffb347;--amber:linear-gradient(160deg,#ffcb6a,#f3a13e);--w:min(100vw,470px)}
+body{background:#051427;color:var(--ink);font:15px/1.4 "Segoe UI",Arial,sans-serif}
+body:before,.vault,.shortcuts,header .brand svg,#score,#inboxPanel>summary,nav button:before,nav button:after,#intro .forgeMark{display:none!important}
+body main{background:linear-gradient(transparent 72%,#051427) 0 0/100% calc(var(--w)*.63) no-repeat,url(lake.png) top center/100% auto no-repeat;padding:calc(var(--w)*.032 + env(safe-area-inset-top)) 4% 20px;padding-inline:calc(var(--w)*.04);container-type:inline-size}
+body:has(nav:not([hidden])) main{height:calc(100dvh - 66px - var(--bottom));padding-bottom:22px}
+main header{display:flex;align-items:center;gap:10px;margin:0;padding:0 1%;height:12cqw;position:static;background:none;border:0}
+header .brand{width:auto;filter:none;margin-right:auto;transform:none}
+.brand:after{content:'WINVEX';font:bold 7cqw Georgia,serif;color:var(--ink)}
+#who,#alerts,#seeAll{padding:0;background:none;border:0;color:var(--ink);font-size:4cqw}
+#who{max-width:53%;min-width:0}
+#greet{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:4cqw}
+#who i,.place i{display:grid;place-items:center;border-radius:50%;width:11cqw;aspect-ratio:1;overflow:hidden;background:#273f59 url(lake.png) 86% 56%/240% auto;flex:none}
+#portrait{width:100%;height:100%;object-fit:cover;border:none}
+:is(#alerts,#hero,#feed,#account) svg{width:6cqw;height:6cqw;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#alerts{min-height:40px;position:relative}
+#alerts.unread:after{content:'';position:absolute;top:6px;right:0;background:var(--gold);border-radius:50%;width:7px;height:7px}
+#inboxPanel[open]{background:#0b2038;padding:12px;position:absolute;top:17cqw;left:4%;right:4%;z-index:6;max-height:56vh;overflow:auto;border-radius:18px}
+#hero{margin-top:15cqw;text-shadow:0 2px 6px #00101e}
+#label{font:bold 5.6cqw/1.25 "Segoe UI",sans-serif}
+#amountHero{display:block;font:bold 12cqw/1.24 "Segoe UI",sans-serif;height:16cqw;overflow-wrap:anywhere}
+#amountHero.long{font-size:7cqw;line-height:16cqw}
+#hero>div{margin-top:11cqw;display:grid;grid-template-columns:1fr 1fr;gap:2.5cqw}
+#hero button{height:14cqw;min-height:44px;border-radius:4cqw;border:0;background:linear-gradient(150deg,#3a506b,#21344d);font-size:4.6cqw;font-weight:700;padding:0;color:var(--ink)}
+#hero #addCash,#filters .selected,#ranking .tabs button.on,main .cta,#applyLimits{background:var(--amber);color:#08172a}
+#feed{margin-top:8cqw}
+#feed>div:first-child{display:flex;align-items:center;justify-content:space-between}
+#feed h2,#collection h2{font:bold 5.8cqw/1.25 "Segoe UI",sans-serif;margin:0}
+#seeAll{color:var(--gold);min-height:36px}
+.operation{display:flex;align-items:center;border-bottom:1px solid var(--line);min-height:16.6cqw;gap:5cqw;font-size:4.3cqw;padding:2cqw 1% 2cqw 2%}
+.operation svg,#account svg{color:var(--gold);width:7.5cqw;height:7.5cqw}
+.operation small{display:block;color:#e6e3df;font:400 3.55cqw/1.4 "Segoe UI",sans-serif}
+.operation strong{margin-left:auto;text-align:right;max-width:46%;overflow-wrap:anywhere}
+.empty{padding:24px 0;color:var(--muted)}
+#app #account,.more{display:block;width:100%;margin:6cqw 0 0;background:linear-gradient(110deg,#102841,#0d2038);border-radius:3.5cqw;padding:0;border:none;position:static}
+#account summary,.more summary{display:flex;gap:4cqw;align-items:center;cursor:pointer;font-size:4.4cqw;font-weight:650;padding:3.6cqw 4cqw}
+#account summary:after,.more summary:after{content:'›';margin-left:auto;font-size:6cqw;line-height:1}
+#account[open] summary:after,.more[open] summary:after{transform:rotate(90deg)}
+.more{margin-top:12cqw;padding:0 10px}
+.more summary{font-size:15px}
+#funds:not([data-open=depositBox]) :is(#depositBox,#user),#funds:not([data-open=withdrawPanel]) #withdrawPanel{display:none}
+#funds[data-open=""]{display:none}
+#funds{margin-top:15px}
+#filters,#ranking .tabs{display:flex;gap:6px;margin:15px 0}
+#filters button,#ranking .tabs button{background:#10253e;color:var(--ink);padding:8px 6px;flex:auto;border-radius:24px;font-size:3.8cqw}
+#collection h1,#ranking h2{font:bold 8cqw Georgia,serif;margin:11cqw 0 28cqw}
+#collection h2{margin-bottom:3cqw}
+.covers{display:grid;grid-template-columns:1fr 1fr;gap:2.3cqw}
+.covers article{position:relative;aspect-ratio:1;display:grid;align-items:end;text-align:center;border-radius:5cqw;border:1px solid var(--line);background:linear-gradient(transparent 60%,#06172ad9 86%,#06172a),url(cards.png) var(--pos,0 0)/201% 201%;padding-bottom:3cqw;font:bold 6.6cqw Georgia,serif;text-shadow:0 2px 6px #021020}
+.covers article:nth-child(2){--pos:100% 0}.covers article:nth-child(3){--pos:0 100%}.covers article:nth-child(4){--pos:100% 100%}
+.covers small{position:absolute;top:8px;left:8px;padding:4px 9px;border-radius:12px;background:#06172adc;color:var(--ink);font:600 12px "Segoe UI",sans-serif}
+#ranking h2{margin:7cqw 0 2cqw}
+#ranking .tabs:first-of-type{width:72%;margin-bottom:8cqw}
+#ranking{display:flex;flex-direction:column}
+#ranking .tabs:nth-of-type(2),#rankHint{order:1}
+#rankHint{margin:0;color:var(--muted)}
+body main{background-attachment:local}
+#ranking .podium{background-image:linear-gradient(#051427 0%,transparent 35%,transparent 75%,#051427 100%),url(rocks.png);background-size:100% 100%,100% 116%;background-position:center,bottom;background-repeat:no-repeat;height:48cqw}
+#ranking .podium .place{top:-3%;padding:0}
+#ranking .podium .place:nth-child(2){top:9%}
+#ranking .podium .place:nth-child(3){top:14%}
+#ranking .podium .place:first-child i{border-color:var(--gold);box-shadow:0 0 18px #ffb34777}
+#ranking .podium .place:nth-child(3) i{border-color:#e19761}
+#ranking .podium .place strong{font-size:3.4cqw}
+#ranking #rankList{margin-top:2cqw}
+main[data-page=topNav]{background-image:linear-gradient(transparent 58%,#051427 90%),url(lake.png)}
+#app nav:has(#admin:not([hidden])) button{font-size:min(3vw,14px)}
+#app #account[hidden]{display:none!important}
+#app #funds button:not(.cta),#stats button:not(.cta,.on,.danger){background-color:#193550;background-image:none;color:var(--ink)}
+#hero #takeCash:disabled{opacity:.6}
+#intro .lockup{margin:0;color:var(--ink)}
+#feed #entries .operation strong{font-size:4.5cqw}
+#app #amountHero.long{font-size:6cqw}
+#app #amountHero{white-space:nowrap}
+.podium{margin:0 -4.35cqw 4cqw;height:56cqw;background:linear-gradient(#05142744,transparent 30%,#05142733 80%,#051427),url(rocks.png) center/cover;position:relative}
+.place{display:flex;align-items:center;gap:3cqw;padding:2.6cqw 1cqw;border-bottom:1px solid var(--line);font-size:4cqw}
+.place i{font:700 5cqw Georgia;border:2px solid #d1e1ee;background:linear-gradient(135deg,#667d99,#10233a)}
+.place b{order:-1}
+.place strong{margin-left:auto}
+.place.self{background:#102945;color:var(--gold);border-radius:12px}
+.podium .place{position:absolute;left:34%;top:11%;width:32%;flex-direction:column;gap:0;border:none;font:bold 3.6cqw/1.3 "Segoe UI";background:none;text-shadow:0 1px 5px #000;color:var(--ink)}
+.podium .place:nth-child(2){left:4%;top:21%}.podium .place:nth-child(3){left:64%;top:25%}
+.podium i{width:17cqw;font-size:7cqw}
+.podium b{order:0;font-size:6cqw;color:var(--gold)}
+.podium strong{margin:0}
+.place span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+main #app nav{display:flex;bottom:0;max-width:470px;width:100%;padding:6px 3px var(--bottom);background:linear-gradient(115deg,#0d2540,#0a1d33);border:0;border-top:1px solid #233a53;border-radius:26px 26px 0 0;height:calc(66px + var(--bottom));box-shadow:none}
+main #app nav button{display:flex;flex:1;min-width:0;padding:0;gap:4px;background:none;color:var(--ink);border:none;box-shadow:none;font-size:min(3.55vw,16px)}
+main #app nav button.on{color:var(--gold)}
+main #app nav .icon{width:26px;height:26px;stroke-width:1.65}
+main #app nav #home.on svg{fill:currentColor}
+main :is(.panel,#treasury,.ledger,.periods article){background:#10253e;border-color:#253d57}
+#intro{background:linear-gradient(#05142750,#051427),url(lake.png) center/cover;color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){
+ #app>section:not([hidden]),#hero:not([hidden]){animation:arrive .28s ease-out}
+ @keyframes arrive{from{opacity:0;transform:translateY(5px)}}
+}

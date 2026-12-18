@@ -3,13 +3,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WINVEX</title>
-<meta name="theme-color" content="#111214">
+<meta name="theme-color" content="#051427">
 <style>
 :root{color-scheme:dark;--ink:#f6f6f6;--muted:#aeafb1;--line:#ffffff18;--sheet:#202123;--field:#121315;--radius:19px;--bottom:max(12px,env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden],:empty:is(#result,#notice,#withdrawNotice,#testNote){display:none!important}
-html{background:#111214;scroll-padding-block:20px 110px;scrollbar-width:none}
-body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 50% 0,#27282a 0,transparent 430px),#111214;color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+html{background:#051427;scroll-padding-block:20px 110px;scrollbar-width:none}
+body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 50% 0,#27282a 0,transparent 430px),#051427;color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 main{max-width:540px;margin:auto;padding:calc(18px + max(env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px))) 16px calc(104px + var(--bottom))}
 button,a,input,select{font:inherit;color:inherit;min-width:0}
 button,a{display:inline-flex;justify-content:center;align-items:center;gap:7px;background:linear-gradient(#37383a,#2c2d2f);border:1px solid #ffffff12;border-radius:12px;cursor:pointer;font-weight:600;padding:11px 14px;transition:transform .15s,box-shadow .2s,background-color .2s;text-decoration:none;touch-action:manipulation}
@@ -32,7 +32,7 @@ header{margin:2px 2px 18px}
 .brand{display:block;width:110px;flex-shrink:0;filter:drop-shadow(0 1px 7px #fff2)}
 #score{max-width:62%;padding:7px 13px;border-radius:99px;background:#ffffff0a;border:1px solid #ffffff26;box-shadow:inset 0 1px #ffffff0d;overflow-wrap:anywhere;font-size:14px;font-weight:620}
 #score::before,#caption::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:white;box-shadow:0 0 9px #fff;margin-right:9px;vertical-align:middle}
-#intro{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(ellipse at center,#292a2c 0,#151618 47%,#0d0e10 100%);animation:exit .45s 1.9s both;cursor:pointer}
+#intro{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(ellipse at center,#292a2c 0,#07182c 47%,#0d0e10 100%);animation:exit .45s 1.9s both;cursor:pointer}
 #intro .lockup{position:relative;width:min(68vw,330px);padding:clamp(18px,5vw,28px) 0;animation:focusIn 1.95s ease-out both}
 #intro svg{width:100%;display:block;overflow:visible;filter:drop-shadow(0 0 16px #ffffff42)}
 #intro path{animation:letter .44s cubic-bezier(.22,.82,.26,1) both;animation-delay:calc(.08s + var(--n)*.105s);transform-box:fill-box;transform-origin:center}
@@ -50,7 +50,7 @@ nav button{flex:1;flex-direction:column;gap:3px;position:relative;border:0;backg
 nav .on{background:linear-gradient(#ffffff13,#ffffff06);color:white}
 nav .on:after{content:"";position:absolute;top:-5px;width:29px;height:2px;background:#fff;box-shadow:0 0 12px #fff9}
 nav .on .icon{filter:drop-shadow(0 0 5px #fff6)}
-.tabs,.adminTabs{background:#111214;border:1px solid var(--line);padding:4px;border-radius:15px;margin-bottom:12px;gap:4px}
+.tabs,.adminTabs{background:#051427;border:1px solid var(--line);padding:4px;border-radius:15px;margin-bottom:12px;gap:4px}
 .tabs button,.adminTabs button{flex:1;color:var(--muted);border-color:transparent;background:none;font-weight:600;padding:10px 6px;border-radius:11px}
 .tabs .on,.adminTabs .on,.choices .chosen{color:white;background:linear-gradient(175deg,#414245,#2c2d2f);border-color:#ffffff26;box-shadow:0 2px 7px #0004,inset 0 1px #ffffff13;opacity:1}
 #bankChoice{background:none;padding:0;gap:18px;border:0;border-radius:0;border-bottom:1px solid var(--line);margin:0 1px 13px}
@@ -456,9 +456,9 @@ nav .on .icon{filter:none}
 #slotModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
 #slotModes button{padding:11px 2px;font-size:13px}
 #slotModes [aria-pressed=true]{background:var(--copper);color:#241914}
-</style>
+</style><link rel="stylesheet" href="lake.css">
 <div id="intro" aria-hidden="true" onclick="this.hidden=true"><div class="forgeMark"><i></i><i></i><i></i><i></i></div><div class="lockup"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div></div>
-<main>
+<main data-page="home">
 <header><div class="brand"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div><div id="score">•••</div></header>
 <aside id="treasury" hidden>
 <div class="row"><div>Казна FoxCoin · <b id="cashTotal">—</b></div><button id="refreshCash">Обновить</button></div>
@@ -467,8 +467,8 @@ nav .on .icon{filter:none}
 </aside>
 <p id="notice"></p>
 <div id="app" hidden>
-<nav><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="topNav"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v6c0 8-12 8-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10"/></svg>Рейтинг</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
-<section id="profile">
+<nav><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="arcade"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 6q-1 5-6-1H8q-5 6-6 1l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2m2-2h.2"/></svg>Игры</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="topNav"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v6c0 8-12 8-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10"/></svg>Рейтинг</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
+<section id="collection" hidden><h1>Игры</h1><h2>Коллекция</h2><div class="covers"><article><small>Скоро</small>Мины</article><article><small>Скоро</small>Краш</article><article><small>Скоро</small>Плинко</article><article><small>Скоро</small>Дартс</article></div></section><section id="profile">
 <div class="row userstrip"><div class="identity"><img id="portrait" alt="" hidden referrerpolicy="no-referrer"><div><span id="greet">Мой профиль</span><small id="tier"></small></div></div><small id="online"></small></div>
 <div class="vault"><svg class="fold" aria-hidden="true" viewBox="0 0 160 95">
 <defs><linearGradient id="foil" x2="0.25" y2="1"><stop stop-color="#fff0d6"/><stop offset=".45" stop-color="#e7aa7a"/><stop offset="1" stop-color="#854425"/></linearGradient>
@@ -499,7 +499,7 @@ nav .on .icon{filter:none}
 <small>Итог — выплаты минус ставки. Победа — выплата выше ставки. Учтены завершённые раунды на основном балансе. Сегодня с 00:00 по времени Казахстана. Суммы на главной округлены.</small></details>
 </section>
 <section id="ranking" hidden>
-<h2>Топ игроков</h2>
+<h2>Рейтинг</h2>
 <div class="tabs"><button id="best">Выигрыш</button><button id="wins">Победы</button></div>
 <div class="tabs"><button id="day">24 часа</button><button id="weekTop">7 дней</button><button id="month">30 дней</button></div>
 <p id="rankHint"></p><div id="rankList"></div>
@@ -618,14 +618,14 @@ nav .on .icon{filter:none}
 </section>
 </div>
 </main>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 const $=id=>document.getElementById(id), tg=window.Telegram?.WebApp
 tg?.ready()
 tg?.expand()
-if(tg?.isVersionAtLeast?.('6.9'))tg.setHeaderColor?.('#151618')
-if(tg?.isVersionAtLeast?.('6.1'))tg.setBackgroundColor?.('#111214')
-if(tg?.isVersionAtLeast?.('7.10'))tg.setBottomBarColor?.('#111214')
+if(tg?.isVersionAtLeast?.('6.9'))tg.setHeaderColor?.('#07182c')
+if(tg?.isVersionAtLeast?.('6.1'))tg.setBackgroundColor?.('#051427')
+if(tg?.isVersionAtLeast?.('7.10'))tg.setBottomBarColor?.('#051427')
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 $('intro').addEventListener?.('animationend',e=>{if(e.animationName==='exit')$('intro').hidden=true})
 let state, mode='crash', page='home', busy=false, received=0, polling=false
@@ -639,6 +639,7 @@ function tab(name){
   if(page!==name){window.scrollTo?.(0,0);document.querySelector('main').scrollTop=0}
   if(page==='admin'&&name!=='admin')$('notice').textContent=''
   page=name
+  window.lake?.switchPage(name)
   $('play').hidden=name!=='round'
   if(name==='home')loadStats()
   if(name==='admin')analytics()
@@ -647,7 +648,7 @@ function tab(name){
   if(name==='round')tg?.BackButton?.show?.()
   else tg?.BackButton?.hide?.()
   if(state)draw()
-  for(const [key,value] of Object.entries({home:'profile',topNav:'ranking',wallet:'funds',admin:'stats'})){
+  for(const [key,value] of Object.entries({home:'profile',arcade:'collection',topNav:'ranking',wallet:'funds',admin:'stats'})){
     $(key).classList.toggle('on',key===name)
     $(value).hidden=key!==name
   }
@@ -892,7 +893,8 @@ async function refreshTreasury(){
 $('refreshCash').onclick=refreshTreasury
 function draw(){
   $('app').hidden=false
-  if(page==='home')profileData()
+  if(page==='home'||page==='wallet')profileData()
+  window.lake?.update()
   if(page==='round'){
     proofLabel()
     $('liveRoom').hidden=mode!=='crash'
@@ -1591,6 +1593,7 @@ async function ranking(){
     const {rows}=await res.json()
     if(id!==leaderRequest)return
     box.textContent=rows.length?'':'За этот период побед пока нет.'
+    if(window.lake && rows.length)return window.lake.leaders(rows)
     rows.forEach((r,i)=>{
       const row=make('div','rankRow'+(r.me?' mine':''))
       row.append(make('b','',String(i+1).padStart(2,'0')),make('span','',r.me?'Вы':r.name),make('strong','',metric==='wins'?String(r.value):whole(r.value/1e6)))
@@ -2676,6 +2679,7 @@ async function boot(){
   setInterval(()=>{if(!document.hidden&&state?.pending?.auto&&state.game?.kind!=='crash'&&!busy)api()},2000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)api()})
 }
+window.lake?.init()
 boot().catch(()=>$('notice').textContent='Сервер недоступен. Обновите страницу.')
 requestAnimationFrame(animate)
 </script>

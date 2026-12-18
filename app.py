@@ -183,6 +183,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        path = self.path.split('?')[0]
+        assets = {'/lake.css': 'text/css; charset=utf-8', '/lake.js': 'text/javascript; charset=utf-8',
+                  '/lake.png': 'image/png', '/rocks.png': 'image/png', '/cards.png': 'image/png'}
+        if path in assets:
+            return self.send(200, (ROOT/'public'/path[1:]).read_bytes(), assets[path])
         if self.path=='/status':
             return self.send(200,json.dumps(dict(demo=DEMO,ready=bool(TOKEN))).encode())
         if self.path.split('?')[0]!='/':
