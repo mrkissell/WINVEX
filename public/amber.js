@@ -9,11 +9,11 @@ window.amber=(()=>{
       <div class="shaft"><span id="aLabel"></span><strong id="aBalance"></strong></div>
       <div id="aRules" hidden><b>Янтарная шахта</b><p>Под плитками спрятаны мины. Мина завершает раунд без выплаты. После первого кристалла можно забрать указанную сумму, включая ставку. Она может быть меньше ставки. Последний кристалл оплачивается автоматически.</p>
       <p>Чем больше мин, тем меньше шанс открыть кристалл. Расклад создаётся на сервере. Выход сохраняет раунд. История и проверка доступны в профиле.</p>
-      <p>Тестовые FC нельзя вывести. Вывод основных FC зависит от наличия средств в казне.</p>
+      <p><span id="aTestRule" hidden>Тестовые FC нельзя вывести. </span>Вывод основных FC зависит от наличия средств в казне.</p>
       <button id="aBuzz"></button><button id="aFast"></button><button id="aClose">Понятно</button></div>
       <div class="dig"><div id="stones"></div><div id="aVerdict" hidden role="status"></div></div>
       <div id="aSetup">
-      <div class="banks"><button id="aMain">Основной</button><button id="aTest">Тест</button></div>
+      <div class="banks" hidden><button id="aMain">Основной</button><button id="aTest">Тест</button></div>
       <div class="amounts"><label for="aBet">Ставка, FC</label><input inputmode="decimal" id="aBet" value="1" maxlength="17"><button id="aHalf">½</button><button id="aTwice">×2</button><button id="aMax">Макс.</button></div>
       <div class="picker"><label for="aRange" id="aCount"></label><button id="aDown" aria-label="Убрать мину">−</button><input type="range" id="aRange" min="1" max="24" value="3"><button id="aUp" aria-label="Добавить мину">+</button></div>
       <div class="presets">${[1,3,5,10,24].map(n=>'<button>'+n+'</button>').join('')}</div>
@@ -38,9 +38,10 @@ window.amber=(()=>{
         $('aBet').value=money(f?Math.min(balance(),Math.floor(n*f*1e6)/1e6):balance())
       }
     }
-    $('aTest').onclick=$('aMain').onclick=e=>{if(!locked&&!state.game){testMode=e.target.id==='aTest';render()}}
+    $('aTest').onclick=$('aMain').onclick=e=>{if(state.admin&&!locked&&!state.game){testMode=e.target.id==='aTest';render()}}
     $('aAction').onclick=()=>{
       if(final){reset();render();return}
+      if(testMode&&!state.admin)return
       if(state.game)return submit('cash')
       if(balance()<=0&&!testMode)return tab('wallet')
       const stake=$('aBet').value.trim()
@@ -90,6 +91,8 @@ window.amber=(()=>{
       testMode=!!g.test
     }else if(!final&&activeId&&state.lastRound?.id===activeId)outcome(state.lastRound)
     const n=g?.mines??+$('aRange').value,opened=g?.opened||final?.opened||[]
+    $('aTest').parentElement.hidden=$('aTestRule').hidden=!state.admin
+    if(!state.admin)testMode=false
     const slow=!fast&&!reducedMotion
     $('amber').classList.toggle('quickMine',!slow)
     $('aSound').innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M3 9h4l5-5v16l-5-5H3Z '+(soundOn?'M16 8q4 4 0 8 M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>'

@@ -920,7 +920,7 @@ function draw(){
   $('gameTitle').textContent=titles[mode]
   const testing=testMode&&page==='round'
   $('score').textContent=testing?'Тест · '+state.testScore+' FC':(state.demo?'Демо · ':state.admin?'Личный · ':'')+state.score+' FC'
-  $('bankChoice').hidden=state.testScore===undefined
+  $('bankChoice').hidden=!state.admin||state.testScore===undefined
   $('realBank').classList.toggle('on',!testMode)
   $('practiceBank').classList.toggle('on',testMode)
   $('realBank').disabled=$('practiceBank').disabled=!!g||animating
@@ -1411,7 +1411,8 @@ function showAdmin(data){
       const head=make('button','person'),who=make('div'),amounts=make('div','amounts')
       if(r.banned)detail.textContent+=' · Бан'
       who.append(title,detail)
-      amounts.append(make('strong','',money(r.score/1e6)+' FC'),make('small','','Тест '+money((r.testScore||0)/1e6)))
+      amounts.append(make('strong','',money(r.score/1e6)+' FC'))
+      if(r.admin)amounts.append(make('small','','Тест '+money((r.testScore||0)/1e6)))
       head.append(who,amounts)
       const drawer=make('div','drawer')
       item.replaceChildren(head,drawer)
@@ -1439,7 +1440,7 @@ function showAdmin(data){
       }
       const feedback=make('small','feedback')
       feedback.id='feedback'+r.uid
-      drawer.append(make('b','','Тестовый баланс'),grant,presets,feedback)
+      if(r.admin)drawer.append(make('b','','Тестовый баланс'),grant,presets,feedback)
       info.className='row'
       const history=make('button','','Ставки игрока')
       history.onclick=()=>{section='bets';$('query').value=r.uid;loadAdmin()}
@@ -1477,7 +1478,7 @@ $('next').onclick=()=>loadAdmin(offset+20)
 $('back').onclick=()=>loadAdmin(Math.max(0,offset-20))
 for(const id of ['realBank','practiceBank'])$(id).onclick=()=>{
   if(!state||state.game||busy||animating)return
-  testMode=id==='practiceBank'
+  testMode=!!state.admin&&id==='practiceBank'
   showRecent()
   if(mode==='aurora'&&currentResult())slotMode=currentResult().slot||'classic'
   if(quick())paint(mode,mode==='aurora'?slotResult():mode==='number'?currentResult():null,1)

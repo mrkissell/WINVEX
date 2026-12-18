@@ -8,7 +8,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   t.after(()=>db.close())
   const env={BOT_TOKEN:'testing',FOXCOIN_KEY:'testing',DB:{batch:qs=>qs.map(q=>q.run()),prepare(sql){
     const stmt=db.prepare(sql)
-    return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}},
+    return {bind(...args){return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})}},
       all:()=>({results:stmt.all()}),run:()=>stmt.run(),first:()=>stmt.get()}
   }}}
   const user=JSON.stringify({id:42}),auth_date=String(Math.floor(Date.now()/1000))
@@ -66,6 +66,34 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   assert.equal(v.lastRound.payout,150000000)
   assert.equal(v.score,'152.25')
   assert.equal((await (await send('cash',v.version)).json()).score,'152.25')
+  assert.equal((await send('mines',v.version,2,{...start,test:true,admin:true})).status,403)
+  db.exec(`UPDATE winvex_v2 SET data=json_set(data,'$.practice',json('{"score":12000000,"game":{"kind":"mines","id":"legacy","opened":[]}}'),'$.lastRound',json('{"test":true}'),'$.result','Тест') WHERE uid=42`)
+  for(const action of ['open','cash'])assert.equal((await send(action,v.version)).status,403)
+  const normal=await (await send('view')).json()
+  for(const k of ['testScore','scenarios','testCrashMax'])assert.equal(k in normal,false)
+  assert.equal(normal.lastRound,null)
+  assert.equal(normal.result,'')
+  assert.equal(normal.game,null)
+  assert.equal(normal.score,'152.25')
+  const saved=JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data)
+  assert.equal(saved.practice.suspendedGame.id,'legacy')
+  assert.equal(saved.practice.score,12000000)
+  for(const id of [8716738710,6036759969,5902905385]){
+    const user=JSON.stringify({id})
+    const hash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+user).digest('hex')
+    const auth=new URLSearchParams({auth_date,user,hash}).toString()
+    const member=await (await send('view',0,2,{auth})).json()
+    assert.equal(member.admin,true)
+    assert.equal(member.testScore,'0')
+    for(const action of ['grantTest','scenario'])
+      assert.equal((await send(action,0,2,{auth,target:42})).status,403)
+    const grant=await send('grantTest',0,2,{auth,target:id,amount:'15',revision:0})
+    assert.equal(grant.status,200)
+    const round=await (await send('mines',member.version,2,{auth,...start,test:true})).json()
+    assert.equal(round.game?.test,true,JSON.stringify(round))
+    assert.equal(round.testScore,'5')
+    assert.equal(round.score,member.score)
+  }
 })
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'

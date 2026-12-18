@@ -1,3 +1,4 @@
+import {isAdmin} from './admins.js'
 import {ensure,dashboard} from './management.js'
 import {capacity,setupRisk} from './risk.js'
 import {parseStake,instantKinds} from './games.js'
@@ -45,7 +46,7 @@ export async function room(db){
 }
 export async function ownRound(db,uid,id){
   await ensure(db)
-  if(typeof id!=='string'||!await db.prepare('SELECT 1 FROM winvex_bets WHERE id=? AND uid=? AND payout IS NOT NULL').bind(id,uid).first())return {error:'Раунд недоступен'}
+  if(typeof id!=='string'||!await db.prepare("SELECT 1 FROM winvex_bets WHERE id=? AND uid=? AND payout IS NOT NULL AND (?=1 OR kind NOT LIKE 'test:%')").bind(id,uid,Number(isAdmin(uid))).first())return {error:'Раунд недоступен'}
   const result=await dashboard(db,{action:'audit',bet:id})
   const end=result.events.at(-1)?.detail
   if(end?.flight){

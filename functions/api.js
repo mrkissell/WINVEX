@@ -62,6 +62,9 @@ export async function onRequestPost({request,env}){
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
     if(['ladder','crash','mineOffer',...instantKinds].includes(c.action))
       return reply({error:'Игра удалена из каталога. Ставка не списана.'})
+    const admin=isAdmin(uid)
+    if((!admin&&c.test)||(['grantTest','scenario'].includes(c.action)&&!isAdmin(c.target)))
+      return reply({error:'Тестовый режим доступен только администраторам.'},403)
     const track=fn=>logged(db,uid,c,fn)
     if(c.action==='analytics')return reply(await report(db,c.days))
     if(c.action==='historyPage'){
@@ -133,6 +136,13 @@ export async function onRequestPost({request,env}){
     for(let retry=0;retry<4;retry++){
       if(!row)row=await userRow()
       let s=JSON.parse(row.data)
+      // An unflagged request would otherwise resume an old practice game.
+      if(!admin&&s.practice?.game){
+        if(['open','cash','mines'].includes(c.action))return reply({error:'Обновите приложение.'},403)
+        s.practice.suspendedGame=s.practice.game
+        s.practice.game=null
+        s.version++
+      }
       if(c.action==='withdraw'){
         if(c.auto!==true)return reply({error:'Перезапустите приложение для автоматического вывода.'})
         if(!await autoOnline(db))return reply({error:'Автовывод временно недоступен. Средства не списаны.'})
@@ -184,7 +194,8 @@ export async function onRequestPost({request,env}){
         }
         delete game.rtp
       }
-      return reply({commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,boards,lastFlight:s.lastFlight,luck:row.luck,scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT),banned:!!s.banned,lastRound:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin:isAdmin(uid),version:s.version,game,result:s.result,score:String(s.score/UNIT),
+      const hideResult=!admin&&s.lastRound?.test
+      return reply({commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:String(s.score/UNIT),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }
