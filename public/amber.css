@@ -20,7 +20,7 @@ body:has(#amber:not([hidden])) main[data-page=amber]{height:100dvh;background:#0
 #amber #stones button.hit{box-shadow:0 0 15px #ff341a;outline:2px solid #ff664a}
 #amber :is(.banks,.amounts,.picker,.presets){display:flex;align-items:center;gap:5px;margin:5px 0}
 #amber :is(.banks,.presets) button{flex:1}
-#amber label{font-size:14px;color:var(--ink);white-space:nowrap;font-weight:600}
+#amber label,#amber #betLabel{font-size:14px;color:var(--ink);white-space:nowrap;font-weight:600}
 #amber input{height:39px;padding:6px;min-width:0;flex:1;accent-color:#ffb643}
 #amber #aRange{padding:0;border:none;background:none}
 #amber #aAction{width:100%;min-height:49px;font:bold 21px Georgia;border-radius:16px}

@@ -14,12 +14,22 @@ window.amber=(()=>{
       <div class="dig"><div id="stones"></div><div id="aVerdict" hidden role="status"></div></div>
       <div id="aSetup">
       <div class="banks" hidden><button id="aMain">Основной</button><button id="aTest">Тест</button></div>
-      <div class="amounts"><label for="aBet">Ставка, FC</label><input inputmode="decimal" id="aBet" value="1" maxlength="17"><button id="aHalf">½</button><button id="aTwice">×2</button><button id="aMax">Макс.</button></div>
+      <div class="amounts"><span id="betLabel">Ставка, FC</span><input inputmode="decimal" enterkeyhint="done" aria-labelledby="betLabel" id="aBet" value="1" maxlength="17"><button id="aHalf">½</button><button id="aTwice">×2</button><button id="aMax">Макс.</button></div>
       <div class="picker"><label for="aRange" id="aCount"></label><button id="aDown" aria-label="Убрать мину">−</button><input type="range" id="aRange" min="1" max="24" value="3"><button id="aUp" aria-label="Добавить мину">+</button></div>
       <div class="presets">${[1,3,5,10,24].map(n=>'<button>'+n+'</button>').join('')}</div>
       </div>
       <div id="aPlay"><div id="aInfo"></div><div id="aOdds"></div></div>
       <div id="aHint"></div><button id="aAction"></button></section>`)
+    const bet=$('aBet')
+    const dismiss=e=>{
+      if(document.activeElement===bet&&e.target!==bet)bet.blur()
+    }
+    // Capture touches even on disabled board tiles without cancelling the tap.
+    for(const name of ['touchstart','pointerdown','click'])
+      document.addEventListener(name,dismiss,{capture:true,passive:true})
+    bet.addEventListener('keydown',e=>{
+      if(!e.isComposing&&e.key==='Enter'){e.preventDefault();bet.blur()}
+    })
     $('aRange').value=readPref('amberCount','3')
     fast=readPref('amberFast','0')==='1'
     $('aBack').onclick=leave
@@ -47,7 +57,7 @@ window.amber=(()=>{
       const stake=$('aBet').value.trim()
       if(!/^\d{1,10}([.,]\d{1,6})?$/.test(stake)||!(+stake.replace(',','.')>0)||+stake.replace(',','.')>balance()){
         $('notice').textContent='Введите сумму в пределах баланса, до 6 знаков после запятой.'
-        $('aBet').focus();return
+        return
       }
       const client=crypto.randomUUID()
       submit('mines',undefined,{stake,mines:+$('aRange').value,test:testMode,gameVersion:'amber1',client,
