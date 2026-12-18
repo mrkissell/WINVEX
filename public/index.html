@@ -453,15 +453,9 @@ nav .on .icon{filter:none}
 #covers .polarCover strong{letter-spacing:1.2px;font-size:17px}
 #covers .polarCover:after{background:linear-gradient(transparent 59%,#04040be6)}
 #play[data-game=aurora] #arena{border-color:#6ad8c85e}
-#slotModes,#slotPad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
-#slotModes button,#slotPad button{padding:11px 2px;font-size:13px}
-#slotModes [aria-pressed=true],#slotPad button:last-child{background:var(--copper);color:#241914}
-#slotPad button{font-size:16px}
-#slotPad button:last-child{grid-column:span 2}
-#play[data-game=aurora] #stake{user-select:text;-webkit-user-select:text;flex:1 1 auto;min-width:70px}
-#play[data-game=aurora] .controls button{padding-inline:8px;min-width:36px}
-#play[data-game=aurora] #stake:focus{outline:2px solid var(--copper)}
-#padToggle{color:var(--copper)}
+#slotModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+#slotModes button{padding:11px 2px;font-size:13px}
+#slotModes [aria-pressed=true]{background:var(--copper);color:#241914}
 </style>
 <div id="intro" aria-hidden="true" onclick="this.hidden=true"><div class="forgeMark"><i></i><i></i><i></i><i></i></div><div class="lockup"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div></div>
 <main>
@@ -574,10 +568,8 @@ nav .on .icon{filter:none}
 <div class="row"><label id="stakeLabel" for="stake">Ставка, FC</label><strong id="gain"></strong></div>
 <div class="controls">
 <input id="stake" type="text" enterkeyhint="done" placeholder="Сумма" value="1" inputmode="decimal" maxlength="17" autocomplete="off">
-<button id="padToggle" aria-label="Клавиатура ставки" hidden>123</button>
 <select aria-label="Количество мин" id="mineChoice" hidden><option value="1" >1 мина</option><option value="2" >2 мины</option><option value="3" selected>3 мины</option><option value="4" >4 мины</option><option value="5" >5 мин</option><option value="6" >6 мин</option><option value="7" >7 мин</option><option value="8" >8 мин</option><option value="9" >9 мин</option><option value="10" >10 мин</option><option value="11" >11 мин</option><option value="12" >12 мин</option><option value="13" >13 мин</option><option value="14" >14 мин</option><option value="15" >15 мин</option><option value="16" >16 мин</option><option value="17" >17 мин</option><option value="18" >18 мин</option><option value="19" >19 мин</option><option value="20" >20 мин</option><option value="21" >21 мина</option><option value="22" >22 мины</option><option value="23" >23 мины</option><option value="24" >24 мины</option></select>
 <button id="half">½</button><button id="double">×2</button><button id="allIn">Все</button></div>
-<div id="slotPad" hidden></div>
 <small id="odds" hidden></small><small id="riskNotice" hidden></small>
 <button class="cta" id="action"></button>
 <p id="result"></p><small id="rules"></small>
@@ -1535,7 +1527,6 @@ $('action').onclick=()=>{
     $('result').textContent='Укажите сумму от 0,000001 FC до '+balance()+' FC'
     return
   }
-  if(mode==='aurora')$('slotPad').hidden=true
   if(mode==='mines'&&!testMode){
     limitsPreview()
     if($('action').disabled||!minePreview?.steps)return
@@ -1765,7 +1756,7 @@ for(const level of ['low','medium','high'])$(level+'Risk').onclick=()=>{
   quickOdds()
   $('result').textContent=''
 }
-let slotMode='classic',padFresh=true
+let slotMode='classic'
 const slotModes={
   classic:{name:'Классика',peak:1150,note:'4 звезды · 1× и два бесплатных вращения',pays:'1,5× / 2× / 3,5×'},
   bonus:{name:'Бонус',peak:480,note:'3 вращения · одна ставка за серию',pays:'0,6× / 0,9× / 1,6×'},
@@ -1773,8 +1764,8 @@ const slotModes={
 }
 function slotControls(){
   const box=$('slotModes')
-  box.hidden=$('padToggle').hidden=mode!=='aurora'
-  if(box.hidden){$('slotPad').hidden=true;return}
+  box.hidden=mode!=='aurora'
+  if(box.hidden)return
   for(const k of Object.keys(slotModes)){
     const btn=$('slot-'+k)
     btn.setAttribute('aria-pressed',String(k===slotMode))
@@ -1782,7 +1773,6 @@ function slotControls(){
     btn.onclick=()=>{
       if(busy||animating)return
       slotMode=k
-      $('slotPad').hidden=true
       draw();paint(mode,slotResult(),1)
     }
   }
@@ -1795,38 +1785,7 @@ function slotInput(){
   const value=$('stake').value.trim().replace(',','.')
   return /^\d{1,10}(\.\d{1,6})?$/.test(value)&&Number(value)>0
 }
-$('stake').onfocus=()=>{
-  if(mode==='aurora'){
-    $('slotPad').hidden=true
-    $('stake').select()
-  }
-}
 $('stake').onkeydown=e=>{if(e.key==='Enter')$('stake').blur()}
-$('padToggle').onclick=()=>{
-  const pad=$('slotPad')
-  pad.hidden=!pad.hidden
-  if(pad.hidden)return
-  padFresh=true
-  if(!pad.childElementCount){
-    for(const key of ['1','2','3','4','5','6','7','8','9',',','0','⌫','Очистить','Готово']){
-      const btn=make('button','',key)
-      btn.type='button'
-      btn.onclick=()=>{
-        const input=$('stake')
-        if(key==='Готово'){pad.hidden=true;return}
-        let v=padFresh&&key!=='⌫'?'':input.value.replace('.',',')
-        padFresh=false
-        if(key==='Очистить')v=''
-        else if(key==='⌫')v=v.slice(0,-1)
-        else if(key===',')v=v.includes(',')?v:(v||'0')+','
-        else v=(v==='0'?'':v)+key
-        if(/^\d{0,10}(,\d{0,6})?$/.test(v)){input.value=v;drawOdds()}
-      }
-      pad.append(btn)
-    }
-  }
-  pad.scrollIntoView({block:'nearest'})
-}
 function slotQuote(){
   const opt=slotModes[slotMode],max=maxStake(),valid=slotInput()
   const amount=valid?Math.round(wager()*1e6):0
