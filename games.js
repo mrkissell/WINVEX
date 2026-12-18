@@ -1,4 +1,4 @@
-import {aurora,diceOdds,layout,routeOdds,routeResult} from './public/proof.js'
+import {aurora,slotPeak,diceOdds,layout,routeOdds,routeResult} from './public/proof.js'
 export const UNIT=1e6
 // At 10x the final wallet is the starting balance plus nine stakes.
 export function practiceCrashMax(score){
@@ -67,9 +67,9 @@ function instant(s,c,now,event,limits){
   if(kind==='plinko'&&!['low','medium','high'].includes(risk)){event.error='Проверьте уровень риска.';return null}
   const extra=['tower','sweeper','wheel'].includes(kind)
   const level=kind==='sweeper'?c.level:1
-  const max=kind==='aurora'?1150:kind==='dice'?diceOdds(c.target):extra?routeOdds(kind,c.route,level):kind==='plinko'?boards[risk][0]:kind==='darts'?500:Math.floor(6000/chance)
+  const max=kind==='aurora'?slotPeak(c.slot):kind==='dice'?diceOdds(c.target):extra?routeOdds(kind,c.route,level):kind==='plinko'?boards[risk][0]:kind==='darts'?500:Math.floor(6000/chance)
   const pay=x=>Number(BigInt(stake)*BigInt(x)/100n)
-  if(!max){event.error=kind==='dice'?'Выберите сумму от 2 до 12.':'Проверьте маршрут.';return null}
+  if(!max){event.error=kind==='aurora'?'Выберите режим слота.':kind==='dice'?'Выберите сумму от 2 до 12.':'Проверьте маршрут.';return null}
   const peak=pay(max)
   if(!Number.isSafeInteger(peak)||!Number.isSafeInteger(s.score-stake+peak)){event.error='Уменьшите ставку.';return null}
   if(limits){
@@ -81,7 +81,7 @@ function instant(s,c,now,event,limits){
   }
   const id=crypto.randomUUID()
   let x,detail={}
-  if(kind==='aurora'){detail=aurora(rand);x=detail.x}
+  if(kind==='aurora'){detail=aurora(rand,c.slot);x=detail.x}
   else if(kind==='dice'){
     const dice=[rand(6)+1,rand(6)+1]
     detail={dice,target:c.target}

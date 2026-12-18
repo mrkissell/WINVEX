@@ -453,6 +453,15 @@ nav .on .icon{filter:none}
 #covers .polarCover strong{letter-spacing:1.2px;font-size:17px}
 #covers .polarCover:after{background:linear-gradient(transparent 59%,#04040be6)}
 #play[data-game=aurora] #arena{border-color:#6ad8c85e}
+#slotModes,#slotPad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+#slotModes button,#slotPad button{padding:11px 2px;font-size:13px}
+#slotModes [aria-pressed=true],#slotPad button:last-child{background:var(--copper);color:#241914}
+#slotPad button{font-size:16px}
+#slotPad button:last-child{grid-column:span 2}
+#play[data-game=aurora] #stake{user-select:text;-webkit-user-select:text;flex:1 1 auto;min-width:70px}
+#play[data-game=aurora] .controls button{padding-inline:8px;min-width:36px}
+#play[data-game=aurora] #stake:focus{outline:2px solid var(--copper)}
+#padToggle{color:var(--copper)}
 </style>
 <div id="intro" aria-hidden="true" onclick="this.hidden=true"><div class="forgeMark"><i></i><i></i><i></i><i></i></div><div class="lockup"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div></div>
 <main>
@@ -513,7 +522,8 @@ nav .on .icon{filter:none}
 <p id="testNote" hidden>Тестовые FC без вывода.</p>
 <div class="tabs" hidden><button id="crash"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19 10 12 14 15 21 5M14 5h7v7"/></svg>Краш</button><button id="mines"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9 7 3h10l5 6-10 12ZM2 9h20M7 3l5 18 5-18M8.7 9 12 3l3.3 6"/></svg>Мины</button></div>
 <div id="instant" hidden><canvas id="arena" width="720" height="540"></canvas>
-<div id="dicePicker" role="group" aria-label="Сумма кубиков" hidden></div>
+<div id="slotModes" hidden><button id="slot-classic">Классика</button><button id="slot-bonus">Бонус</button><button id="slot-plus">Бонус+</button></div>
+<div id="dicePicker"  role="group" aria-label="Сумма кубиков" hidden></div>
 <div id="routeControls" class="row" hidden><select id="depth" aria-label="Шаги"><option value="2">2 шага</option><option value="3">3 шага</option><option value="4">4 шага</option></select><select id="routeLevel" aria-label="Сложность"><option value="1">Легко · 1 мина</option><option value="2" selected>Средне · 2 мины</option><option value="3">Сложно · 3 мины</option></select></div>
 <div id="riskLevels"  class="tabs" hidden><button id="lowRisk">Низкий</button><button id="mediumRisk">Средний</button><button id="highRisk">Высокий</button></div>
 <div id="pick" hidden><div class="controls"><button id="low"></button><button id="high"></button></div>
@@ -561,11 +571,13 @@ nav .on .icon{filter:none}
 <label id="autoLine" class="row" hidden>Автовывод, ×<input id="autoX" inputmode="decimal" placeholder="Вручную" maxlength="5"></label>
 <div id="board" hidden></div><div id="recent" aria-label="Последние раунды в этой сессии"></div>
 <div class="panel">
-<div class="row"><label for="stake">Ставка, FC</label><strong id="gain"></strong></div>
+<div class="row"><label id="stakeLabel" for="stake">Ставка, FC</label><strong id="gain"></strong></div>
 <div class="controls">
-<input id="stake" value="1" inputmode="decimal" maxlength="17" autocomplete="off">
+<input id="stake" type="text" enterkeyhint="done" placeholder="Сумма" value="1" inputmode="decimal" maxlength="17" autocomplete="off">
+<button id="padToggle" aria-label="Клавиатура ставки" hidden>123</button>
 <select aria-label="Количество мин" id="mineChoice" hidden><option value="1" >1 мина</option><option value="2" >2 мины</option><option value="3" selected>3 мины</option><option value="4" >4 мины</option><option value="5" >5 мин</option><option value="6" >6 мин</option><option value="7" >7 мин</option><option value="8" >8 мин</option><option value="9" >9 мин</option><option value="10" >10 мин</option><option value="11" >11 мин</option><option value="12" >12 мин</option><option value="13" >13 мин</option><option value="14" >14 мин</option><option value="15" >15 мин</option><option value="16" >16 мин</option><option value="17" >17 мин</option><option value="18" >18 мин</option><option value="19" >19 мин</option><option value="20" >20 мин</option><option value="21" >21 мина</option><option value="22" >22 мины</option><option value="23" >23 мины</option><option value="24" >24 мины</option></select>
 <button id="half">½</button><button id="double">×2</button><button id="allIn">Все</button></div>
+<div id="slotPad" hidden></div>
 <small id="odds" hidden></small><small id="riskNotice" hidden></small>
 <button class="cta" id="action"></button>
 <p id="result"></p><small id="rules"></small>
@@ -756,8 +768,9 @@ function maxStake(){
   if(testMode&&mode==='crash'&&state.testCrashMax!=null)return state.testCrashMax
   if(quick()&&!testMode&&state.limits?.quick){
     const {stake,payout}=state.limits.quick
-    const peak=mode==='aurora'?1150:mode==='dice'?2160/diceWays():variants[mode]?routePay():mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/Number($('chance').value))
-    return Math.min(balance(),stake/1e6,Math.floor(payout*100/peak)/1e6)
+    const peak=mode==='aurora'?slotModes[slotMode].peak:mode==='dice'?2160/diceWays():variants[mode]?routePay():mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/Number($('chance').value))
+    const cap=mode==='aurora'&&state.personal?.stake?state.personal.stake/1e6:Infinity
+    return Math.min(balance(),cap,stake/1e6,Math.floor(payout*100/peak)/1e6)
   }
   return Math.min(balance(),testMode||!state.limits?Infinity:state.limits[mode].stake/1e6)
 }
@@ -907,6 +920,8 @@ function draw(){
   $('instant').hidden=!quick()
   $('pick').hidden=mode!=='number'
   $('dicePicker').hidden=mode!=='dice'
+  slotControls()
+  $('stakeLabel').textContent='Ставка, FC'
   $('riskLevels').hidden=mode!=='plinko'
   $('gameTitle').textContent=titles[mode]
   const testing=testMode&&page==='round'
@@ -943,7 +958,7 @@ function draw(){
   }
   $('caption').textContent=g?'В ПОЛЁТЕ':'ПЕРЕД СТАРТОМ'
   $('mineChoice').hidden=mode!=='mines'
-  for(const k of ['stake','mineChoice','half','double','allIn'])$(k).disabled=!!g||animating
+  for(const k of ['stake','mineChoice','half','double','allIn'])$(k).disabled=!!g||(animating&&!(mode==='aurora'&&k==='stake'))
   if(g){
     $('stake').value=money(g.stake)
     if(!flying)$('mineChoice').value=g.mines
@@ -953,7 +968,7 @@ function draw(){
   $('action').textContent=!g?(state.banned?'Ставки заблокированы':balance()>0?(testMode?'Тестовая ставка':'Сделать ставку'):testMode?'Нет тестовых FC':'Открыть кошелёк'):$('action').disabled?'Откройте клетку':'Забрать '+money(g.payout)+' FC'
   $('rules').textContent=flying?'Ручной вывод по времени получения запроса сервером. Для точной цели задай автовывод до ставки. При равенстве с крашем ставка проигрывает.':'Открывайте кристаллы или заберите выигрыш. Мина завершает раунд.'
   drawOdds()
-  $('result').textContent=!g&&!animating&&currentResult()&&(mode!=='dice'||state.lastRound.target===diceTarget)&&(mode!=='plinko'||state.lastRound.risk===plinkoRisk)?state.result:''
+  $('result').textContent=!g&&!animating&&currentResult()&&(mode!=='aurora'||slotResult())&&(mode!=='dice'||state.lastRound.target===diceTarget)&&(mode!=='plinko'||state.lastRound.risk===plinkoRisk)?state.result:''
   const end=!g&&mode==='mines'?currentResult():null
   const boardKey=JSON.stringify([mode,!!g,g?.size,g?.opened,end?.id])
   if(mode==='mines'&&boardKey!==renderedBoard){
@@ -1496,8 +1511,9 @@ for(const id of ['realBank','practiceBank'])$(id).onclick=()=>{
   if(!state||state.game||busy||animating)return
   testMode=id==='practiceBank'
   showRecent()
-  if(quick())paint(mode,['number','aurora'].includes(mode)?currentResult():null,1)
-  $('stake').value='1'
+  if(mode==='aurora'&&currentResult())slotMode=currentResult().slot||'classic'
+  if(quick())paint(mode,mode==='aurora'?slotResult():mode==='number'?currentResult():null,1)
+  if(mode!=='aurora')$('stake').value='1'
   draw()
 }
 $('half').onclick=()=>{$('stake').value=money(Math.floor(wager()*5e5)/1e6);drawOdds()}
@@ -1519,11 +1535,12 @@ $('action').onclick=()=>{
     $('result').textContent='Укажите сумму от 0,000001 FC до '+balance()+' FC'
     return
   }
+  if(mode==='aurora')$('slotPad').hidden=true
   if(mode==='mines'&&!testMode){
     limitsPreview()
     if($('action').disabled||!minePreview?.steps)return
   }
-  api(mode,undefined,{stake,target:mode==='dice'?diceTarget:undefined,route,level,commit:state.commit,expectedHash:mode==='crash'?live?.hash:state.commit,client:state.commit?crypto.randomUUID():undefined,luck:state.luck,risk:plinkoRisk,autoX:mode==='crash'?autoValue():null,flightId:live?.id,mineSteps:mode==='mines'&&!testMode?minePreview.steps:undefined,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,termsId:state.terms?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
+  api(mode,undefined,{stake,slot:mode==='aurora'?slotMode:undefined,target:mode==='dice'?diceTarget:undefined,route,level,commit:state.commit,expectedHash:mode==='crash'?live?.hash:state.commit,client:state.commit?crypto.randomUUID():undefined,luck:state.luck,risk:plinkoRisk,autoX:mode==='crash'?autoValue():null,flightId:live?.id,mineSteps:mode==='mines'&&!testMode?minePreview.steps:undefined,side,chance:Number($('chance').value),limitRevision:state.limits?.revision,termsId:state.terms?.[mode],test:testMode,scenario:testMode?state.scenarios?.[mode]||'normal':'normal',mines:Number($('mineChoice').value)})
 }
 $('maximum').onclick=()=>{$('amount').value=Math.floor(Number(state.score))}
 $('withdraw').onclick=async()=>{
@@ -1712,7 +1729,8 @@ function launch(kind){
   updateAudio()
   if(!state.game)testMode=!(quick()?state.limits?.quick:state.limits?.[kind])?.enabled&&state.testScore!==undefined
   showRecent()
-  if(quick())paint(mode,['number','aurora'].includes(mode)?currentResult():null,1)
+  if(mode==='aurora'&&currentResult())slotMode=currentResult().slot||'classic'
+  if(quick())paint(mode,mode==='aurora'?slotResult():mode==='number'?currentResult():null,1)
   if(mode==='crash'&&!$('streaks').childElementCount){
     for(let i=0;i<24;i++){
       const star=make('i')
@@ -1747,9 +1765,86 @@ for(const level of ['low','medium','high'])$(level+'Risk').onclick=()=>{
   quickOdds()
   $('result').textContent=''
 }
+let slotMode='classic',padFresh=true
+const slotModes={
+  classic:{name:'Классика',peak:1150,note:'4 звезды · 1× и два бесплатных вращения',pays:'1,5× / 2× / 3,5×'},
+  bonus:{name:'Бонус',peak:480,note:'3 вращения · одна ставка за серию',pays:'0,6× / 0,9× / 1,6×'},
+  plus:{name:'Бонус+',peak:780,note:'5 вращений · выплата за пятое ×2',pays:'0,25× / 0,45× / 1,3×'}
+}
+function slotControls(){
+  const box=$('slotModes')
+  box.hidden=$('padToggle').hidden=mode!=='aurora'
+  if(box.hidden){$('slotPad').hidden=true;return}
+  for(const k of Object.keys(slotModes)){
+    const btn=$('slot-'+k)
+    btn.setAttribute('aria-pressed',String(k===slotMode))
+    btn.disabled=animating
+    btn.onclick=()=>{
+      if(busy||animating)return
+      slotMode=k
+      $('slotPad').hidden=true
+      draw();paint(mode,slotResult(),1)
+    }
+  }
+}
+function slotResult(){
+  const last=currentResult()
+  return (last?.slot||'classic')===slotMode?last:null
+}
+function slotInput(){
+  const value=$('stake').value.trim().replace(',','.')
+  return /^\d{1,10}(\.\d{1,6})?$/.test(value)&&Number(value)>0
+}
+$('stake').onfocus=()=>{
+  if(mode==='aurora'){
+    $('slotPad').hidden=true
+    $('stake').select()
+  }
+}
+$('stake').onkeydown=e=>{if(e.key==='Enter')$('stake').blur()}
+$('padToggle').onclick=()=>{
+  const pad=$('slotPad')
+  pad.hidden=!pad.hidden
+  if(pad.hidden)return
+  padFresh=true
+  if(!pad.childElementCount){
+    for(const key of ['1','2','3','4','5','6','7','8','9',',','0','⌫','Очистить','Готово']){
+      const btn=make('button','',key)
+      btn.type='button'
+      btn.onclick=()=>{
+        const input=$('stake')
+        if(key==='Готово'){pad.hidden=true;return}
+        let v=padFresh&&key!=='⌫'?'':input.value.replace('.',',')
+        padFresh=false
+        if(key==='Очистить')v=''
+        else if(key==='⌫')v=v.slice(0,-1)
+        else if(key===',')v=v.includes(',')?v:(v||'0')+','
+        else v=(v==='0'?'':v)+key
+        if(/^\d{0,10}(,\d{0,6})?$/.test(v)){input.value=v;drawOdds()}
+      }
+      pad.append(btn)
+    }
+  }
+  pad.scrollIntoView({block:'nearest'})
+}
+function slotQuote(){
+  const opt=slotModes[slotMode],max=maxStake(),valid=slotInput()
+  const amount=valid?Math.round(wager()*1e6):0
+  const possible=Number.isSafeInteger(amount)?Number(BigInt(amount)*BigInt(opt.peak)/100n):NaN
+  $('rules').textContent='Три ряда и две линии ↘↗ и ↗↘. За 3 / 4 / 5 одинаковых слева — '+opt.pays+'. За вращение платит лучшая линия. '+(slotMode==='classic'?'Шанс четырёх звёзд 6,25%. Повторного бонуса нет.':'Сумма в поле — полная стоимость серии. Выплаты складываются. Дополнительные вращения не выпадают.')
+  $('odds').textContent=opt.note+' · Макс. выплата '+(Number.isSafeInteger(possible)?money(possible/1e6):'—')+' FC'
+  $('stakeLabel').textContent=animating?'Следующая ставка, FC':slotMode==='classic'?'Ставка, FC':'Цена серии, FC'
+  if(!balance()||state.banned||!testMode&&!state.limits?.quick?.enabled)return
+  const message=!valid?'Введите сумму до 6 знаков после запятой.':wager()>balance()?'Не хватает FC на балансе.':wager()>max?'Для этого режима максимум '+money(max)+' FC.':!Number.isSafeInteger(possible)?'Уменьшите ставку.':''
+  $('riskNotice').hidden=!message
+  $('riskNotice').textContent=message
+  $('action').disabled=!!message||animating
+  if(!animating)$('action').textContent=(testMode?'Тест · ':'')+(slotMode==='classic'?'Крутить':opt.name)+(valid?' за '+money(wager())+' FC':'')
+}
+
 function quickOdds(){
   const chance=Number($('chance').value)
-  const peak=mode==='aurora'?1150:mode==='dice'?2160/diceWays():variants[mode]?routePay():mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/chance)
+  const peak=mode==='aurora'?slotModes[slotMode].peak:mode==='dice'?2160/diceWays():variants[mode]?routePay():mode==='plinko'?selectedBoard()[0]:mode==='darts'?500:Math.floor(6000/chance)
   const rule=state.limits?.quick, paused=!testMode&&!rule?.enabled
   const maxPay=Math.floor(Math.round(wager()*1e6)*peak/100)
   const exceeds=!testMode&&rule&&(maxPay>rule.payout||wager()>rule.stake/1e6)
@@ -1787,14 +1882,11 @@ function quickOdds(){
     $('odds').textContent='Шанс '+(diceWays()*100/36).toFixed(2).replace('.',',')+'% · Выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
     $('gain').textContent=peak/100+'×'
   }
-  if(mode==='aurora'){
-    $('rules').textContent='Три ряда и две линии ↘↗ и ↗↘. От первого барабана слева 3 / 4 / 5 одинаковых символов подряд дают 1,5× / 2× / 3,5×. Оплачивается одна лучшая линия. Четыре звезды дают ещё 1× и два бесплатных вращения без повторного бонуса.'
-    $('odds').textContent='Шанс бонуса 6,25% · Макс. выплата '+(Number.isFinite(maxPay)?money(maxPay/1e6):'—')+' FC'
-  }
   $('riskNotice').hidden=testMode
   $('riskNotice').textContent=paused?'Основные ставки на паузе':exceeds?(mode==='dice'?'Лимит выплаты или ставки превышен. Уменьшите ставку или выберите другую сумму.':'Уменьшите ставку или измените шанс.'):''
   $('action').disabled=!!(state.banned||paused||animating||exceeds||(testMode&&!balance()))
   $('action').textContent=animating?'Идёт раунд…':state.banned?'Ставки заблокированы':paused?'На паузе':!balance()?testMode?'Нет тестовых FC':'Открыть кошелёк':testMode?'Тестовая ставка':'Сделать ставку'
+  if(mode==='aurora')slotQuote()
 }
 // Ballistic arcs between server-selected pegs. Solve the flight time
 // to the next contact, then damp the incoming vertical speed.
@@ -1836,7 +1928,7 @@ function finishRound(r){
         if(r.kind==='aurora'){
           const tick=step%10
           if(tick>=4&&tick<=8)tone(240+tick*48,76,0,125)
-          if(tick===8&&r.spins.length===3&&step<10)for(const [i,f] of [524,659,784,1048].entries())tone(f,170,i*.1)
+          if(tick===8&&r.lights===15&&step<10)for(const [i,f] of [524,659,784,1048].entries())tone(f,170,i*.1)
         }else if(r.kind==='dice'){
           if([3,6,7].includes(step))tone(270-step*16,65,0,65)
         }else if(r.kind==='darts'){
@@ -2429,8 +2521,12 @@ function polarScene(x,r,p,label,sparks){
     if(stroke){x.strokeStyle=stroke;x.lineWidth=1.4;x.stroke()}
   }
   plate(10,8,340,34,'#071222c9')
-  label(index?'БОНУС  ·  '+index+' / 2':'СЕВЕРНОЕ СИЯНИЕ',88,30,'#e7fffa',12)
-  for(let i=0;i<4;i++){
+  const slot=r?.slot||slotMode,special=slot!=='classic'
+  if(special){
+    label(slot==='plus'?'БОНУС+':'БОНУС',74,30,'#ffdcac',14)
+    label(!r?'СЕРИЯ  ·  '+(slot==='plus'?5:3):'ВРАЩЕНИЕ  '+(index+1)+' / '+spins.length+(slot==='plus'&&index===4?'  ×2':''),250,30,'#beffef',13)
+  }else label(index?'БОНУС  ·  '+index+' / 2':'СЕВЕРНОЕ СИЯНИЕ',88,30,'#e7fffa',12)
+  if(!special)for(let i=0;i<4;i++){
     const lit=r&&(index>0||t>.4+i*.108)&&(r.lights&(1<<i))
     x.save();x.globalAlpha=lit?1:.3
     polarIcon(x,3,204+38*i,25,.61)
@@ -2460,7 +2556,7 @@ function polarScene(x,r,p,label,sparks){
     sparks(48+66*(spin.count-1),81+54*line[spin.count-1],(t-.75)*4)
   }
   plate(10,229,340,33,'#071222e6')
-  const status=!r?'4 звезды  ·  1× и два бонусных вращения':!final?'Вращение…':!index&&spins.length>1?'Бонус!  1× + 2 вращения':p===1?(spins.length>1?'Итог серии  ·  ':'Выплата  ·  ')+r.x/100+'×':'Вращение  ·  '+spin.win/100+'×'
+  const status=!r?slotModes[slot].note:!final?'Вращение…':!special&&!index&&spins.length>1?'Бонус!  1× + 2 вращения':p===1?(spins.length>1?'Итог серии  ·  ':'Выплата  ·  ')+r.x/100+'×':'Вращение  ·  '+spin.win/100+'×'
   label(status,180,250,'#ffdbac',13)
 }
 
@@ -2666,11 +2762,12 @@ async function roundDetail(id,box){
     for(const e of events)box.append(make('p','',new Date(e.at).toLocaleTimeString('ru')+' · '+(e.detail.cell!=null?'Клетка '+(e.detail.cell+1):e.detail.payout!=null?'Расчёт':'Старт')+' · '+money(e.detail.after/1e6)+' FC'))
     if(bet.kind==='aurora'&&end?.outcome?.spins){
       const r=end.outcome
+      if(r.slot&&r.slot!=='classic')box.append(make('p','',slotModes[r.slot].name+' · '+r.spins.length+' вращений'))
       if(r.lights===15)box.append(make('p','','Четыре звезды · +1×'))
-      r.spins.forEach((s,i)=>box.append(make('p','',(i?'Бонус '+i:'Вращение')+' · '+s.win/100+'×')))
+      r.spins.forEach((s,i)=>box.append(make('p','',(r.slot==='plus'||r.slot==='bonus'?'Вращение '+(i+1):i?'Бонус '+i:'Вращение')+' · '+s.win/100+'×')))
     }
     if(end?.proof){
-      const {verify}=await import('/proof.js')
+      const {verify}=await import('/proof.js?v=slot-series')
       const savedClient=readPref('client:'+id,'')
       const ok=(!savedClient||savedClient===end.proof.client)&&await verify(bet,end)
       const initial=readPref('hash:'+id,'')

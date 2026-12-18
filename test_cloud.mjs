@@ -1067,3 +1067,56 @@ test('Aurora bonus is one debit, bounded, replay-safe, verifiable and retained o
   result.spins[2].grid[0]^=1
   assert.equal(await verify(bet,{proof,outcome:result}),false)
 })
+
+test('Aurora bonus modes settle one custom stake, enforce caps and verify the entire series',async()=>{
+  for(const [slot,length,peak] of [['bonus',3,480],['plus',5,780]]){
+    const request={action:'aurora',slot,version:0,stake:'2,75',limitRevision:4}
+    const maxPay=27500*peak
+    const limits={revision:4,quick:{enabled:true,stake:3e6,payout:maxPay-1}}
+    const s={version:0,score:5e6}
+    const rejected={}
+    play(s,request,0,rejected,undefined,limits)
+    assert.ok(rejected.error)
+    assert.equal(s.score,5e6)
+    limits.quick.payout++
+    play(s,request,1,{rand:()=>0},undefined,limits)
+    assert.equal(s.lastRound.spins.length,length)
+    assert.equal(s.lastRound.spins.at(-1).win,slot==='plus'?260:160)
+    assert.equal(s.lastRound.payout,maxPay)
+    assert.equal(s.score,2250000+maxPay)
+    const copy=JSON.parse(JSON.stringify(s))
+    play(s,request,2,{},undefined,limits)
+    assert.deepEqual(s,copy)
+    const secret='a'.repeat(64)
+    const proof={secret,hash:await digest(secret),kind:'aurora',client:'bonus-mode-test'}
+    const outcome=aurora(await generator(proof),slot)
+    const bet={kind:'aurora',stake:2750000,payout:27500*outcome.x}
+    assert.ok(await verify(bet,{proof,outcome}))
+    outcome.spins.at(-1).win++
+    assert.equal(await verify(bet,{proof,outcome}),false)
+  }
+  const s={score:5e6,version:0},ev={}
+  play(s,{action:'aurora',version:0,slot:'invalid',stake:'1'},1,ev)
+  assert.ok(ev.error)
+  assert.equal(s.score,5e6)
+})
+test('slot allows typed decimal stakes during animation and submits selected mode only after it ends',()=>{
+  const nodes={},get=id=>nodes[id]??={dataset:{},classList:{toggle(){}},setAttribute(){},value:''}
+  const ctx=vm.createContext({document:{getElementById:get,addEventListener(){}},window:{},location:{protocol:'file:'},requestAnimationFrame(){},setInterval(){},performance})
+  const run=js=>vm.runInContext(js,ctx)
+  run(readFileSync('public/index.html','utf8').split('<script>')[1].split('</script>')[0])
+  run("state={score:'50',payments:[],limits:{quick:{enabled:true,stake:10e6,payout:100e6}}};page='round';mode='aurora';slotMode='plus';animating=true;draw()")
+  assert.equal(get('stake').disabled,false)
+  get('stake').value='2,75'
+  get('stake').oninput()
+  assert.equal(get('action').disabled,true)
+  run("animating=false;draw();let sentBet;api=(mode,cell,extra)=>sentBet=extra")
+  assert.equal(get('action').disabled,false)
+  get('action').onclick()
+  assert.equal(run("sentBet.stake"),'2,75')
+  assert.equal(run("sentBet.slot"),'plus')
+  get('stake').value='12.5'
+  get('stake').oninput()
+  assert.equal(get('action').disabled,true)
+  assert.match(get('riskNotice').textContent,/10 FC/)
+})

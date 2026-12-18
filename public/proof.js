@@ -8,7 +8,7 @@ export async function prepare(){
 }
 export async function generator(proof){
   const {secret,client,kind}=proof
-  const blocks=await Promise.all(Array.from({length:6},(_,i)=>sha([secret,client,kind,i].join(':'))))
+  const blocks=await Promise.all(Array.from({length:kind==='aurora'?10:6},(_,i)=>sha([secret,client,kind,i].join(':'))))
   let i=0
   return n=>{
     let x
@@ -55,10 +55,16 @@ export function layout(n,rand){
 }
 // Column-major grid. Only the longest left-to-right match pays per spin.
 export const auroraLines=[[0,0,0,0,0],[1,1,1,1,1],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2]]
-export function aurora(rand){
-  const lights=rand(16),spins=[]
+export function slotPeak(slot='classic'){
+  return slot==='classic'?1150:slot==='bonus'?480:slot==='plus'?780:0
+}
+export function aurora(rand,slot='classic'){
+  if(!slotPeak(slot))throw Error('Invalid slot mode')
+  const lights=slot==='classic'?rand(16):0,spins=[]
   let x=lights===15?100:0
-  for(let i=0;i<(lights===15?3:1);i++){
+  const length=slot==='plus'?5:slot==='bonus'||lights===15?3:1
+  const pays=slot==='plus'?[0,0,0,25,45,130]:slot==='bonus'?[0,0,0,60,90,160]:[0,0,0,150,200,350]
+  for(let i=0;i<length;i++){
     const grid=Array.from({length:15},()=>rand(4))
     let line=-1,count=2
     auroraLines.forEach((rows,j)=>{
@@ -66,11 +72,11 @@ export function aurora(rand){
       while(n<5&&grid[n*3+rows[n]]===grid[rows[0]])n++
       if(n>count){count=n;line=j}
     })
-    const win=[0,0,0,150,200,350][count]
+    const win=pays[count]*(slot==='plus'&&i===4?2:1)
     spins.push({grid,line,count:line<0?0:count,win})
     x+=win
   }
-  return {lights,spins,x}
+  return {lights,spins,x,slot}
 }
 export async function verify(bet,detail){
   const p=detail.proof,r=detail.outcome,k=bet.kind
@@ -96,7 +102,8 @@ export async function verify(bet,detail){
     return bet.payout===(r.lost?0:Number(a/b))&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
   }
   if(k==='aurora'){
-    const rolled=aurora(rand)
+    if(!slotPeak(r.slot))return false
+    const rolled=aurora(rand,r.slot)
     return match(rolled.x)&&r.lights===rolled.lights&&JSON.stringify(rolled.spins)===JSON.stringify(r.spins)
   }
   if(k==='dice'){
