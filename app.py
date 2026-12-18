@@ -200,6 +200,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<size<=16384:
                 raise ValueError
             cmd = json.loads(self.rfile.read(size))
+            if cmd.get('action') in ('crash', 'mines'):
+                return self.send(200, json.dumps({'error': 'Игра удалена из каталога.'}).encode())
             uid = 1 if DEMO else identify(cmd.get('auth',''))
             with closing(sqlite3.connect(DB)) as db:
                 state = play(db,uid,cmd)

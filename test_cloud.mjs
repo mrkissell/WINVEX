@@ -43,20 +43,15 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   await writeTreasury(env.DB,{at:Date.now(),service:'64a9c1b9030d',balance:100,hold:0})
   const rule={enabled:true,stake:'10',payout:'30'}
   await riskPanel(env.DB,{action:'setRisk',revision:1,reserve:'10',crash:rule,mines:rule})
-  const preview=await (await send('mineOffer')).json()
-  assert.ok(preview.exposure<=30e6&&preview.steps>0)
-  assert.equal((await (await send('view')).json()).score,'12.25')
-  for(let i=0;i<2;i++){
-    const state=await (await send('mines',0,2,i?{}:{mineSteps:preview.steps,commit:view.commit,client:'test-client-123'})).json()
-    assert.equal(state.game.steps,preview.steps)
-    assert.equal(state.game.rtp,undefined)
-    assert.equal(state.rates,undefined)
-    assert.ok(state.game.nextPick>0)
-    assert.equal(state.score,'2.25')
-    assert.equal(state.game.bombs,undefined)
-    assert.equal(state.game.hash,view.commit)
-    assert.ok(!JSON.stringify(state).includes('secret'))
+  const before=db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data
+  for(const action of ['crash','mines','mineOffer','ladder',...instantKinds]){
+    for(const test of [true,false]){
+      const denied=await (await send(action,0,2,{test,commit:view.commit,client:'test-client-123'})).json()
+      assert.match(denied.error,/удалена/)
+    }
   }
+  assert.equal(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data,before)
+  assert.equal((await (await send('view')).json()).score,'12.25')
 })
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
@@ -986,7 +981,14 @@ test('signed local API, real wallet simulation, proof, limits, admin log and pro
   const limit=await request(22,'personalLimits',{version:initial.version,stakeLimit:'1',lossLimit:'3'})
   const input={version:limit.version,client:'local-round-123',commit:limit.commit,limitRevision:config.risk.revision}
   assert.ok((await request(22,'wheel',{...input,stake:'2'})).error)
-  const played=await request(22,'wheel',{...input,stake:'1'})
+  // Simulate a paid round recorded before retirement.
+  const row=db.prepare('SELECT data FROM winvex_v2 WHERE uid=22').get()
+  const s=JSON.parse(row.data),ev={},now=Date.now()
+  const c={...input,action:'wheel',stake:'1'}
+  assert.equal(await beforePlay(s,c,now,ev),undefined)
+  play(s,c,now,ev)
+  assert.ok(await save(d1,22,row,s,ev))
+  const played=await request(22,'view')
   assert.equal(played.lastRound.kind,'wheel')
   assert.notEqual(played.commit,limit.commit)
   const log=await request(22,'myRound',{bet:played.lastRound.id})
@@ -995,6 +997,17 @@ test('signed local API, real wallet simulation, proof, limits, admin log and pro
   assert.equal((await request(22,'personal')).history.length,1)
   assert.equal((await request(22,'historyPage',{offset:1})).history.length,0)
   assert.equal((await request(owner,'analytics',{days:1})).games.length,1)
+  const previous=db.prepare('SELECT data FROM winvex_v2 WHERE uid=22').get()
+  const existing=JSON.parse(previous.data),start={}
+  play(existing,{action:'mines',mines:5,stake:'1',version:existing.version},now,start)
+  assert.ok(await save(d1,22,previous,existing,start))
+  const safe=Array.from({length:25},(_,i)=>i).find(i=>!existing.game.bombs.includes(i))
+  const active=await request(22,'open',{cell:safe,version:existing.version})
+  assert.equal(active.game.opened.length,1)
+  const done=await request(22,'cash',{version:active.version})
+  assert.equal(done.game,null)
+  assert.equal(Number(done.score),Number(active.score)+active.game.payout)
+  assert.ok((await request(22,'mines',{version:done.version})).error)
 })
 
 test('dice pays exactly the selected sum across all 396 outcomes, with 60% average return',()=>{

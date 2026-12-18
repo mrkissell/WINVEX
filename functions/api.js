@@ -1,10 +1,10 @@
-import {logged,report,room,ownRound,beforePlay} from '../insights.js'
-import {currentFlight,publicFlight} from '../flights.js'
+import {logged,report,ownRound,beforePlay} from '../insights.js'
+import {publicFlight} from '../flights.js'
 import {fundReserve} from '../funding.js'
-import {setupRisk,riskPanel,clientLimits,mineOffer} from '../risk.js'
+import {setupRisk,riskPanel,clientLimits} from '../risk.js'
 import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
-import {boards,play,practiceCrashMax,parseStake,boundedRound} from '../games.js'
+import {instantKinds,boards,play,practiceCrashMax,parseStake} from '../games.js'
 import {dashboard,save,overview,leaders} from '../management.js'
 import {reserve,autoOnline} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
@@ -60,7 +60,9 @@ export async function onRequestPost({request,env}){
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
     const adminAction=['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
-    if(c.action==='ladder')return reply({error:'Лесенку заменили Кости. Перезапустите WINVEX. Ставка не списана.'})
+    // Settlement and historical proofs remain available after retiring the catalog.
+    if(['ladder','crash','mines','mineOffer',...instantKinds].includes(c.action))
+      return reply({error:'Игра удалена из каталога. Ставка не списана.'})
     const track=fn=>logged(db,uid,c,fn)
     if(c.action==='analytics')return reply(await report(db,c.days))
     if(c.action==='historyPage'){
@@ -71,8 +73,7 @@ export async function onRequestPost({request,env}){
     if(c.action==='myRound')return reply(await ownRound(db,uid,c.bet))
     if(c.action==='room'){
       await setupRates(db)
-      await currentFlight(db)
-      return reply(await room(db))
+      return reply({players:[],history:[]})
     }
     if(c.action==='fundReserve'){
       if(!isAdmin(uid))return reply({},403)
@@ -103,7 +104,8 @@ export async function onRequestPost({request,env}){
     const q=(sql,...args)=>db.prepare(sql).bind(...args)
     await setupRates(db)
     if(c.action==='flight'){
-      const r=await currentFlight(db)
+      const r=await db.prepare('SELECT * FROM crash_flights ORDER BY id DESC LIMIT 1').first()
+      if(!r)return reply({})
       return reply(publicFlight(r,Date.now()))
     }
     await setupRisk(db)
@@ -145,35 +147,9 @@ export async function onRequestPost({request,env}){
       const event={at:now,action:c.action,cell:Number.isInteger(c.cell)?c.cell:undefined}
       const rates={crash:row.crash,mines:row.mines}
       const terms={crash:row.crashRev,mines:row.minesRev}
-      const kind=c.action==='mineOffer'?'mines':c.action
-      if(['crash','mines'].includes(kind)&&c.termsId!==terms[kind]){
-        return reply({error:'Условия игры обновились. Дождитесь обновления экрана или перезапустите WINVEX. FC не списаны.'})
-      }
-      let roundLimits=limits
-      if(c.action==='mineOffer'||(c.action==='mines'&&c.test!==true&&!s.game&&!s.practice?.game)){
-        const stake=parseStake(c.stake)
-        if(s.banned||s.game||s.practice?.game||!stake||stake>s.score)
-          return reply({error:'Проверьте баланс и доступность игры.'})
-        if((c.luck??null)!==(row.luck??null))return reply({error:'Условия бонуса изменились. Обновите игру перед ставкой.'})
-        const bank={config:limits,revision:limits.revision}
-        if(c.limitRevision!==limits.revision)
-          return reply({error:'Условия изменились. Дождитесь обновления игры.'})
-        const offer=mineOffer(bank,stake,c.mines,rates.mines,c.action==='mines'?c.mineSteps:undefined)
-        if(offer.error||c.action==='mineOffer')return reply(offer)
-        if(c.mineSteps===undefined&&offer.steps!==boundedRound('mines',stake,c.mines,rates.mines,limits.mines).steps)return reply({error:'Перезапустите WINVEX для проверки автовыплаты. FC не списаны.'})
-        roundLimits={...limits,mines:{...limits.mines,payout:offer.exposure}}
-      }
-      let shared
-      if(c.action==='crash'&&!s.game&&!s.practice?.game){
-        shared=await currentFlight(db)
-        if(!c.flightId||shared.id!==c.flightId||Date.now()>=shared.start||s.lastFlight===shared.id)
-          return reply({error:'Приём ставок закрыт. Дождитесь следующего полёта.'})
-        if(shared.rev!==terms.crash)return reply({error:'Условия изменились. Дождитесь следующего полёта.'})
-        c.scenario='normal'
-      }
       const problem=await beforePlay(s,c,now,event)
       if(problem)return reply({error:problem})
-      const game=play(s,c,now,event,rates,roundLimits,row.luck,shared)
+      const game=play(s,c,now,event,rates,limits,row.luck)
       if(event.start&&!event.test&&event.round.kind==='mines')event.checkLuck=true
       if(event.error)return reply({error:event.error,limits})
       const manual=c.action==='sync'
