@@ -1,3 +1,4 @@
+import {relay} from './relay.mjs'
 import {readFileSync} from 'node:fs'
 import {sign,createHash} from 'node:crypto'
 import {refunded} from './receipts.js'
@@ -6,7 +7,7 @@ const token=readFileSync('.env','utf8').split(/\r?\n/).find(x=>x.startsWith('FOX
 if(!token)throw Error('FOXCOIN_KEY missing')
 async function publish(body){
     const signature=sign('sha256',Buffer.from(body),{key,dsaEncoding:'ieee-p1363'}).toString('base64')
-    const result=await fetch('https://winvex.pages.dev/reconcile',{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+    const result=await relay({signal:AbortSignal.timeout(12000),
       headers:{'Content-Type':'application/json','X-Receipt-Signature':signature},body})
     if(!result.ok)throw Error('WINVEX HTTP '+result.status)
     return result

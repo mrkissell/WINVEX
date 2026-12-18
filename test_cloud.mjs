@@ -1120,3 +1120,32 @@ test('slot allows typed decimal stakes during animation and submits selected mod
   assert.equal(get('action').disabled,true)
   assert.match(get('riskNotice').textContent,/10 FC/)
 })
+
+import {openRelay} from './relay.mjs'
+import {EventEmitter} from 'node:events'
+test('relay keeps only a verified TLS socket when one Cloudflare address stalls',async()=>{
+  const sockets=[]
+  const resolve=async()=>[{address:'192.0.2.1'},{address:'192.0.2.2'}]
+  const dial=options=>{
+    assert.equal(options.servername,'winvex.pages.dev')
+    assert.equal(options.rejectUnauthorized,true)
+    const s=new EventEmitter()
+    s.destroy=()=>s.closed=true
+    s.setTimeout=()=>{}
+    s.authorized=true
+    sockets.push(s)
+    if(options.host.endsWith('.2'))queueMicrotask(()=>s.emit('secureConnect'))
+    return s
+  }
+  const result=await openRelay(resolve,dial)
+  assert.equal(result,sockets[1])
+  assert.ok(sockets[0].closed)
+  assert.ok(!result.closed)
+  await assert.rejects(openRelay(resolve,options=>{
+    const s=dial(options)
+    s.authorized=false
+    queueMicrotask(()=>s.emit('secureConnect'))
+    return s
+  }))
+  assert.ok(sockets.slice(2).every(s=>s.closed))
+})
