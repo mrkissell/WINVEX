@@ -32,3 +32,4 @@ main input:not([type=range]),main textarea,main select{font-size:16px}
   html:root{--w:min(100vw,560px)}
   body main[data-page],main #app nav{max-width:560px}
 }
+@supports(height:100dvh){:root{--screen:100dvh}}

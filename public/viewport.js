@@ -9,7 +9,8 @@
     if (!h) return
     if (innerWidth !== width || !editing()) baseline = h
     width = innerWidth
-    root.style.setProperty('--screen', h + 'px')
+    if (!editing() && window.CSS?.supports('height','100dvh')) root.style.removeProperty('--screen')
+    else root.style.setProperty('--screen', h + 'px')
     root.classList.toggle('typing', editing() && baseline - h > 100)
     clearTimeout(reveal)
     if (editing()) reveal = setTimeout(() => {
