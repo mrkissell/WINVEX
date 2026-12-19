@@ -1491,37 +1491,106 @@ function showAdmin(data){
       }
       if(r.held)drawer.append(make('small','','Резерв на вывод · '+r.held+' FC'))
       const grant=make('form','grant'),input=make('input'),submit=make('button','','Начислить')
-      input.placeholder='Сумма тестовых FC'
-      input.inputMode='decimal'
-      input.required=true
-      input.maxLength=17
-      grant.append(input,submit)
-      const presets=make('div','choices')
-      for(const amount of [10,50,100,500,1000]){
-        const quick=make('button','','+'+amount)
-        quick.onclick=()=>{input.value=amount}
-        presets.append(quick)
+      if(r.admin){
+        const feedback=make('small','feedback'),presets=make('div','choices')
+        const pad=make('div','grantPad'),keys=make('button','keyToggle','123')
+        const review=make('dialog','grantReview'),sum=make('strong','grantSum')
+        const hero=make('div','grantHero'),recipient=make('div','recipient')
+        const close=make('button','closeGrant','×'),actions=make('div','grantActions')
+        close.setAttribute('aria-label','Закрыть')
+        review.setAttribute('aria-label','Подтверждение начисления тестовых FC')
+        hero.append(make('span','','Тестовый баланс'),close,sum)
+        const user=make('div')
+        user.append(make('b','',title.textContent),make('small','','ID '+r.uid))
+        recipient.append(avatar.cloneNode(true),user)
+        const accept=make('button','','Подтвердить'),cancel=make('button','','Отмена')
+        const editor=make('div','grantEditor')
+        input.type='text'
+        input.name='testAmount'
+        input.placeholder='Сумма в FC'
+        input.setAttribute('aria-label','Сумма тестовых FC')
+        input.autocomplete='off'
+        input.inputMode='decimal'
+        input.enterKeyHint='done'
+        submit.type='submit'
+        keys.type='button'
+        keys.setAttribute('aria-label','Цифровая клавиатура')
+        keys.setAttribute('aria-expanded','false')
+        pad.hidden=true
+        feedback.id='feedback'+r.uid
+        feedback.setAttribute('role','status')
+        editor.append(input,keys)
+        grant.append(editor,submit)
+        actions.append(cancel,accept)
+        review.append(hero,make('h3','','Подтвердить начисление?'),recipient,make('p','','Тестовые FC можно использовать только в играх. Вывести их нельзя.'),actions)
+        drawer.append(make('b','','Тестовый баланс'),grant,pad,presets,review,feedback)
+        const reveal=el=>el.scrollIntoView({block:'nearest'})
+        function resetReview(){
+          feedback.textContent=''
+          if(review.open)review.close()
+        }
+        function setPad(open){
+          pad.hidden=!open
+          keys.setAttribute('aria-expanded',String(open))
+          if(open){input.blur();reveal(pad)}
+        }
+        input.oninput=resetReview
+        input.onfocus=()=>{setPad(false);resetReview();reveal(grant)}
+        keys.onclick=()=>{resetReview();setPad(pad.hidden)}
+        for(const key of ['1','2','3','4','5','6','7','8','9',',','0','⌫']){
+          const b=make('button','',key)
+          b.onclick=()=>{
+            resetReview()
+            if(key==='⌫')input.value=input.value.slice(0,-1)
+            else if(key===','&&!/[.,]/.test(input.value))input.value=(input.value||'0')+','
+            else if(key!==',')input.value+=key
+            input.scrollLeft=input.scrollWidth
+          }
+          pad.append(b)
+        }
+        for(const amount of [10,50,100,500,1000]){
+          const quick=make('button','','+'+amount)
+          quick.onclick=()=>{resetReview();setPad(false);input.value=amount}
+          presets.append(quick)
+        }
+        cancel.onclick=close.onclick=resetReview
+        review.onclick=e=>{
+          if(e.target!==review)return
+          const b=review.getBoundingClientRect()
+          if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)resetReview()
+        }
+        grant.onsubmit=e=>{
+          e.preventDefault()
+          input.blur()
+          setPad(false)
+          resetReview()
+          const amount=input.value.trim().replace(/[\s\u00a0]/g,'').replace(',','.')
+          if(!/^\d{1,10}(?:\.\d{1,6})?$/.test(amount)||Number(amount)<=0){
+            feedback.textContent='Введите сумму больше нуля, до 6 знаков после запятой.'
+            reveal(feedback)
+            return
+          }
+          sum.textContent='+'+amount.split('.')[0].replace(/\B(?=(\d{3})+(?!\d))/g,' ')+(amount.includes('.')?','+amount.split('.')[1]:'')+' FC'
+          review.showModal()
+          accept.onclick=async()=>{
+            if(busy||accept.disabled||!review.open)return
+            accept.disabled=true
+            if(review.open)review.close()
+            feedback.textContent='Начисляем…'
+            try{
+              await api('grantTest',undefined,{section:'players',offset,search:$('query').value,target:r.uid,amount,revision:r.revision||0})
+              if(feedback.isConnected)feedback.textContent=$('notice').textContent||'Обновите список и проверьте баланс.'
+              const status=$('feedback'+r.uid)
+              if(status)reveal(status)
+            }finally{accept.disabled=false}
+          }
+        }
       }
-      const feedback=make('small','feedback')
-      feedback.id='feedback'+r.uid
-      if(r.admin)drawer.append(make('b','','Тестовый баланс'),grant,presets,feedback)
       info.className='row'
       const history=make('button','','Ставки игрока')
       history.onclick=()=>{section='bets';$('query').value=r.uid;loadAdmin()}
       info.append(history)
       drawer.append(info)
-      grant.onsubmit=e=>{
-        e.preventDefault()
-        const amount=input.value.trim()
-        if(!/^\d{1,10}([.,]\d{1,6})?$/.test(amount)||!(Number(amount.replace(',','.'))>0)){
-          input.focus()
-          feedback.textContent='Укажите положительную сумму до 6 знаков после запятой.'
-          return
-        }
-        if(!busy&&confirm('Начислить '+amount+' тестовых FC игроку '+title.textContent+' (ID '+r.uid+')?')){
-          api('grantTest',undefined,{section:'players',offset,search:$('query').value,target:r.uid,amount,revision:r.revision||0})
-        }
-      }
       if(!r.admin&&r.uid!==state.uid){
         const button=document.createElement('button')
         button.className='danger'
