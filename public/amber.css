@@ -8,6 +8,14 @@ body:has(#amber:not([hidden])) main[data-page=amber]{height:100dvh;background:#0
 #amber .roof{display:flex;align-items:center;justify-content:space-between;gap:5px;height:46px}
 #amber .roof button{font:700 18px Georgia;background:none;border:0;padding:3px;min-width:34px}
 #amber .roof h1{flex:1;font:700 27px Georgia;margin:0}
+#menuMusic{position:relative;flex:none;width:32px;height:40px;padding:0;background:none;border:0;color:#ffbf58}
+#menuMusic[aria-pressed=false]{color:#a6b8ca}
+#menuMusic[aria-pressed=false]::after{content:'';position:absolute;transform:rotate(45deg);height:2px;width:24px;background:currentColor}
+main header:has(#menuMusic){gap:5px}
+main header #who{flex-shrink:1}
+#amber .roof #aMusic[aria-pressed=true]{color:#ffbf58}
+#amber .roof #aMusic[aria-pressed=false]{color:#a6b8ca;position:relative}
+#aMusic[aria-pressed=false]::after{content:'';width:24px;height:2px;background:currentColor;position:absolute;transform:rotate(45deg);box-shadow:0 1px 2px #031426}
 .shaft{margin:0 -12px;background:linear-gradient(0deg,#031426,transparent 25%),linear-gradient(90deg,#00112595,transparent 55%),url(shaft.png) center/cover;height:clamp(72px,13dvh,144px);display:flex;flex-direction:column;justify-content:end;align-items:start;padding:0 6% 12px;font:bold 4.4cqw Georgia;text-shadow:0 2px 6px #000}
 #aBalance{color:#ffc157;font:bold 5.6cqw "Segoe UI",sans-serif}
 .dig{position:relative;width:min(100%,max(265px,100dvh - 365px));margin:3px auto 8px}

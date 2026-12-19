@@ -1,11 +1,106 @@
 window.amber=(()=>{
   let activeId,final,locked=false,fast=false,key='',timer
+  const musicTracks=[
+    {file:'still-waters.mp3'},
+    {file:'moonlit-shore.mp3'}
+  ]
+  let musicOn=true,ctx,pauseTimer,revision=0,inactive=false,unlocked=false,epoch
+  function fade(track,to,duration){
+    if(!track.level)return
+    const now=ctx.currentTime,param=track.level.gain
+    const current=param.value
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(current,now)
+    param.linearRampToValueAtTime(to,now+duration)
+  }
+  async function syncMusic(){
+    const id=++revision
+    clearTimeout(pauseTimer)
+    for(const button of [$('menuMusic'),$('aMusic')]){
+      button.setAttribute('aria-pressed',String(musicOn))
+      button.title=musicOn?'Выключить музыку':'Включить музыку'
+    }
+    if(!unlocked)return
+    if(!musicOn||document.hidden||inactive){
+      if(!ctx)return
+      for(const track of musicTracks)fade(track,0,.24)
+      const pause=()=>ctx.suspend().catch(()=>{})
+      if(document.hidden||inactive)pause()
+      else pauseTimer=setTimeout(pause,300)
+      return
+    }
+    const track=musicTracks[page==='amber'?1:0]
+    try{
+      ctx??=new (window.AudioContext||window.webkitAudioContext)()
+      await ctx.resume()
+      if(id!==revision)return
+      if(!track.level){
+        track.loading??=fetch(track.file).then(r=>{
+          if(!r.ok)throw Error()
+          return r.arrayBuffer()
+        }).then(bytes=>ctx.decodeAudioData(bytes))
+        const buffer=await track.loading
+        if(id!==revision)return
+        const source=ctx.createBufferSource(),level=ctx.createGain()
+        level.gain.value=0
+        level.connect(ctx.destination)
+        source.buffer=buffer
+        source.loop=true
+        // Both arrangements share a 96-second timeline. Skip MP3 priming.
+        if(buffer.duration>96.025&&buffer.duration<96.027){
+          source.loopStart=1105/44100
+          source.loopEnd=source.loopStart+96
+        }
+        source.connect(level)
+        const start=ctx.currentTime+.025
+        epoch??=start
+        source.start(start,source.loopStart+(start-epoch)%96)
+        track.level=level
+      }
+      for(const t of musicTracks)fade(t,t===track ? .18 : 0,2)
+    }catch{
+      track.loading=null
+      if(id!==revision)return
+      musicOn=false
+      syncMusic()
+      $('notice').textContent='Музыка не загрузилась. Нажмите на ноту, чтобы повторить.'
+    }
+  }
+  function setupMusic(){
+    const menu=$('aMusic').cloneNode(true)
+    menu.id='menuMusic'
+    $('lakeAlerts').before(menu)
+    musicOn=readPref('music:mines','1')==='1'
+    menu.onclick=$('aMusic').onclick=()=>{
+      unlocked=true
+      musicOn=!musicOn
+      pref('music:mines',musicOn?'1':'0')
+      syncMusic()
+    }
+    function unlock(e){
+      if(!e.isTrusted||!musicOn||e.target.closest?.('#menuMusic,#aMusic'))return
+      if(!unlocked||ctx?.state==='suspended'){
+        unlocked=true
+        syncMusic()
+      }
+    }
+    for(const name of ['pointerup','keydown','click'])document.addEventListener(name,unlock,true)
+    document.addEventListener('visibilitychange',syncMusic)
+    function activity(away){inactive=away;syncMusic()}
+    window.addEventListener('pagehide',()=>activity(true))
+    window.addEventListener('pageshow',()=>activity(false))
+    tg?.onEvent?.('deactivated',()=>activity(true))
+    tg?.onEvent?.('activated',()=>activity(false))
+    syncMusic()
+  }
+
   function init(){
     $('enterMine').onclick=enter
     $('enterMine').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();enter()}}
     $('collection').insertAdjacentHTML('afterend',`<section id="amber" hidden>
       <div class="roof"><button id="aBack">← Игры</button><h1>Мины</h1>
-      <button id="aSound" aria-label="Звук"></button><button id="aHelp" aria-label="Правила">?</button></div>
+      <button id="aMusic" aria-label="Музыка"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v11a3.5 3 0 1 0 2 2V9l9-2v7a3.5 3 0 1 0 2 2V2Z"/></svg></button>
+      <button id="aSound" aria-label="Эффекты"></button><button id="aHelp" aria-label="Правила">?</button></div>
       <div class="shaft"><span id="aLabel"></span><strong id="aBalance"></strong></div>
       <div id="aRules" hidden><b>Янтарная шахта</b><p>Под плитками спрятаны мины. Мина завершает раунд без выплаты. После первого кристалла можно забрать указанную сумму, включая ставку. Она может быть меньше ставки. Последний кристалл оплачивается автоматически.</p>
       <p>Чем больше мин, тем меньше шанс открыть кристалл. При заданном шансе первый ход разыгрывается отдельно. Остальные мины распределены случайно. Коэффициент первого хода учитывает показанный шанс. Выход сохраняет раунд. История и проверка доступны в профиле.</p>
@@ -34,6 +129,7 @@ window.amber=(()=>{
     fast=readPref('amberFast','0')==='1'
     $('aBack').onclick=leave
     $('aHelp').onclick=$('aClose').onclick=()=>{$('aRules').hidden=!$('aRules').hidden}
+    setupMusic()
     $('aSound').onclick=async()=>{await $('sound').onclick();render()}
     $('aFast').onclick=()=>{fast=!fast;pref('amberFast',+fast);render()}
     $('aBuzz').onclick=()=>{$('buzz').click();render()}
@@ -74,6 +170,7 @@ window.amber=(()=>{
   }
   function show(name){
     $('amber').hidden=name!=='amber'
+    syncMusic()
     $('aRules').hidden=true
     if(name==='amber'||name==='arcade')$('notice').textContent=''
   }

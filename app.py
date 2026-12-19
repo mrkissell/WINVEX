@@ -185,8 +185,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]
         assets = {'/lake.css': 'text/css; charset=utf-8', '/lake.js': 'text/javascript; charset=utf-8',
+                  '/still-waters.mp3': 'audio/mpeg',
                   '/amber.css': 'text/css; charset=utf-8', '/amber.js': 'text/javascript; charset=utf-8',
-                  '/shaft.png': 'image/png', '/tiles.png': 'image/png',
+                  '/shaft.png': 'image/png', '/tiles.png': 'image/png', '/moonlit-shore.mp3': 'audio/mpeg',
                   '/lake.png': 'image/png', '/rocks.png': 'image/png', '/cards.png': 'image/png'}
         if path in assets:
             return self.send(200, (ROOT/'public'/path[1:]).read_bytes(), assets[path])
