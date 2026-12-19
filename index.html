@@ -624,11 +624,11 @@ nav .on .icon{filter:none}
 </section>
 </div>
 </main>
-<link rel="stylesheet" href="amber.css"><script src="amber.js"></script><script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="amber.css"><link rel="stylesheet" href="viewport.css"><script src="amber.js"></script><script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script><script defer src="viewport.js"></script>
 <script>
 const $=id=>document.getElementById(id), tg=window.Telegram?.WebApp
 tg?.ready()
-tg?.expand()
+
 if(tg?.isVersionAtLeast?.('6.9'))tg.setHeaderColor?.('#07182c')
 if(tg?.isVersionAtLeast?.('6.1'))tg.setBackgroundColor?.('#051427')
 if(tg?.isVersionAtLeast?.('7.10'))tg.setBottomBarColor?.('#051427')

@@ -1,0 +1,34 @@
+:root {
+  --screen:100vh;
+  --top:max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) ;
+  --head:calc(var(--top) + var(--tg-content-safe-area-inset-top,0px));
+  --foot:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px));
+  --bottom:max(10px,var(--foot));
+  --bar:66px;
+  --edge:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px),var(--tg-safe-area-inset-left,0px),var(--tg-safe-area-inset-right,0px));
+}
+body{min-height:var(--screen);text-size-adjust:100%;-webkit-text-size-adjust:100%}
+body main[data-page]{
+  padding-top:calc(var(--head) + var(--w)*.032);
+  padding-inline:max(var(--edge),var(--w)*.04);
+  overflow-y:auto;scroll-padding-block:16px;overscroll-behavior-y:contain;
+}
+body:has(nav:not([hidden])) main[data-page]{height:calc(var(--screen) - var(--bar) - var(--bottom))}
+main #app nav{height:calc(var(--bar) + var(--bottom));padding-inline:max(3px,var(--edge))}
+body:has(#amber:not([hidden])) main[data-page=amber]{
+  height:var(--screen);padding-top:var(--head);padding-inline:max(12px,var(--edge));
+}
+html.typing main #app nav{display:none}
+html.typing body main[data-page]{height:var(--screen)}
+#app dialog.grantReview{max-height:calc(var(--screen) - var(--head) - var(--foot) - 20px)}
+main input:not([type=range]),main textarea,main select{font-size:16px}
+@media(max-height:560px){
+  :root{--bar:51px;--bottom:max(4px,var(--foot))}
+  main #app nav button{gap:1px;font-size:12px;min-height:38px}
+  main #app nav .icon{width:21px;height:21px}
+  #stats .adminTabs button{min-height:40px;padding-block:4px}
+}
+@media(min-width:600px) and (min-height:760px){
+  html:root{--w:min(100vw,560px)}
+  body main[data-page],main #app nav{max-width:560px}
+}
