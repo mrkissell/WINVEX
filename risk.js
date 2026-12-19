@@ -14,9 +14,9 @@ export async function setupRisk(db){
 // Read all amounts in micro-FC. A pending payment has already left the player's wallet.
 // Do not release a completed payment against a snapshot that could predate it.
 const obligations=`SELECT
-  coalesce(sum(json_extract(data,'$.score')),0) wallets,
+  coalesce(total(json_extract(data,'$.score')),0) wallets,
   coalesce(sum(json_extract(data,'$.pending.amount')*1000000),0) pending,
-  coalesce(sum(json_extract(data,'$.game.exposure')),0) exposure,
+  coalesce(total(json_extract(data,'$.game.exposure')),0) exposure,
   count(CASE WHEN json_extract(data,'$.game') IS NOT NULL AND json_extract(data,'$.game.exposure') IS NULL THEN 1 END) unknown,
   coalesce(max(json_extract(data,'$.lastPaid')),0) lastPaid
   FROM winvex_v2`

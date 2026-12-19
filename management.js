@@ -1,3 +1,4 @@
+import {pack} from './amounts.js'
 import {normalizeName} from './profiles.js'
 import {revisionGuard} from './risk.js'
 import {parseStake} from './games.js'
@@ -15,7 +16,8 @@ export async function save(db,uid,row,s,event){
   if(event.payout!=null&&!event.test){
     const day=Math.floor(((event.at||Date.now())+18000000)/86400000)
     if(s.daily?.day!==day)s.daily={day,loss:0}
-    s.daily.loss+=Math.max(0,event.round.stake-event.payout)
+    const loss=BigInt(event.round.stake)-BigInt(event.payout)
+    if(loss>0n)s.daily.loss=pack(BigInt(s.daily.loss)+loss)
   }
   const data=JSON.stringify(s)
   if(data===row.data)return true
@@ -65,14 +67,20 @@ export async function save(db,uid,row,s,event){
   const result=await db.batch(move?[journal,update]:[journal,log,update])
   return result.at(-1).meta.changes>0
 }
+// D1 cannot return oversized SQLite integers as JS numbers. Large values
+// are already recorded as decimal strings in the atomic round journal.
+export const betAmounts=['stake','payout'].map(k=>`CASE WHEN b.${k}>9007199254740991
+  THEN coalesce((SELECT json_extract(detail,'$.${k}') FROM round_events WHERE bet=b.id ORDER BY seq DESC LIMIT 1),
+  cast(b.${k} AS TEXT)) ELSE b.${k} END AS ${k}`).join(',')
 export async function dashboard(db,c,owner){
   await ensure(db)
   if(c.action==='audit'){
     if(typeof c.bet!=='string'||c.bet.length>120)return {error:'Укажите ID раунда.'}
-    const bet=await db.prepare('SELECT * FROM winvex_bets WHERE id=?').bind(c.bet).first()
+    const bet=await db.prepare(`SELECT id,uid,username,kind,mines,started,multiplier,${betAmounts} FROM winvex_bets b WHERE id=?`).bind(c.bet).first()
     if(!bet)return {error:'Раунд не найден.'}
     const {results}=await db.prepare('SELECT seq,at,detail FROM round_events WHERE bet=? ORDER BY seq').bind(c.bet).all()
-    return {bet,events:results.map(e=>({...e,detail:JSON.parse(e.detail)}))}
+    const events=results.map(e=>({...e,detail:JSON.parse(e.detail)}))
+    return {bet,events}
   }
   if(c.action==='scenario'){
     const choices=c.kind==='mines'?['normal','safe','bomb']:c.kind==='crash'?['normal','120','200','500']:[]
@@ -111,7 +119,7 @@ export async function dashboard(db,c,owner){
   const offset=Number.isSafeInteger(c.offset)&&c.offset>=0?c.offset:0
   const bets=c.section==='bets'
   const sql=bets?
-    `SELECT b.id,b.uid,coalesce(nullif(b.username,''),json_extract(u.data,'$.username')) username,b.stake,b.kind,b.mines,b.started,b.payout,b.multiplier
+    `SELECT b.id,b.uid,coalesce(nullif(b.username,''),json_extract(u.data,'$.username')) username,${betAmounts},b.kind,b.mines,b.started,b.multiplier
      FROM winvex_bets b JOIN winvex_v2 u ON u.uid=b.uid
      WHERE instr(lower(b.username),?) OR instr(lower(json_extract(u.data,'$.username')),?) OR cast(b.uid AS TEXT)=? OR b.id=? OR ?=''
      ORDER BY b.started DESC,b.id LIMIT 21 OFFSET ?`:
@@ -127,9 +135,9 @@ export async function dashboard(db,c,owner){
 export async function personalStats(db,uid,now){
   await ensure(db)
   return db.prepare(`SELECT
-    coalesce(sum(max(0,stake-payout)),0) losses,
-    coalesce(sum(CASE WHEN started>=? THEN max(0,stake-payout) ELSE 0 END),0) week,
-    coalesce(sum(payout-stake),0) net,count(*) rounds
+    coalesce(total(max(0,stake-payout)),0) losses,
+    coalesce(total(CASE WHEN started>=? THEN max(0,stake-payout) ELSE 0 END),0) week,
+    coalesce(total(payout-stake),0) net,count(*) rounds
     FROM winvex_bets WHERE uid=? AND payout IS NOT NULL AND kind NOT LIKE 'test:%'`)
     .bind(now-604800000,uid).first()
 }
@@ -140,12 +148,12 @@ export async function overview(db,uid,now){
   const midnight=Math.floor((now+18000000)/86400000)*86400000-18000000
   const {results:days}=await db.prepare(`SELECT
     CASE WHEN started>=? THEN 1 ELSE 0 END today,
-    count(*) rounds,sum(payout-stake) net,sum(payout>stake) wins
+    count(*) rounds,total(payout-stake) net,sum(payout>stake) wins
     FROM winvex_bets WHERE uid=? AND ${real} AND started>=? GROUP BY 1`).bind(midnight,uid,now-604800000).all()
   const period=rows=>rows.reduce((a,d)=>({rounds:a.rounds+d.rounds,net:a.net+d.net,wins:a.wins+d.wins}),{rounds:0,net:0,wins:0})
   const {results:popular}=await db.prepare(`SELECT kind,count(*) rounds FROM winvex_bets
     WHERE ${real} AND kind!='ladder' AND started>=? GROUP BY kind ORDER BY rounds DESC,kind LIMIT 5`).bind(now-604800000).all()
-  const {results:history}=await db.prepare(`SELECT id,kind,started,stake,payout FROM winvex_bets
+  const {results:history}=await db.prepare(`SELECT id,kind,started,${betAmounts} FROM winvex_bets b
     WHERE uid=? AND ${real} ORDER BY started DESC,id DESC LIMIT 20`).bind(uid).all()
   return {stats,today:period(days.filter(d=>d.today)),seven:period(days),popular,history}
 }
@@ -153,7 +161,7 @@ export async function leaders(db,uid,c,now){
   await ensure(db)
   const since=({day:86400000,week:604800000,month:2592000000})[c.period]
   if(!Number.isInteger(since))return {error:'Выберите период.'}
-  const metric=c.metric==='wins'?'count(*)':'max(payout-stake)'
+  const metric=c.metric==='wins'?'count(*)':'cast(max(payout-stake) AS REAL)'
   const {results}=await db.prepare(`SELECT uid,max(username) nickname,${metric} value FROM winvex_bets
     WHERE ${real} AND payout>stake AND started>=? GROUP BY uid ORDER BY value DESC,uid LIMIT 10`).bind(now-since).all()
   return {rows:results.map(r=>({me:r.uid===uid,name:r.nickname?'@'+r.nickname.slice(0,3)+'•••':'Игрок',value:r.value}))}

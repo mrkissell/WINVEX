@@ -1,3 +1,4 @@
+import {changeBalance,pack,parseMineStake,formatFC,displayFC} from './amounts.js'
 import {aurora,slotPeak,diceOdds,layout,routeOdds,routeResult,firstPickLayout,placeOffsets} from './public/proof.js'
 export const UNIT=1e6
 // At 10x the final wallet is the starting balance plus nine stakes.
@@ -22,7 +23,7 @@ export function mineQuote(size,bombs,n,rtp,stake,firstChance=null){
   let a=BigInt(rtp),b=1n
   if(firstChance!=null){a*=100n;b*=BigInt(firstChance)}
   for(let i=firstChance==null?0:1;i<n;i++){a*=BigInt(size-i);b*=BigInt(size-bombs-i)}
-  return {x:Number(a/b),payout:Number(BigInt(stake)*a/(100n*b))}
+  return {x:Number(a/b),payout:pack(BigInt(stake)*a/(100n*b))}
 }
 export function multiplier(size,bombs,n,rtp=60){
   return mineQuote(size,bombs,n,rtp,0).x
@@ -139,9 +140,9 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   if(!s.game&&instantKinds.includes(a))return instant(s,c,now,event,limits)
   if(!s.game&&valid&&['crash','mines'].includes(a)){
     if(s.banned){event.error='Новые ставки заблокированы.';return null}
-    const stake=parseStake(c.stake)
+    const stake=a==='mines'?parseMineStake(c.stake):parseStake(c.stake)
     const mines=c.mines
-    if(!stake||stake>s.score){ event.error='Укажите ставку в пределах баланса.';return null }
+    if(!stake||BigInt(stake)>BigInt(s.score)){ event.error='Укажите ставку в пределах баланса.';return null }
     if(a==='mines'&&(!Number.isInteger(mines)||mines<1||mines>24)){
       event.error='Выберите от 1 до 24 мин.';return null
     }
@@ -156,7 +157,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
       const rule=limits[a]
       if(!rule.enabled){event.error='Реальные ставки в этой игре на паузе.';return null}
       if(c.limitRevision!==limits.revision){event.error='Лимиты изменились. Проверьте условия и повторите ставку.';return null}
-      if(stake>rule.stake){event.error='Ставка превышает лимит игры.';return null}
+      if(BigInt(stake)>BigInt(rule.stake)){event.error='Ставка превышает лимит игры.';return null}
       bounds=boundedRound(a,stake,mines,rtp,rule)
       if(bounds.exposure<=stake){event.error=a==='crash'?'В пределах лимита выплаты Краша нет выигрышного шага. Уменьшите ставку.':'В пределах лимита нет выигрышного шага. Уменьшите ставку или измените число мин.';return null}
       event.risk={revision:limits.revision,needed:bounds.exposure-stake}
@@ -176,11 +177,11 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
         if(event.risk)event.risk.needed=bounds.exposure-stake
       }
     }
-    const max=bounds.exposure??(a==='crash'?stake*10:mineQuote(25,mines,25-mines,rtp,stake,event.firstChance).payout)
-    if(!Number.isSafeInteger(s.score-stake+max)){
-      event.error=a==='crash'?'Краш · возможная выплата превысит предел баланса. Уменьшите ставку.':'Уменьшите ставку или измените число мин.';return null
+    const max=bounds.exposure??stake*10
+    if(a==='crash'&&!Number.isSafeInteger(s.score-stake+max)){
+      event.error='Краш · возможная выплата превысит предел баланса. Уменьшите ставку.';return null
     }
-    s.score-=stake
+    changeBalance(s,-BigInt(stake))
     s.result=''
     s.version++
     const g=s.game={...bounds,id:crypto.randomUUID(),rtp,stake,kind:a,start:now,opened:[]}
@@ -240,12 +241,12 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   const x=flying?Math.min(g.ceiling??(g.rtp?1000:Infinity),100+Math.floor(elapsed/100)):quote.x
   if(flying)lost=x>=g.limit
   const payout=lost?0:!flying&&g.rtp?quote.payout:Number(BigInt(stake)*BigInt(x)/100n)
-  if(lost)s.result=(flying?'Краш на '+(g.limit/100).toFixed(2)+'×':'Мина')+' · −'+stake/UNIT+' FC'
+  if(lost)s.result=(flying?'Краш на '+(g.limit/100).toFixed(2)+'×':'Мина')+' · −'+formatFC(stake)+' FC'
   else if((flying&&g.rtp&&x===(g.ceiling??1000))||(!flying&&n===(g.steps??(size-g.bombs.length)))||(valid&&a==='cash'&&(flying||n))){
-    if(!Number.isSafeInteger(s.score+payout))throw Error('Balance overflow')
-    s.score+=payout
-    s.result='Забрали '+payout/UNIT+' FC при '+(x/100).toFixed(2)+'×'
-  }else return {kind:g.kind,id:g.id,hash:g.proof?.hash,luck:g.luck,firstChance:g.firstChance,flightId:g.flightId,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:stake/UNIT,elapsed,payout:payout/UNIT}
+    if(flying&&!Number.isSafeInteger(s.score+payout))throw Error('Balance overflow')
+    changeBalance(s,payout)
+    s.result='Забрали '+formatFC(payout)+' FC при '+(x/100).toFixed(2)+'×'
+  }else return {kind:g.kind,id:g.id,hash:g.proof?.hash,luck:g.luck,firstChance:g.firstChance,flightId:g.flightId,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:displayFC(stake),elapsed,payout:displayFC(payout)}
   event.round=g
   event.payout=payout
   event.x=lost&&flying?g.limit:x

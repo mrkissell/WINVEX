@@ -94,6 +94,15 @@ window.amber=(()=>{
     syncMusic()
   }
 
+  const funds=()=>String(testMode?state.testScore||0:state.score)
+  function micros(raw){
+    const m=/^(\d+)(?:[.,](\d{1,6}))?$/.exec(raw)
+    return m?BigInt(m[1]+(m[2]||'').padEnd(6,'0')):0n
+  }
+  function decimal(value){
+    const n=BigInt(value),d=(n<0n?-n:n).toString().padStart(7,'0')
+    return (n<0n?'-':'')+d.slice(0,-6)+('.'+d.slice(-6)).replace(/0+$/,'').replace(/\.$/,'')
+  }
   function init(){
     $('enterMine').onclick=enter
     $('enterMine').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();enter()}}
@@ -109,7 +118,7 @@ window.amber=(()=>{
       <div class="dig"><div id="stones"></div><div id="aVerdict" hidden role="status"></div></div>
       <div id="aSetup">
       <div class="banks" hidden><button id="aMain">Основной</button><button id="aTest">Тест</button></div>
-      <div class="amounts"><span id="betLabel">Ставка, FC</span><input inputmode="decimal" enterkeyhint="done" aria-labelledby="betLabel" id="aBet" value="1" maxlength="17"><button id="aHalf">½</button><button id="aTwice">×2</button><button id="aMax">Макс.</button></div>
+      <div class="amounts"><span id="betLabel">Ставка, FC</span><input inputmode="decimal" enterkeyhint="done" aria-labelledby="betLabel" id="aBet" value="1"><button id="aHalf">½</button><button id="aTwice">×2</button><button id="aMax">Макс.</button></div>
       <div class="picker"><label for="aRange" id="aCount"></label><button id="aDown" aria-label="Убрать мину">−</button><input type="range" id="aRange" min="1" max="24" value="3"><button id="aUp" aria-label="Добавить мину">+</button></div>
       <div class="presets">${[1,3,5,10,24].map(n=>'<button>'+n+'</button>').join('')}</div>
       </div>
@@ -140,8 +149,9 @@ window.amber=(()=>{
     for(const b of document.querySelectorAll('.presets button'))b.onclick=()=>choose(+b.textContent)
     for(const [id,f] of [['aHalf',.5],['aTwice',2],['aMax',0]]){
       $(id).onclick=()=>{
-        const n=Number($('aBet').value.replace(',','.'))||0
-        $('aBet').value=money(f?Math.min(balance(),Math.floor(n*f*1e6)/1e6):balance())
+        const n=micros($('aBet').value.trim()),available=micros(funds())
+        const value=f===.5?n/2n:f===2?n*2n:available
+        $('aBet').value=decimal(value>available?available:value)
       }
     }
     $('aTest').onclick=$('aMain').onclick=e=>{if(state.admin&&!locked&&!state.game){testMode=e.target.id==='aTest';render()}}
@@ -151,7 +161,7 @@ window.amber=(()=>{
       if(state.game)return submit('cash')
       if(balance()<=0&&!testMode)return tab('wallet')
       const stake=$('aBet').value.trim()
-      if(!/^\d{1,10}([.,]\d{1,6})?$/.test(stake)||!(+stake.replace(',','.')>0)||+stake.replace(',','.')>balance()){
+      if(!micros(stake)||micros(stake)>micros(funds())){
         $('notice').textContent='Введите сумму в пределах баланса, до 6 знаков после запятой.'
         return
       }
@@ -182,9 +192,9 @@ window.amber=(()=>{
   }
   function outcome(r){
     final=r
-    const v=$('aVerdict'),delta=r.payout-r.stake
+    const v=$('aVerdict'),delta=BigInt(r.payout)-BigInt(r.stake)
     v.textContent=r.lost?'GAME OVER':delta>0?'Вы победили!':'Раунд завершён'
-    v.append(make('small','',(delta>0?'+':'')+money(delta/1e6)+' FC · Выплата '+money(r.payout/1e6)+' FC'))
+    v.append(make('small','',(delta>0?'+':'')+decimal(delta)+' FC · Выплата '+decimal(r.payout)+' FC'))
     v.hidden=false
     timer=setTimeout(()=>{v.hidden=true},fast?900:2350)
     haptic()?.notificationOccurred?.(r.lost?'error':'success')
@@ -206,7 +216,7 @@ window.amber=(()=>{
     $('aSound').setAttribute('aria-pressed',soundOn)
     $('aBuzz').textContent=$('buzz').textContent
     $('aFast').textContent='Быстрый режим · '+(fast?'Вкл':'Выкл')
-    $('aBalance').textContent=money(balance())+' FC'
+    $('aBalance').textContent=funds()+' FC'
     $('aLabel').textContent=testMode?'Тестовый баланс':'Баланс'
     $('aSetup').hidden=!!(g||final)
     $('aPlay').hidden=!g
@@ -251,10 +261,10 @@ window.amber=(()=>{
     btn.disabled=locked||(!final&&(g?!opened.length:state.banned||paused||state.demo))
     const x=v=>Number(v).toFixed(3).replace(/0+$/,'').replace(/\.$/,'').replace('.',',')+'×'
     if(g){
-      $('aInfo').textContent='Ставка '+money(g.stake)+' FC     │     Мины '+n
+      $('aInfo').textContent='Ставка '+g.stake+' FC     │     Мины '+n
       $('aOdds').textContent='Сейчас '+x(g.payout/g.stake)+'     Далее '+x(g.nextPick)
     }
-    btn.textContent=locked?'Подождите…':final?'Новый раунд':g?opened.length?'Забрать '+money(g.payout)+' FC':'Откройте клетку':state.demo?'Откройте в Telegram':state.banned?'Ставки заблокированы':paused?'Ставки на паузе':testMode?'Тестовая ставка':balance()>0?'Сделать ставку':'Открыть кошелёк'
+    btn.textContent=locked?'Подождите…':final?'Новый раунд':g?opened.length?'Забрать '+g.payout+' FC':'Откройте клетку':state.demo?'Откройте в Telegram':state.banned?'Ставки заблокированы':paused?'Ставки на паузе':testMode?'Тестовая ставка':balance()>0?'Сделать ставку':'Открыть кошелёк'
     const luck=g?g.luck:state.luck
     const direct=testMode?null:g?g.firstChance:state.firstChance
     const risk=opened.length?100*n/(25-opened.length):direct!=null?100-direct:4*n*(1-(testMode?0:luck||0)/100)

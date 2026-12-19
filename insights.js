@@ -1,3 +1,4 @@
+import {parseMineStake} from './amounts.js'
 import {isAdmin} from './admins.js'
 import {ensure,dashboard} from './management.js'
 import {capacity,setupRisk} from './risk.js'
@@ -32,8 +33,8 @@ export async function report(db,days){
     FROM sizes LEFT JOIN numbered ON pos<=n GROUP BY n ORDER BY n`)
   const daily=await db.prepare(`SELECT count(*) rounds,total(stake) stakes,total(payout) payouts
     FROM winvex_bets WHERE ${real} AND started>=?`).bind(now-day).first()
-  const games=await query('SELECT kind,count(*) rounds,sum(stake) stakes,sum(payout) payouts FROM winvex_bets WHERE '+real+' AND started>=? GROUP BY kind ORDER BY rounds DESC',from)
-  const series=await query('SELECT CAST((started-?)/? AS INTEGER) slot,sum(stake) stakes,sum(payout) payouts FROM winvex_bets WHERE '+real+' AND started>=? GROUP BY 1',from,step,from)
+  const games=await query('SELECT kind,count(*) rounds,total(stake) stakes,total(payout) payouts FROM winvex_bets WHERE '+real+' AND started>=? GROUP BY kind ORDER BY rounds DESC',from)
+  const series=await query('SELECT CAST((started-?)/? AS INTEGER) slot,total(stake) stakes,total(payout) payouts FROM winvex_bets WHERE '+real+' AND started>=? GROUP BY 1',from,step,from)
   const flow=await query(`WITH movements AS (
     SELECT json_extract(j.value,'$[1]')*1000 at, cast(json_extract(j.value,'$[0]') AS REAL) credit,0 debit FROM winvex_v2 u,json_each(u.data,'$.receipts') j
     UNION ALL SELECT json_extract(j.value,'$[0]'),0,json_extract(j.value,'$[1]') FROM winvex_v2 u,json_each(u.data,'$.paidArchive') j
@@ -75,9 +76,9 @@ export async function beforePlay(s,c,now,ev){
   if(!['mines','crash',...instantKinds].includes(c.action)||s.version!==c.version)return
   const today=Math.floor((now+18000000)/day)
   if(s.daily?.day!==today)s.daily={day:today,loss:0}
-  const amount=parseStake(c.stake)
-  if(s.personal?.stake&&amount>s.personal.stake)return 'Превышен личный лимит ставки.'
-  if(s.personal?.loss&&amount+s.daily.loss>s.personal.loss)return 'Ставка превышает остаток дневного лимита проигрышей.'
+  const amount=c.action==='mines'?parseMineStake(c.stake):parseStake(c.stake)
+  if(s.personal?.stake&&BigInt(amount)>BigInt(s.personal.stake))return 'Превышен личный лимит ставки.'
+  if(s.personal?.loss&&BigInt(amount)+BigInt(s.daily.loss)>BigInt(s.personal.loss))return 'Ставка превышает остаток дневного лимита проигрышей.'
   if(c.action==='crash')return
   if(c.commit!==s.nextDraw.hash||typeof c.client!=='string'||!/^[-a-zA-Z0-9]{12,80}$/.test(c.client))return 'Обновите WINVEX для проверки розыгрыша. Средства не списаны.'
   ev.proof={...s.nextDraw,client:c.client,kind:c.action}

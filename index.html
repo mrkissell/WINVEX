@@ -1149,7 +1149,14 @@ function animate(t){
   }
   requestAnimationFrame(animate)
 }
-const staffAmount=micro=>(micro/1e6).toLocaleString('ru-RU',{maximumFractionDigits:6})+' FC'
+function staffAmount(micro){
+  if(typeof micro==='string'&&/^-?\d+$/.test(micro)){
+    const digits=micro.replace('-','').padStart(7,'0')
+    const frac=digits.slice(-6).replace(/0+$/,'')
+    return (micro.startsWith('-')?'−':'')+BigInt(digits.slice(0,-6)).toLocaleString('ru-RU')+(frac?','+frac:'')+' FC'
+  }
+  return (micro/1e6).toLocaleString('ru-RU',{maximumFractionDigits:6})+' FC'
+}
 let openOverview=false
 let expanded=null
 function make(tag,cls='',text=''){
@@ -1415,7 +1422,7 @@ function showAdmin(data){
     item.append(title,detail,info)
     if(data.bets){
       detail.textContent+=' · '+new Date(r.started).toLocaleString('ru')
-      info.textContent=(r.kind.startsWith('test:')?'Тест · ':'')+(r.kind.endsWith('mines')?'Мины ('+r.mines+')':titles[r.kind.replace('test:','')])+' · '+money(r.stake/1e6)+' FC'
+      info.textContent=(r.kind.startsWith('test:')?'Тест · ':'')+(r.kind.endsWith('mines')?'Мины ('+r.mines+')':titles[r.kind.replace('test:','')])+' · '+staffAmount(r.stake)
       const result=document.createElement('small')
       result.textContent=r.payout===null?'В игре':r.payout===0?'Проигрыш':'Выплата '+money(r.payout/1e6)+' FC · '+r.multiplier/100+'×'
       const inspect=make('button','','Журнал раунда')
@@ -1452,8 +1459,8 @@ function showAdmin(data){
         }catch{log.textContent='Не удалось открыть журнал.'}
       }
       item.className='betCard'
-      const delta=r.payout==null?null:r.payout-r.stake
-      const change=make('strong',delta==null?'waiting':delta>0?'positive':delta<0?'negative':'',delta==null?'В игре':(delta>0?'+':'')+staffAmount(delta))
+      const delta=r.payout==null?null:BigInt(r.payout)-BigInt(r.stake)
+      const change=make('strong',delta==null?'waiting':delta>0?'positive':delta<0?'negative':'',delta==null?'В игре':(delta>0?'+':'')+staffAmount(String(delta)))
       const top=make('div','row')
       top.append(title,change)
       item.replaceChildren(top,detail,info,result,inspect,log)
@@ -2643,7 +2650,7 @@ async function roundDetail(id,box){
   try{
     const {bet,events}=await extraRequest('myRound',{bet:id})
     const end=events.at(-1)?.detail
-    box.textContent=new Date(bet.started).toLocaleString('ru')+' · '+money(bet.stake/1e6)+' → '+money(bet.payout/1e6)+' FC'
+    box.textContent=new Date(bet.started).toLocaleString('ru')+' · '+staffAmount(bet.stake)+' → '+staffAmount(bet.payout)
     for(const e of events)box.append(make('p','',new Date(e.at).toLocaleTimeString('ru')+' · '+(e.detail.cell!=null?'Клетка '+(e.detail.cell+1):e.detail.payout!=null?'Расчёт':'Старт')+' · '+money(e.detail.after/1e6)+' FC'))
     if(bet.kind==='aurora'&&end?.outcome?.spins){
       const r=end.outcome
@@ -2652,7 +2659,7 @@ async function roundDetail(id,box){
       r.spins.forEach((s,i)=>box.append(make('p','',(r.slot==='plus'||r.slot==='bonus'?'Вращение '+(i+1):i?'Бонус '+i:'Вращение')+' · '+s.win/100+'×')))
     }
     if(end?.proof){
-      const {verify}=await import('/proof.js?v=first-pick')
+      const {verify}=await import('/proof.js?v=exact-fc')
       const savedClient=readPref('client:'+id,'')
       const ok=(!savedClient||savedClient===end.proof.client)&&await verify(bet,end)
       const initial=readPref('hash:'+id,'')

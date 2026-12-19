@@ -111,7 +111,7 @@ export async function verify(bet,detail){
     let a=BigInt(detail.rate)*BigInt(bet.stake),b=100n
     if(direct){a*=100n;b*=BigInt(detail.firstChance)}
     for(let i=direct?1:0;i<r.opened.length;i++){a*=BigInt(25-i);b*=BigInt(25-bet.mines-i)}
-    return bet.payout===(r.lost?0:Number(a/b))&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
+    return BigInt(bet.payout)===(r.lost?0n:a/b)&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
   }
   if(k==='aurora'){
     if(!slotPeak(r.slot))return false

@@ -112,6 +112,45 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   assert.equal(done.score,'148.25')
   const audit=await dashboard(env.DB,{action:'audit',bet:active.game.id})
   assert.equal(await verify(audit.bet,audit.events.at(-1).detail),true)
+  db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.score',10000000001) WHERE uid=42")
+  await ratesPanel(env.DB,{...config,enabled:false,revision:2})
+  let large=await (await send('view')).json()
+  for(const mines of [12,1]){
+    const wager=large.score
+    const initial=BigInt(JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data).score)
+    const cmd={...start,stake:wager,commit:large.commit,mines}
+    large=await (await send('mines',large.version,2,cmd)).json()
+    assert.equal(large.score,'0',large.error)
+    const {game}=JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data)
+    for(let cell=0;cell<25;cell++)if(!game.bombs.includes(cell)){
+      large=await (await send('open',large.version,2,{cell})).json()
+    }
+    const exact=initial*60n*(mines===12?5200300n:25n)/100n
+    assert.equal(large.lastRound.payout,exact.toString())
+    assert.equal(large.score,formatFC(exact))
+    const log=await dashboard(env.DB,{action:'audit',bet:game.id})
+    assert.equal(await verify(log.bet,log.events.at(-1).detail),true)
+    assert.equal((await (await send('cash',large.version)).json()).score,large.score)
+  }
+})
+import {formatFC,parseMineStake} from './amounts.js'
+test('oversized Mines balance stays exact through cashout and cancelled withdrawal',()=>{
+  const score='987654321012345678901'
+  const s={score,version:1}
+  assert.equal(parseMineStake('987654321012345,678901'),score)
+  const bad={}
+  play(s,{action:'mines',stake:'987654321012345.678902',mines:5,version:1},1,bad)
+  assert.ok(bad.error)
+  assert.equal(s.score,score)
+  play(s,{action:'mines',stake:formatFC(score),mines:5,version:1},1,{rand:()=>0})
+  play(s,{action:'open',cell:20,version:s.version},2)
+  play(s,{action:'cash',version:s.version},3)
+  const after=String(BigInt(score)*3n/4n)
+  assert.equal(s.score,after)
+  assert.equal(reserve(s,{action:'withdraw',amount:123,version:s.version}),undefined)
+  assert.equal(s.score,String(BigInt(after)-123000000n))
+  assert.equal(reserve(s,{action:'cancelWithdrawal',id:s.pending.id,version:s.version}),undefined)
+  assert.equal(s.score,after)
 })
 test('direct first pick odds and quoted RTP match for all mine counts',()=>{
   for(const chance of [20,35,80,100])for(let mines=1;mines<=24;mines++){

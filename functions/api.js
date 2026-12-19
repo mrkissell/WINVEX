@@ -1,3 +1,4 @@
+import {formatFC} from '../amounts.js'
 import {logged,report,ownRound,beforePlay} from '../insights.js'
 import {publicFlight} from '../flights.js'
 import {fundReserve} from '../funding.js'
@@ -5,7 +6,7 @@ import {setupRisk,riskPanel,clientLimits} from '../risk.js'
 import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
 import {instantKinds,boards,play,practiceCrashMax,parseStake,mineQuote} from '../games.js'
-import {dashboard,save,overview,leaders} from '../management.js'
+import {dashboard,save,overview,leaders,betAmounts} from '../management.js'
 import {reserve,autoOnline} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
 import {OWNER,isAdmin} from '../admins.js'
@@ -69,7 +70,7 @@ export async function onRequestPost({request,env}){
     if(c.action==='analytics')return reply(await report(db,c.days))
     if(c.action==='historyPage'){
       if(!Number.isSafeInteger(c.offset)||c.offset<0)return reply({},400)
-      const {results}=await db.prepare("SELECT id,kind,started,stake,payout FROM winvex_bets WHERE uid=? AND payout IS NOT NULL AND kind NOT LIKE 'test:%' ORDER BY started DESC,id DESC LIMIT 20 OFFSET ?").bind(uid,c.offset).all()
+      const {results}=await db.prepare(`SELECT id,kind,started,${betAmounts} FROM winvex_bets b WHERE uid=? AND payout IS NOT NULL AND kind NOT LIKE 'test:%' ORDER BY started DESC,id DESC LIMIT 20 OFFSET ?`).bind(uid,c.offset).all()
       return reply({history:results})
     }
     if(c.action==='myRound')return reply(await ownRound(db,uid,c.bet))
@@ -81,7 +82,7 @@ export async function onRequestPost({request,env}){
       if(!isAdmin(uid))return reply({},403)
       const result=await track(()=>fundReserve(db,uid,parseStake(c.amount),c.version))
       if(!result.ok)return reply(result)
-      return reply({funded:true,score:String(result.score/UNIT),version:result.version})
+      return reply({funded:true,score:formatFC(result.score),version:result.version})
     }
     if(c.action==='presence'){
       const stamp=Date.now()
@@ -203,7 +204,7 @@ export async function onRequestPost({request,env}){
         delete game.rtp
       }
       const hideResult=!admin&&s.lastRound?.test
-      return reply({commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,firstChance:row.firstChance,luckRevision:row.luckRevision,firstQuote:row.firstChance==null?null:rates.mines/row.firstChance,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:String((s.practice?.score||0)/UNIT)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:String(s.score/UNIT),
+      return reply({commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,firstChance:row.firstChance,luckRevision:row.luckRevision,firstQuote:row.firstChance==null?null:rates.mines/row.firstChance,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:formatFC(s.practice?.score||0)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:formatFC(s.score),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
     }

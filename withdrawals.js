@@ -1,3 +1,4 @@
+import {changeBalance} from './amounts.js'
 const unit=1000000
 export function reserve(s,c){
   if(c.version!==s.version)return 'Баланс изменился. Обновите кошелёк.'
@@ -9,15 +10,15 @@ export function reserve(s,c){
   if(s.pending)return 'Уже есть заявка на вывод.'
   if(s.game)return 'Сначала завершите игру.'
   const cost=c.amount*unit
-  if(!Number.isSafeInteger(c.amount)||c.amount<1||!Number.isSafeInteger(cost)||cost>s.score)
+  if(!Number.isSafeInteger(c.amount)||c.amount<1||!Number.isSafeInteger(cost)||BigInt(cost)>BigInt(s.score))
     return 'Введите целую сумму от 1 FC в пределах баланса.'
-  s.score-=cost
+  changeBalance(s,-cost)
   s.pending={auto:c.auto===true,id:crypto.randomUUID(),amount:c.amount,status:'queued',at:Date.now()}
   s.version++
 }
 function finish(s,status,tx){
   const p=s.pending
-  if(['cancelled','empty','rejected'].includes(status))s.score+=p.amount*unit
+  if(['cancelled','empty','rejected'].includes(status))changeBalance(s,p.amount*unit)
   const list=[{...p,status,tx,finished:Date.now()},...(s.withdrawals||[])]
   for(const w of list.slice(30))if(w.status==='paid'){
     const archive=s.paidArchive??=[]

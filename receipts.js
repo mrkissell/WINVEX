@@ -1,3 +1,4 @@
+import {changeBalance} from './amounts.js'
 export const refunded='40cc7d5a21ef490f52b7d0b0c0d6d15b9e5196b12f650ceb6bbda27a2ce56b83'
 export async function applyReceipt(s,uid,r){
   const t=Date.parse(r.created_at), id=r.unique_id
@@ -8,6 +9,6 @@ export async function applyReceipt(s,uid,r){
   const amount=Math.round(r.sum*1e6)
   if(!Number.isSafeInteger(amount)||amount<=0||amount/1e6!==r.sum||!Number.isSafeInteger(s.total+amount))throw Error()
   s.receipts.push([String(r.sum),t/1000,id])
-  s.score+=amount
+  changeBalance(s,amount)
   s.total+=amount
 }
