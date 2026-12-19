@@ -1,0 +1,109 @@
+/* WINVEX staff workspace */
+main[data-page=admin]{background:#051427}
+main #app #stats{--rim:#213b55;--card:#0c2138;--ice:#a8c0d7;background:none;box-shadow:none;border:0;padding:0;margin:0;font-size:14px;font-variant-numeric:tabular-nums}
+#stats .staffTitle{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px}
+#stats .staffTitle h1{font:bold 26px Georgia,serif;margin:0}
+#stats .staffTitle span{color:var(--gold);letter-spacing:2px;font-size:10px;font-weight:700;border:1px solid #e9b46c42;border-radius:10px;padding:5px 8px}
+#stats .adminTabs{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;border:none;background:#051427;padding:7px 0 12px;margin:0;border-radius:0}
+#stats .adminTabs svg{height:21px;width:21px}
+#app #stats .adminTabs button{color:var(--ice);display:flex;flex-direction:column;gap:5px;padding:9px 0;background:#0c2138;border:1px solid transparent;border-radius:13px;font-size:clamp(11px,3.25vw,13px);min-width:0;box-shadow:none}
+#app #stats .adminTabs button.on{color:#06172b;background:var(--amber);font-weight:700}
+#stats :is(small,label){color:var(--ice);line-height:1.45}
+#stats h3{font:650 17px/1.25 "Segoe UI",sans-serif;margin:6px 0}
+#stats :is(strong,b,small,pre,p){overflow-wrap:anywhere;min-width:0}
+#stats :is(#performance,#metrics,#riskBoard,#ratePanel article,#records article,#summary div){border-radius:18px;border:1px solid var(--rim);background:var(--card);box-shadow:none}
+#stats #treasury{margin:0 0 10px;padding:12px 16px;border:1px solid #36506a;border-radius:21px;background:linear-gradient(0deg,#071a30 1%,transparent 75%),linear-gradient(90deg,#071931f5,transparent 95%),url(lake.png) 50% 65%/cover}
+#treasury .row span{font-size:14px;font-weight:600}
+#app #treasury #refreshCash{width:34px;height:34px;padding:6px;background:#071930bf;color:var(--gold);border-radius:50%}
+#treasury #cashTotal{font:700 clamp(24px,8vw,36px)/1.3 Georgia,serif;letter-spacing:.2px;display:block;text-shadow:0 2px 5px #041420}
+#stats #cashTime{font-size:12px;color:#d8e5ef;margin:7px 0 0;text-shadow:0 1px 4px #001}
+#stats .stale #cashTime,#stats .bad,#stats .negative{color:#ffa899}
+#stats .positive{color:#8ee0c7}
+#stats .waiting{color:var(--gold)}
+#cashNote summary{font-size:12px;cursor:pointer;color:#ffca83;margin-top:6px}
+#stats #summary{grid-template-columns:1fr 1fr 1.65fr;gap:7px;margin-bottom:10px}
+#stats #summary div{padding:10px 9px;border-radius:14px}
+#summary b{font-size:16px;line-height:1.25;margin-top:4px}
+#summary small{font-size:11px}
+#stats #alerts{margin:10px 0;padding:12px 14px;background:#392626;border:1px solid #673838;border-radius:15px;color:#ffc1ae}
+#stats #metrics{padding:14px 16px;margin:0 0 10px;gap:7px}
+#metrics .daily{display:grid;gap:4px;border-bottom:1px solid var(--rim);padding-bottom:14px}
+#metrics .daily strong{font-size:25px;line-height:1.2}
+#metrics .rtpBar{height:5px;background:#213e58;border-radius:8px;overflow:hidden;margin-bottom:3px}
+.rtpBar i{display:block;background:linear-gradient(90deg,#e48e35,#ffd07b);height:100%;border-radius:8px}
+.rtpBar i.over{background:#ed9284}
+#metrics>.row{font-size:13px}
+#stats #performance{padding:14px}
+#performance>summary{font-size:15px;font-weight:bold;cursor:pointer}
+#performance>.row{margin:12px 0}
+#report h3{margin:20px 0 7px}
+#report details summary{cursor:pointer}
+#stats .flowchart{background:repeating-linear-gradient(to top,#35517070 0 1px,transparent 1px 25%);height:90px}
+#stats .flowchart i{border-radius:5px 5px 0 0}
+#stats #lookup{display:grid;grid-template-columns:1fr 44px;gap:6px;margin:0 0 12px}
+#stats :is(input:not([type=range]),select){border:1px solid #294762;background:#071a30;color:var(--ink);min-width:0;font-size:16px;border-radius:13px}
+#stats #query{padding:12px;min-width:0}
+#stats #query::placeholder{color:#98b1c7;font-size:14px}
+#app #stats #lookup button,#app #stats :is(.grant button,#ratePanel article>button,.restartMine,#fundBox button){background:var(--amber);color:#07172a;border:0}
+#lookup svg{width:21px;height:21px;flex:none}
+#stats #records article{margin-top:8px;padding:12px}
+#app #stats #records .person{display:grid;width:100%;grid-template-columns:36px minmax(0,1fr) minmax(0,max-content) 13px;align-items:center;gap:9px;background:none;padding:2px 0;box-shadow:none;text-align:left;font-size:14px}
+#stats .person div{min-width:0}
+#stats .person .amounts{max-width:34cqw;text-align:right;font-size:14px;overflow-wrap:anywhere}
+#stats .person small{font-size:11px;font-weight:400;margin-top:3px;color:var(--ice)}
+#stats .person .initial{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid #365475;background:linear-gradient(135deg,#274462,#102b47);color:#dceafa;font:bold 17px Georgia}
+#stats .staffMember .initial{color:#ffd285;background:#392e23;border-color:#765532}
+#stats .blocked .initial{background:#4c2830;color:#ffada2;border-color:#703d42}
+#stats .blocked .person small{color:#ffada2}
+#stats .drawer{padding-top:11px;margin-top:10px;border-top:1px solid var(--rim)}
+#stats .drawer .row{flex-wrap:wrap;gap:6px}
+#stats .drawer .row button{flex:auto}
+#stats .grant{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:8px 0}
+#stats .choices{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:10px}
+#stats .choices button{padding:8px 1px;font-size:12px}
+#app #stats button.danger,#app #stats button.pauseMine{color:#ffb3a6;background:#40232c}
+#app #stats .blocked button.danger{background:#173c38;color:#99e5cc}
+#stats #records .betCard{display:grid;gap:5px;padding:14px}
+.betCard .row{align-items:baseline;flex-wrap:wrap}
+.betCard .row strong{font-size:16px}
+.betCard>button{margin-top:6px}
+.betCard pre{padding:10px;background:#051729;border-radius:12px;white-space:pre-wrap}
+#stats #riskBoard{padding:14px;display:grid;gap:10px}
+#riskBoard>.row{padding:7px 0;border-bottom:1px solid var(--rim)}
+#riskBoard .row strong{text-align:right}
+#riskBoard>button{min-height:42px}
+#stats #fundBox{padding:12px;margin:0;background:#07192e;border-color:var(--rim)}
+#stats #ratePanel article{padding:16px;margin:0}
+#stats #ratePanel h3{font:bold 20px Georgia}
+#ratePanel p{line-height:1.5;color:#ccdce9;font-size:14px}
+#ratePanel .luckPreview{padding:12px;margin-bottom:0}
+#ratePanel output{color:#ffc568}
+#app #stats [role=switch][aria-checked=true]{background:#1d4442;color:#a3e8ce}
+#stats #ratePanel article>button{min-height:44px;font-size:15px}
+@media(max-width:360px){
+ #stats .staffTitle h1{font-size:23px}
+ #app #stats #records .person{gap:5px;grid-template-columns:30px minmax(0,1fr) minmax(0,max-content) 11px;font-size:13px}
+ #stats .person .initial{width:29px;height:29px}
+ #stats #records article{padding:9px}
+ #stats .person .amounts,#summary b{font-size:13px}
+ #stats #summary div{padding:9px 6px}
+ #stats #ratePanel article{padding:11px}
+}
+#stats .staffTitle #staffDate{letter-spacing:0;font-size:12px;color:#ffcd87}
+#app #stats #records .wideAmount .person{grid-template-columns:36px minmax(0,1fr) 14px;gap:4px 9px}
+.wideAmount .person .amounts{grid-column:2;max-width:100%!important;text-align:left!important}
+.wideAmount .person:after{grid-column:3;grid-row:1/3}
+#stats .wideAmount .person b{white-space:normal;overflow-wrap:anywhere}
+#stats .betEvents{background:#06182b;border-radius:14px;margin-top:5px;padding:12px;line-height:1.55}
+#stats .eventStep{position:relative;padding:8px 0 8px 14px;margin-left:3px;border-left:1px solid #38536a}
+#stats .eventStep:before{content:'';position:absolute;left:-4px;top:15px;width:7px;height:7px;background:#ffbd59;border-radius:50%}
+#stats .betEvents a{width:100%;margin-top:6px;background:#183851}
+#stats #riskBoard>.row{margin:0;padding:6px 0}
+#stats #riskBoard{gap:6px}
+#stats #riskBoard>button{margin:4px 0}
+#app #stats,#stats #overviewBody,#stats .drawer{animation:none}
+#stats #records .person[aria-expanded=true] b{white-space:normal;overflow-wrap:anywhere}
+#stats .adminTabs button:active{transform:scale(.96)}
+#stats #performance>summary{list-style-position:inside}
+#stats #records .person:after{content:'›';font-size:20px}
+#stats #records .person[aria-expanded=true]:after{transform:rotate(90deg)}

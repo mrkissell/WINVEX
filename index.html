@@ -456,15 +456,11 @@ nav .on .icon{filter:none}
 #slotModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
 #slotModes button{padding:11px 2px;font-size:13px}
 #slotModes [aria-pressed=true]{background:var(--copper);color:#241914}
-</style><link rel="stylesheet" href="lake.css">
+</style><link rel="stylesheet" href="lake.css"><link rel="stylesheet" href="admin.css">
 <div id="intro" aria-hidden="true" onclick="this.hidden=true"><div class="forgeMark"><i></i><i></i><i></i><i></i></div><div class="lockup"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div></div>
 <main data-page="home">
 <header><div class="brand"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div><div id="score">•••</div></header>
-<aside id="treasury" hidden>
-<div class="row"><div>Казна FoxCoin · <b id="cashTotal">—</b></div><button id="refreshCash">Обновить</button></div>
-<small id="cashTime" role="status"></small>
-<small id="cashNote" hidden>Пополнение кошелька увеличивает казну и личный баланс на одну сумму. Свободный резерв показан в разделе «Риски».</small>
-</aside>
+
 <p id="notice"></p>
 <div id="app" hidden>
 <nav><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="arcade"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 6q-1 5-6-1H8q-5 6-6 1l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2m2-2h.2"/></svg>Игры</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="topNav"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v6c0 8-12 8-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10"/></svg>Рейтинг</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
@@ -601,11 +597,21 @@ nav .on .icon{filter:none}
 <div class="panel"><h2>Последние пополнения</h2><div id="history"></div></div>
 </section>
 <section id="stats" class="panel" hidden>
+<div class="staffTitle"><h1>Управление</h1><span id="staffDate"></span></div>
+<div class="adminTabs" aria-label="Разделы управления"><button id="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Обзор</button><button id="players"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21v-2a6 5 0 0 1 12 0v2M9 3a4 4 0 1 1 0 8 4 4 0 1 1 0-8M16 4a4 4 0 0 1 0 7M17 14q5 1 4 7"/></svg>Игроки</button><button id="bets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-3-2-4 2-4-2-3 2V4zM9 8h6M9 12h4"/></svg>Ставки</button><button id="rates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10ZM19 2v5m-2.5-2.5h5"/></svg>Удача</button><button id="risk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM12 8v5m0 3v.1"/></svg>Риски</button></div>
+<section id="overviewBody">
+<aside id="treasury" hidden>
+<div class="row"><span>Казна FoxCoin</span><button id="refreshCash" aria-label="Обновить казну"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg></button></div>
+<b id="cashTotal">—</b><small id="cashTime" role="status"></small>
+<details id="cashNote"><summary>Как меняется казна</summary><small>Пополнения увеличивают казну и баланс игрока. Выплаты уменьшают казну после перевода. Свободный резерв — в разделе «Риски».</small></details>
+</aside>
 <p id="alerts" hidden></p>
-<details class="ledger" id="performance"><summary>Статистика и финансы</summary><div id="metrics"></div>
+<div id="summary"></div>
+<div id="metrics"></div>
+<details id="performance"><summary>Финансы и журнал действий</summary>
 <div class="row"><select id="periodSelect" aria-label="Период"><option value="1">Сутки</option><option selected value="7">7 дней</option><option value="30">30 дней</option></select><button id="refreshReport">Обновить</button></div>
-<div id="report"></div></details><div id="summary"></div>
-<div class="controls adminTabs"><button id="players">Игроки</button><button id="bets">Ставки</button><button id="rates">Удача</button><button id="risk">Риски</button></div>
+<div id="report"></div></details>
+</section>
 <div id="riskPanel" hidden>
 <div id="riskBoard"></div>
 <button hidden id="pauseAll" type="button">Приостановить все игры на реальные FC</button>
@@ -613,7 +619,7 @@ nav .on .icon{filter:none}
 <form hidden id="riskConfig"></form>
 </div>
 <div id="ratePanel" hidden></div>
-<form id="lookup" class="controls"><input type="search" id="query" placeholder="@username, ID или номер раунда" maxlength="64"><button>Найти</button></form>
+<form id="lookup" class="controls"><input type="search" id="query" placeholder="@username, ID или номер раунда" maxlength="64"><button aria-label="Найти"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14M15 15l6 6"/></svg></button></form>
 <div id="records"></div><div class="controls" id="pager"><button id="back">Назад</button><button id="next">Далее</button></div>
 </section>
 </div>
@@ -870,7 +876,7 @@ let treasuryLoading=false,treasuryStarted=false,treasuryData=null,treasuryAge=0
 function showTreasury(){
   const stale=!treasuryData||performance.now()-treasuryAge>65000
   $('treasury').classList.toggle('stale',stale)
-  $('cashTotal').textContent=treasuryData?money(treasuryData.balance)+' FC':'—'
+  $('cashTotal').textContent=treasuryData?staffAmount(treasuryData.balance*1e6):'—'
   $('cashTime').textContent=treasuryData?
     (stale?'Данные устарели · ':'')+'На удержании '+money(treasuryData.hold)+' FC · '+new Date(treasuryData.stamp).toLocaleString('ru'):
     'Ожидание сверки с FoxCoin'
@@ -1143,6 +1149,8 @@ function animate(t){
   }
   requestAnimationFrame(animate)
 }
+const staffAmount=micro=>(micro/1e6).toLocaleString('ru-RU',{maximumFractionDigits:6})+' FC'
+let openOverview=false
 let expanded=null
 function make(tag,cls='',text=''){
   const el=document.createElement(tag)
@@ -1155,8 +1163,9 @@ function loadAdmin(start=0,extra={}){
 }
 let riskData
 function riskSummary(r){
-  const box=$('riskBoard')
+    const box=$('riskBoard')
   box.replaceChildren()
+  box.append(make('h3','','Резерв и обязательства'))
   for(const [label,n] of [['Казна',r.balance],['Удержано FoxCoin',r.held],['На счетах игроков',r.wallets],['Заявки на вывод',r.pending],['Открытые игры · максимум',r.exposure],['Целевой резерв',r.config.reserve],['Остаток сверх цели',r.unknown?null:r.free]]){
     const line=make('div','row')
     line.append(make('small','',label),make('strong',n<0?'bad':'',n==null?'—':money(n/1e6)+' FC'))
@@ -1167,8 +1176,10 @@ function riskSummary(r){
   const refresh=make('button','','Обновить расчёт')
   refresh.onclick=()=>api('risk')
   box.append(refresh)
+
   const enabled=r.config.mines.enabled
   const toggle=make('button','',enabled?'Мины · приостановить ставки':'Мины · разрешить ставки на основные FC')
+  toggle.className=enabled?'pauseMine':'restartMine'
   toggle.onclick=()=>{
     if(!enabled&&!confirm('Включить реальные ставки в Минах? Выплаты могут превышать казну.'))return
     const rule=k=>({...r.config[k],stake:money(r.config[k].stake/1e6),payout:money(r.config[k].payout/1e6)})
@@ -1207,7 +1218,8 @@ function showRisk(r){
   $('ratePanel').hidden=true
   $('riskPanel').hidden=false
   $('risk').classList.add('on')
-  riskData=r
+    riskData=r
+  adminView('risk')
   state.limits={revision:r.revision,crash:r.config.crash,mines:r.config.mines,quick:r.config.quick}
   riskSummary(r)
 }
@@ -1261,6 +1273,24 @@ $('riskConfig').onsubmit=e=>{
   const rule=k=>({enabled:data.has(k),stake:data.get(k+'Stake'),payout:data.get(k+'Payout')})
   if(!busy&&confirm('Применить лимиты ко всем новым ставкам?'))api('setRisk',undefined,{revision:riskData.revision,reserve:data.get('reserve'),crash:rule('crash'),mines:rule('mines'),quick:rule('quick')})
 }
+function adminView(id){
+  $('staffDate').textContent=new Date().toLocaleDateString('ru',{day:'numeric',month:'long'})
+  $('stats').dataset.view=id
+  $('overviewBody').hidden=id!=='overview'
+  for(const button of document.querySelectorAll('.adminTabs button')){
+    button.classList.toggle('on',button.id===id)
+    button.setAttribute('aria-pressed',String(button.id===id))
+  }
+  document.querySelector('main').scrollTop=0
+}
+$('overview').onclick=()=>{
+  if(busy)return
+  rateVisibility(true)
+  $('ratePanel').hidden=true
+  $('summary').hidden=false
+  adminView('overview')
+  analytics()
+}
 function rateVisibility(active){
   $('riskPanel').hidden=true
   $('risk').classList.remove('on')
@@ -1275,6 +1305,7 @@ function rateVisibility(active){
 function showRates(rows,luck,quickRate){
   tab('admin')
   rateVisibility(true)
+  adminView('rates')
   const panel=$('ratePanel')
   panel.replaceChildren()
   if(luck){
@@ -1350,22 +1381,31 @@ function showRates(rows,luck,quickRate){
 }
 $('rates').onclick=()=>api('rates')
 function showAdmin(data){
+  const landing=page!=='admin'||openOverview
+  openOverview=false
   rateVisibility(false)
   tab('admin')
   offset=data.offset
+  adminView(landing?'overview':data.bets?'bets':'players')
+  if(landing){
+    for(const id of ['lookup','records'])$(id).hidden=true
+  }
+  $('query').placeholder=data.bets?'@имя, ID или номер раунда':'Поиск по @имени или ID'
+  $('query').setAttribute('aria-label',$('query').placeholder)
   const n=data.counts
   $('summary').replaceChildren()
-  for(const [label,num] of [['Игроки',n.n],['В игре',n.active],['Зачислено игрокам',money(n.total/1e6)+' FC']]){
+  for(const [label,num] of [['Игроки',n.n],['В игре',n.active],['Пополнения',staffAmount(n.total)]]){
     const box=make('div')
     box.append(make('small','',label),make('b','',num))
     $('summary').append(box)
   }
-  $('pager').hidden=!offset&&!data.more
-  $('players').classList.toggle('on',!data.bets)
-  $('bets').classList.toggle('on',data.bets)
+  $('pager').hidden=landing||(!offset&&!data.more)
+  $('players').classList.toggle('on',!landing&&!data.bets)
+  $('bets').classList.toggle('on',!landing&&data.bets)
   $('back').disabled=!offset
   $('next').disabled=!data.more
   const list=$('records')
+  for(const file of list.querySelectorAll('a[download]'))URL.revokeObjectURL(file.href)
   list.textContent=data.rows.length?'':data.bets?'Ставки не найдены.':'Игрок не найден. Для регистрации нужно открыть Mini App. Если у игрока нет юзернейма, ищите по ID из кошелька.'
   for(const r of data.rows){
     const item=document.createElement('article')
@@ -1379,41 +1419,58 @@ function showAdmin(data){
       const result=document.createElement('small')
       result.textContent=r.payout===null?'В игре':r.payout===0?'Проигрыш':'Выплата '+money(r.payout/1e6)+' FC · '+r.multiplier/100+'×'
       const inspect=make('button','','Журнал раунда')
-      const log=make('pre')
+      const log=make('div','betEvents')
       log.hidden=true
       inspect.onclick=async()=>{
-        if(!log.hidden){log.hidden=true;return}
+        inspect.setAttribute('aria-expanded',String(log.hidden));if(!log.hidden){log.hidden=true;return}
         log.hidden=false
+        if(log.querySelector('a'))return
         log.textContent='Загрузка…'
         try{
           const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'audit',bet:r.id,auth:tg?.initData||''})})
           const record=await response.json()
           if(!record.events)throw Error()
-          const lines=['ID '+r.id]
+          log.replaceChildren(make('small','','ID '+r.id))
+          const actions={open:'Открытие',cash:'Забрал выплату',mines:'Ставка',start:'Ставка',finish:'Итог',settle:'Расчёт'}
           for(const e of record.events){
             const d=e.detail
-            lines.push(new Date(e.at).toISOString()+' · '+d.action,
-              'Баланс '+money(d.before/1e6)+' → '+money(d.after/1e6)+' FC')
-            if(d.cell!=null)lines.push('Клетка '+(d.cell+1))
-            if(d.flight)lines.push('Полёт #'+d.flight)
-            if(d.payout!=null)lines.push('Выплата '+money(d.payout/1e6)+' FC')
+            const step=make('div','eventStep')
+            const info=make('div','row')
+            info.append(make('b','',actions[d.action]||d.action),make('small','',new Date(e.at).toLocaleTimeString('ru')))
+            step.append(info)
+            if(d.cell!=null)step.append(make('small','','Клетка '+(d.cell+1)))
+            if(d.flight)step.append(make('small','','Полёт #'+d.flight))
+            if(d.before!=null&&d.after!=null)step.append(make('small','','Баланс '+staffAmount(d.before)+' → '+staffAmount(d.after)))
+            if(d.payout!=null)step.append(make('strong','','Выплата '+staffAmount(d.payout)))
+            log.append(step)
           }
-          if(!record.events.length)lines.push('Старый раунд. Сохранены только итоговые данные.')
-          log.textContent=lines.join('\n')
+          if(!record.events.length)log.append(make('p','','Сохранён только итог раунда.'))
           const file=make('a','','Скачать JSON')
           file.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}))
           file.download='WINVEX-'+r.id+'.json'
-          log.append(document.createElement('br'),file)
+          log.append(file)
         }catch{log.textContent='Не удалось открыть журнал.'}
       }
-      item.append(result,inspect,log)
+      item.className='betCard'
+      const delta=r.payout==null?null:r.payout-r.stake
+      const change=make('strong',delta==null?'waiting':delta>0?'positive':delta<0?'negative':'',delta==null?'В игре':(delta>0?'+':'')+staffAmount(delta))
+      const top=make('div','row')
+      top.append(title,change)
+      item.replaceChildren(top,detail,info,result,inspect,log)
+      result.textContent=r.payout===null?'Ожидается результат':'Выплата '+staffAmount(r.payout)+(r.payout?' · '+r.multiplier/100+'×':'')
+      inspect.setAttribute('aria-expanded','false')
     }else{
       const head=make('button','person'),who=make('div'),amounts=make('div','amounts')
       if(r.banned)detail.textContent+=' · Бан'
       who.append(title,detail)
-      amounts.append(make('strong','',money(r.score/1e6)+' FC'))
+      amounts.append(make('strong','',staffAmount(r.score)))
       if(r.admin)amounts.append(make('small','','Тест '+money((r.testScore||0)/1e6)))
-      head.append(who,amounts)
+      const avatar=make('span','initial',r.username?.[0]?.toUpperCase()||'#')
+      avatar.setAttribute('aria-hidden','true')
+      item.className='playerCard'+(r.admin?' staffMember':'')+(r.banned?' blocked':'')
+      if(r.admin)detail.textContent+=' · Админ'
+      if(staffAmount(r.score).length>12||r.admin&&staffAmount(r.testScore||0).length>10)item.classList.add('wideAmount')
+      head.append(avatar,who,amounts)
       const drawer=make('div','drawer')
       item.replaceChildren(head,drawer)
       head.setAttribute('aria-expanded',String(expanded===r.uid))
@@ -1471,8 +1528,15 @@ function showAdmin(data){
 }
 for(const key of ['home','wallet'])$(key).onclick=()=>tab(key)
 for(const key of ['crash','mines'])$(key).onclick=()=>{if(state&&!busy){mode=key;draw()}}
-$('admin').onclick=()=>loadAdmin()
-for(const k of ['players','bets'])$(k).onclick=()=>{section=k;loadAdmin()}
+$('admin').onclick=()=>{
+  if(busy)return
+  openOverview=true
+  section='players'
+  $('query').value=''
+  expanded=null
+  loadAdmin()
+}
+for(const k of ['players','bets'])$(k).onclick=()=>{if(busy)return;openOverview=false;section=k;$('query').value='';expanded=null;loadAdmin()}
 $('lookup').onsubmit=e=>{e.preventDefault();loadAdmin()}
 $('next').onclick=()=>loadAdmin(offset+20)
 $('back').onclick=()=>loadAdmin(Math.max(0,offset-20))
@@ -2640,18 +2704,24 @@ async function analytics(){
   const seq=++analysisSeq,box=$('report')
   try{
     const d=await extraRequest('analytics',{days:Number($('periodSelect').value)})
-    if(seq!==analysisSeq)return
+    if(seq!==analysisSeq||page!=='admin')return
     const metrics=$('metrics')
     if(d.daily&&d.windows){
       const net=d.daily.stakes-d.daily.payouts
-      metrics.replaceChildren(make('small','','Итог игр за 24 часа · '+d.daily.rounds+' раундов'),
-        make('strong',net<0?'bad':'', (net>0?'+':'')+fc(net)),
-        make('small','','Ставки '+fc(d.daily.stakes)+' · Выплаты '+fc(d.daily.payouts)),
+      const daily=make('div','daily')
+      daily.append(make('small','','Итог игр за 24 часа · '+d.daily.rounds+' раундов'),
+        make('strong',net<0?'negative':'positive', (net>0?'+':'')+staffAmount(net)),
+        make('small','','Ставки '+staffAmount(d.daily.stakes)+' · Выплаты '+staffAmount(d.daily.payouts)))
+      metrics.replaceChildren(daily,
         make('h3','','Фактический RTP'))
       for(const w of d.windows){
         const row=make('div','row')
         row.append(make('span','','Последние '+w.n+(w.rounds<w.n?' · есть '+w.rounds:'')),make('b',w.payouts>w.stakes?'bad':'',w.stakes?(100*w.payouts/w.stakes).toFixed(2)+'%':'—'))
-        metrics.append(row)
+        const bar=make('div','rtpBar'),fill=make('i')
+        fill.style.width=(w.stakes?Math.min(100,100*w.payouts/w.stakes):0)+'%'
+        if(w.payouts>w.stakes)fill.className='over'
+        bar.append(fill)
+        metrics.append(row,bar)
       }
       metrics.append(make('small','','Выплаты / ставки. Только завершённые раунды на основные FC, по времени начала.'),
         make('h3','','Возможные выплаты по открытым играм'),
