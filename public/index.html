@@ -456,7 +456,7 @@ nav .on .icon{filter:none}
 #slotModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
 #slotModes button{padding:11px 2px;font-size:13px}
 #slotModes [aria-pressed=true]{background:var(--copper);color:#241914}
-</style><link rel="stylesheet" href="lake.css"><link rel="stylesheet" href="admin.css">
+</style><link rel="stylesheet" href="lake.css"><link rel="stylesheet" href="admin.css?v=review2">
 <div id="intro" aria-hidden="true" onclick="this.hidden=true"><div class="forgeMark"><i></i><i></i><i></i><i></i></div><div class="lockup"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div></div>
 <main data-page="home">
 <header><div class="brand"><svg viewBox="0 0 246 41" fill="currentColor" role="img" aria-label="WINVEX"><path style="--n:0" d="M1 1H10L14 26L24 1H32L36 26L46 1H56L39 40H29L26 17L17 40H7Z"/><path style="--n:1" d="M61 1H71L64 40H54Z"/><path style="--n:2" d="M78 1H87L101 24L105 1H115L108 40H99L85 17L81 40H71Z"/><path style="--n:3" d="M119 1H130L135 28L150 1H161L138 40H127Z"/><path style="--n:4" d="M166 1H198L196.5 9H174L172.7 16H193L191.5 24H171.3L170 32H193L191.5 40H159Z"/><path style="--n:5" d="M202 1H214L221 13L232 1H245L226 20L238 40H226L218 27L206 40H193L213 19Z"/></svg></div><div id="score">•••</div></header>
@@ -1187,8 +1187,8 @@ function riskSummary(r){
   const enabled=r.config.mines.enabled
   const toggle=make('button','',enabled?'Мины · приостановить ставки':'Мины · разрешить ставки на основные FC')
   toggle.className=enabled?'pauseMine':'restartMine'
-  toggle.onclick=()=>{
-    if(!enabled&&!confirm('Включить реальные ставки в Минах? Выплаты могут превышать казну.'))return
+  toggle.onclick=async()=>{
+    if(!enabled&&!await adminReview('Мины','Основные FC','Разрешить ставки','Включить реальные ставки в Минах? Выплаты могут превышать казну.'))return
     const rule=k=>({...r.config[k],stake:money(r.config[k].stake/1e6),payout:money(r.config[k].payout/1e6)})
     api('setRisk',undefined,{revision:r.revision,reserve:money(r.config.reserve/1e6),crash:rule('crash'),
       mines:{...rule('mines'),enabled:!enabled},...(r.config.quick?{quick:rule('quick')}:{})})
@@ -1206,14 +1206,14 @@ function riskSummary(r){
     line.append(input,button)
     const hint=make('small')
     panel.append(make('b','','Пополнить резерв'),make('p','','Сумма спишется с вашего основного баланса. Общий баланс FoxCoin не изменится. Обратного перевода нет.'),line,hint)
-    button.onclick=()=>{
+    button.onclick=async()=>{
       if(busy)return
       const amount=input.value.trim().replace(',','.')
       if(!/^\d{1,10}(?:\.\d{1,6})?$/.test(amount)||!(Number(amount)>0&&Number(amount)<=Number(state.score))){
         hint.textContent='Доступно на личном балансе · '+state.score+' FC'
         return
       }
-      if(confirm('Безвозвратно перенести '+amount+' FC с вашего основного баланса в резерв WINVEX?'))api('fundReserve',undefined,{amount})
+      if(await adminReview('Резерв WINVEX',amount+' FC','Перенести','Безвозвратно перенести '+amount+' FC с вашего основного баланса в резерв WINVEX?'))api('fundReserve',undefined,{amount})
     }
     box.append(panel)
   }
@@ -1273,12 +1273,33 @@ $('pauseAll').onclick=async()=>{
     pausing=false
   }
 }
-$('riskConfig').onsubmit=e=>{
+$('riskConfig').onsubmit=async e=>{
   e.preventDefault()
   if(pausing)return
   const data=new FormData(e.currentTarget)
   const rule=k=>({enabled:data.has(k),stake:data.get(k+'Stake'),payout:data.get(k+'Payout')})
-  if(!busy&&confirm('Применить лимиты ко всем новым ставкам?'))api('setRisk',undefined,{revision:riskData.revision,reserve:data.get('reserve'),crash:rule('crash'),mines:rule('mines'),quick:rule('quick')})
+  if(!busy&&await adminReview('Управление','Лимиты','Применить','Применить лимиты ко всем новым ставкам?'))api('setRisk',undefined,{revision:riskData.revision,reserve:data.get('reserve'),crash:rule('crash'),mines:rule('mines'),quick:rule('quick')})
+}
+function adminReview(label,title,action,detail){
+  return new Promise(resolve=>{
+    const dialog=make('dialog','grantReview adminReview')
+    const hero=make('div','grantHero'),close=make('button','closeGrant','×')
+    const actions=make('div','grantActions'),cancel=make('button','','Отмена'),apply=make('button','',action)
+    dialog.setAttribute('aria-label',label+' · '+title)
+    close.setAttribute('aria-label','Закрыть')
+    close.onclick=cancel.onclick=()=>dialog.close()
+    apply.onclick=()=>dialog.close('apply')
+    dialog.onclose=()=>{
+      dialog.remove()
+      resolve(dialog.returnValue==='apply'&&!busy)
+    }
+    hero.append(make('span','',label),close,make('strong','grantSum',title))
+    actions.append(cancel,apply)
+    dialog.append(hero,make('p','',detail),actions)
+    $('app').append(dialog)
+    dialog.showModal()
+    cancel.focus()
+  })
 }
 function adminView(id){
   $('staffDate').textContent=new Date().toLocaleDateString('ru',{day:'numeric',month:'long'})
@@ -1378,9 +1399,12 @@ function showRates(rows,luck,quickRate){
     head.append(make('h3','','Шанс кристалла'),toggle)
     line.append(slider,value)
     const save=make('button','','Сохранить шанс')
-    save.onclick=()=>{
-      if(!confirm(enabled?'Первый ход · кристалл '+slider.value+'%, мина '+(100-slider.value)+'%. Пересчитать коэффициенты для новых ставок?':'Вернуть обычные шансы для новых ставок?'))return
-      api('setLuck',undefined,{scope:'first-pick',enabled,chance:Number(slider.value),revision:luck.revision})
+    save.onclick=async()=>{
+      const chance=Number(slider.value)
+      if(!await adminReview('Мины · первый ход',enabled?'Кристалл '+chance+'%':'Авто','Сохранить',
+        (enabled?'Шанс попасть на мину — '+(100-chance)+'%.':'Шансы снова будут зависеть от числа мин.')+
+        ' Коэффициенты пересчитаются для всех новых ставок на основные FC. Текущие раунды не изменятся.'))return
+      api('setLuck',undefined,{scope:'first-pick',enabled,chance,revision:luck.revision})
     }
     box.append(head,make('p','','Первый ход для всех игроков. В режиме «Авто» шанс зависит от числа мин. При заданном шансе меняются коэффициенты, RTP сохраняется.'+(luck.enabled===1?' До сохранения действует прежняя защита '+luck.chance+'%.':'')+''),line,save,make('small','','Для всех новых раундов на основные FC. Выбор числа мин ниже меняет только пример.'),pick,preview)
     panel.append(box)
@@ -1595,7 +1619,7 @@ function showAdmin(data){
         const button=document.createElement('button')
         button.className='danger'
         button.textContent=r.banned?'Разбанить':'Забанить'
-        button.onclick=()=>{if(confirm(button.textContent+' ID '+r.uid+'?'))loadAdmin(offset,{target:r.uid,banned:!r.banned})}
+        button.onclick=async()=>{if(await adminReview('Игроки',r.username?'@'+r.username:'ID '+r.uid,button.textContent,button.textContent+' ID '+r.uid+'?'))loadAdmin(offset,{target:r.uid,banned:!r.banned})}
         info.append(button)
       }
     }

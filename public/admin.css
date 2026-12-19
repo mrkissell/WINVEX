@@ -118,18 +118,22 @@ main #app #stats{--rim:#213b55;--card:#0c2138;--ice:#a8c0d7;background:none;box-
 
 #stats .drawer :is(.grant,.grantPad,.grantReview,.feedback){scroll-margin:90px 0 16px}
 #stats .feedback:not(:empty){padding:9px 0;color:#ffcf82}
-#stats dialog.grantReview{color:var(--ink);background:#0c2138;border:1px solid #34516d;border-radius:24px;padding:0 18px 18px;width:min(360px,92vw);margin:auto;max-height:90dvh;box-shadow:0 20px 70px #0009;overflow:auto}
+#app dialog.grantReview{color:var(--ink);background:#0c2138;border:1px solid #34516d;border-radius:24px;padding:0 18px 18px;width:min(360px,92vw);margin:auto;max-height:90dvh;box-shadow:0 20px 70px #0009;overflow:auto}
 .grantReview::backdrop{background:#020b18b8;backdrop-filter:blur(5px)}
 .grantHero{padding:22px 19px 18px;margin:0 -18px;position:relative;background:linear-gradient(0deg,#0c2138,transparent 90%),linear-gradient(90deg,#031427df,transparent),url(lake.png) center 63%/cover}
 .grantHero span{color:#fff4dc;font-weight:600}
-#stats .grantSum{display:block;font:bold clamp(23px,7vw,32px)/1.25 Georgia,serif;color:#ffbf58;margin-top:12px;text-shadow:0 2px 6px #000}
-#app #stats .closeGrant{position:absolute;right:12px;top:12px;border-radius:50%;width:34px;height:34px;font-size:22px;background:#06172acf}
+#app .grantSum{display:block;font:bold clamp(23px,7vw,32px)/1.25 Georgia,serif;color:#ffbf58;margin-top:12px;text-shadow:0 2px 6px #000}
+#app .closeGrant{position:absolute;right:12px;top:12px;border-radius:50%;width:34px;height:34px;font-size:22px;background:#06172acf}
 #stats .grantReview h3{font-size:18px;margin:6px 0 14px}
 .grantReview .recipient{display:flex;gap:12px;align-items:center;background:#06182a;padding:12px;border-radius:14px}
 .grantReview .recipient div{min-width:0}
 .grantReview .initial{display:grid;place-items:center;width:38px;height:38px;border:1px solid #956733;background:#392e23;color:#ffd28a;border-radius:50%;font:bold 21px Georgia;flex:none}
 .grantReview p{font-size:13px;color:var(--muted);margin:14px 0 18px}
 .grantActions{display:grid;grid-template-columns:1fr 1.45fr;gap:8px}
-#app #stats .grantActions button{min-height:46px;border-radius:14px;font-size:14px;padding:8px}
-#app #stats .grantActions button:last-child{background:var(--amber);color:#091728;box-shadow:0 3px 15px #ffac3930}
+#app .grantActions button{min-height:46px;border-radius:14px;font-size:14px;padding:8px}
+#app .grantActions button:last-child{background:var(--amber);color:#091728;box-shadow:0 3px 15px #ffac3930}
 @media(prefers-reduced-motion:no-preference){.grantReview[open]{animation:arrive .22s ease-out}}
+
+#app .adminReview .grantSum{overflow-wrap:anywhere}
+#app .adminReview p{font-size:15px;line-height:1.5}
+#app .adminReview .grantActions button:first-child{background:#19344e;color:#fff4dc}
