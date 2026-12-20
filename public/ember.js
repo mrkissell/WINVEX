@@ -100,6 +100,75 @@ let flight,endAt=0,stamp=0,frame,timer,serial=0,practice=false,sending=false,las
 const format=x=>(x/100).toFixed(2)+'×'
 const amount=()=>Number($('eStake').value.replace(',','.'))
 const target=()=>Number($('eAuto').value.replace(',','.'))
+const sheet=$('autoSheet'),draft=$('autoDraft')
+const shown=x=>format(x).replace('.',',')
+function units(){
+ const m=/^(\d{1,10})(?:[.,](\d{1,6}))?$/.exec($('eStake').value)
+ return m?BigInt(m[1]+(m[2]||'').padEnd(6,'0')):0n
+}
+function ceiling(){
+ const stake=units(),cap=state.limits?.crash?.payout
+ return practice||!stake||cap==null?1000:Math.min(1000,Number(BigInt(cap)*100n/stake))
+}
+function payout(x){
+ const n=units()*BigInt(x)/100n
+ return String(n/1000000n)+(','+String(n%1000000n).padStart(6,'0')).replace(/0+$/,'').replace(/,$/,'')
+}
+function readDraft(){
+ return /^\d{1,2}([.,]\d{1,2})?$/.test(draft.value)?Math.round(Number(draft.value.replace(',','.'))*100):NaN
+}
+function preview(){
+ const x=readDraft(),max=ceiling(),ok=x>=101&&x<=max
+ $('autoRange').textContent=max<101?'Уменьшите ставку':'1,01× – '+shown(max)
+ $('autoMinus').disabled=!(x>101)
+ $('autoPlus').disabled=!(x<max)
+ for(const b of $('autoChoices').children){
+   b.disabled=+b.value>max
+   b.classList.toggle('picked',+b.value===x)
+ }
+ $('autoStake').textContent=units()?$('eStake').value+' FC':'—'
+ $('autoHint').textContent=ok?'Выплата при '+shown(x):'Проверьте коэффициент'
+ $('autoResult').textContent=ok&&units()?payout(x)+' FC':'—'
+ $('autoSave').disabled=!ok
+ $('autoSave').textContent=ok?'Сохранить '+shown(x):'Сохранить'
+ return ok
+}
+function setDraft(x){
+ draft.value=shown(x).slice(0,-1)
+ preview()
+}
+for(const x of [125,150,200,300,500]){
+ const b=make('button','',x%100?shown(x):x/100+'×')
+ b.type='button';b.value=x;b.onclick=()=>setDraft(x)
+ $('autoChoices').append(b)
+}
+draft.oninput=preview
+draft.onfocus=()=>draft.select()
+$('autoMinus').onclick=()=>setDraft(readDraft()-1)
+$('autoPlus').onclick=()=>setDraft(readDraft()+1)
+$('autoClose').onclick=()=>sheet.close()
+sheet.onclick=e=>{if(e.target===sheet)sheet.close()}
+$('eAuto').onclick=()=>{
+ if(state.game||sending||sheet.open)return
+ setDraft(Math.round(target()*100))
+ sheet.showModal()
+}
+$('eOn').onchange=()=>{
+ if($('eOn').checked){
+  $('eOn').checked=false
+  $('eAuto').click()
+ }
+ paint()
+}
+$('autoForm').onsubmit=e=>{
+ e.preventDefault()
+ if(!preview()||sending||state.game)return
+ $('eAuto').value=(readDraft()/100).toFixed(2)
+ $('eOn').checked=true
+ $('notice').textContent=''
+ sheet.close()
+ paint()
+}
 function paint(){
  if(page!=='ember'||!state)return
  const g=state.game,r=flight,age=performance.now()-stamp
@@ -114,12 +183,12 @@ function paint(){
  $('eFactor').textContent=!fresh?'—':waiting?(remaining/1000).toFixed(1)+' с':format(r.x)
  $('eBank').textContent=(state.admin?(test?'Тест · ':'Основной · '):'')+bank+' FC'
  $('eBank').disabled=!state.admin||!!g||sending
- for(const id of ['eStake','eOn','eAuto'])$(id).disabled=!!g||sending||(id==='eAuto'&&!$('eOn').checked)
+ for(const id of ['eStake','eOn','eAuto'])$(id).disabled=!!g||sending
  const auto=$('eOn').checked
- const cap=!test&&amount()>0?Math.floor(state.limits?.crash?.payout/1e6*100/amount()):1000
- const limit=g?.ceiling??Math.min(1000,cap||1000)
- const quote=Math.floor(amount()*Math.round(target()*100)*1e4)/1e6
- $('eQuote').textContent=g?'Ставка '+g.stake+' FC · до '+format(limit):auto&&Number.isFinite(quote)?'При '+target().toFixed(2)+'×  ·  '+quote+' FC':'Ручной вывод · до '+format(limit)
+ if(g&&sheet.open)sheet.close()
+ const limit=g?.ceiling??ceiling(),x=Math.round(target()*100)
+ $('eAuto').textContent=shown(x)
+ $('eQuote').textContent=g?'Ставка '+g.stake+' FC · до '+format(limit):auto&&x>limit?'Уменьшите ставку или коэффициент':auto&&units()?'При '+shown(x)+' · '+payout(x)+' FC':'Ручной вывод · до '+format(limit)
  const cash=mine&&fresh&&r.phase==='flying'&&r.x<limit
  const go=$('eGo')
  go.disabled=sending||!fresh||!(cash||(!g&&!done&&waiting&&remaining>0&&!paused))
@@ -154,6 +223,7 @@ function tick(now){
  frame=requestAnimationFrame(tick)
 }
 function show(name){
+ if(sheet.open)sheet.close()
  serial++;clearTimeout(timer);cancelAnimationFrame(frame)
  $('ember').hidden=name!=='ember'
  if(name!=='ember')return
@@ -175,7 +245,7 @@ $('enterFire').onkeydown=e=>{if(['Enter',' '].includes(e.key))enter()}
 $('eExit').onclick=()=>tab('arcade')
 $('eMusic').onclick=()=>{$('menuMusic').click();$('eMusic').textContent=$('menuMusic').getAttribute('aria-pressed')==='true'?'♫':'♩̸'}
 $('eBank').onclick=()=>{if(state.admin&&!state.game){practice=!practice;paint()}}
-for(const id of ['eStake','eAuto','eOn'])$(id).oninput=()=>{$('notice').textContent='';paint()}
+$('eStake').oninput=()=>{$('notice').textContent='';paint()}
 $('eGo').onclick=async()=>{
  if(sending||busy||!flight||$('eGo').disabled)return
  paint()
@@ -183,6 +253,7 @@ $('eGo').onclick=async()=>{
  const g=state.game
  if(!g&&!practice&&+state.score<=0)return tab('wallet')
  const autoX=$('eOn').checked?Math.round(target()*100):null
+ if(!g&&autoX!==null&&autoX>ceiling())return $('eAuto').click()
  if(!g&&(!(amount()>0)||!Number.isFinite(amount())||autoX!==null&&(!Number.isInteger(autoX)||autoX<101||autoX>1000||Math.abs(target()*100-autoX)>.00001))){
   $('notice').textContent='Проверьте ставку и автовывод от 1,01× до 10×';paint();return
  }

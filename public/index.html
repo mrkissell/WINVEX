@@ -473,7 +473,7 @@ nav .on .icon{filter:none}
 <div class="ePanel">
 <div class="eRow"><b>Параметры</b><button id="eBank"></button></div>
 <div class="eFields"><label>Ставка, FC<input id="eStake" inputmode="decimal" value="1"></label>
-<div><label for="eAuto">Автовывод</label><div class="eRow"><input id="eAuto" inputmode="decimal" value="2.00" aria-label="Коэффициент"><input type="checkbox" role="switch" id="eOn" aria-label="Включить автовывод"></div></div></div>
+<div><label for="eAuto">Автовывод</label><div class="eRow"><button id="eAuto" value="2.00" aria-haspopup="dialog">2,00×</button><input type="checkbox" role="switch" id="eOn" aria-label="Включить автовывод"></div></div></div>
 <div class="eRow" id="eQuote"></div>
 <button id="eGo" disabled>Подключение…</button>
 <div id="eNote" role="status"></div></div></section>
@@ -637,8 +637,21 @@ nav .on .icon{filter:none}
 </section>
 </div>
 </main>
+<dialog id="autoSheet" aria-labelledby="autoTitle">
+ <form id="autoForm">
+  <div class="eRow"><h2 id="autoTitle">Автовывод</h2><button type="button" id="autoClose" aria-label="Закрыть">×</button></div>
+  <div class="eRow"><label for="autoDraft">Свой коэффициент</label><span id="autoRange"></span></div>
+  <div class="eRow stepper"><button type="button" id="autoMinus" aria-label="Уменьшить на 0,01">−</button>
+   <div><input id="autoDraft" inputmode="decimal" maxlength="5" autocomplete="off" enterkeyhint="done">×</div>
+   <button type="button" id="autoPlus" aria-label="Увеличить на 0,01">+</button></div>
+  <div class="eRow" id="autoChoices"></div>
+  <div class="eRow">Ставка<span id="autoStake"></span></div>
+  <div class="eRow" aria-live="polite"><span id="autoHint"></span><b id="autoResult"></b></div>
+  <button id="autoSave">Сохранить</button>
+ </form>
+</dialog>
 <nav id="dock"><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="arcade"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 6q-1 5-6-1H8q-5 6-6 1l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2m2-2h.2"/></svg>Игры</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="topNav"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v6c0 8-12 8-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10"/></svg>Рейтинг</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
-<link rel="stylesheet" href="amber.css"><link rel="stylesheet" href="viewport.css?v=dock"><link rel="stylesheet" href="ember.css"><script defer src="ember.js"></script><script src="amber.js"></script><script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script><script defer src="viewport.js?v=2"></script>
+<link rel="stylesheet" href="amber.css"><link rel="stylesheet" href="viewport.css?v=dock"><link rel="stylesheet" href="ember.css?v=auto1"><script defer src="ember.js?v=auto1"></script><script src="amber.js"></script><script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script><script defer src="viewport.js?v=2"></script>
 <script>
 const $=id=>document.getElementById(id), tg=window.Telegram?.WebApp
 tg?.ready()
@@ -1878,6 +1891,7 @@ function resumeRound(){
   if(mode==='crash'){nextFlightPoll=0;pollFlight();refreshRoom()}
 }
 function leave(){
+  if($('autoSheet')?.open)return $('autoSheet').close()
   if(page==='amber'||page==='ember')return tab('arcade')
   if(page==='round')tab('home')
 }
