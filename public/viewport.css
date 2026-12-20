@@ -14,22 +14,26 @@ body main[data-page]{
   overflow-y:auto;scroll-padding-block:16px;overscroll-behavior-y:contain;
 }
 body:has(nav:not([hidden])) main[data-page]{height:calc(var(--screen) - var(--bar) - var(--bottom))}
-main #app nav{height:calc(var(--bar) + var(--bottom));padding-inline:max(3px,var(--edge))}
+nav#dock{height:calc(var(--bar) + var(--bottom));padding-inline:max(3px,var(--edge))}
 body:has(#amber:not([hidden])) main[data-page=amber]{
   height:var(--screen);padding-top:var(--head);padding-inline:max(12px,var(--edge));
 }
-html.typing main #app nav{display:none}
+html.typing nav#dock{display:none}
 html.typing body main[data-page]{height:var(--screen)}
 #app dialog.grantReview{max-height:calc(var(--screen) - var(--head) - var(--foot) - 20px)}
 main input:not([type=range]),main textarea,main select{font-size:16px}
 @media(max-height:560px){
   :root{--bar:51px;--bottom:max(4px,var(--foot))}
-  main #app nav button{gap:1px;font-size:12px;min-height:38px}
-  main #app nav .icon{width:21px;height:21px}
+  nav#dock button{gap:1px;font-size:12px;min-height:38px}
+  nav#dock .icon{width:21px;height:21px}
   #stats .adminTabs button{min-height:40px;padding-block:4px}
 }
 @media(min-width:600px) and (min-height:760px){
   html:root{--w:min(100vw,560px)}
-  body main[data-page],main #app nav{max-width:560px}
+  body main[data-page],nav#dock{max-width:560px}
 }
 @supports(height:100dvh){:root{--screen:100dvh}}
+
+/* Keep the dock outside main's scrolling size container on older WebViews. */
+body > nav#dock{position:static;transform:none;margin:0 auto}
+main:has(#app[hidden]) + nav#dock,main[data-page=amber] + nav#dock,main[data-page=round] + nav#dock{display:none}

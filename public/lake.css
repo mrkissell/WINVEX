@@ -63,7 +63,7 @@ body main{background-attachment:local}
 #ranking .podium .place strong{font-size:3.4cqw}
 #ranking #rankList{margin-top:2cqw}
 main[data-page=topNav]{background-image:linear-gradient(transparent 58%,#051427 90%),url(lake.png)}
-#app nav:has(#admin:not([hidden])) button{font-size:min(3vw,14px)}
+nav#dock:has(#admin:not([hidden])) button{font-size:min(3vw,14px)}
 #app #account[hidden]{display:none!important}
 #app #funds button:not(.cta),#stats button:not(.cta,.on,.danger){background-color:#193550;background-image:none;color:var(--ink)}
 #hero #takeCash:disabled{opacity:.6}
@@ -83,11 +83,11 @@ main[data-page=topNav]{background-image:linear-gradient(transparent 58%,#051427 
 .podium b{order:0;font-size:6cqw;color:var(--gold)}
 .podium strong{margin:0}
 .place span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-main #app nav{display:flex;bottom:0;max-width:470px;width:100%;padding:6px 3px var(--bottom);background:linear-gradient(115deg,#0d2540,#0a1d33);border:0;border-top:1px solid #233a53;border-radius:26px 26px 0 0;height:calc(66px + var(--bottom));box-shadow:none}
-main #app nav button{display:flex;flex:1;min-width:0;padding:0;gap:4px;background:none;color:var(--ink);border:none;box-shadow:none;font-size:min(3.55vw,16px)}
-main #app nav button.on{color:var(--gold)}
-main #app nav .icon{width:26px;height:26px;stroke-width:1.65}
-main #app nav #home.on svg{fill:currentColor}
+nav#dock{display:flex;bottom:0;max-width:470px;width:100%;padding:6px 3px var(--bottom);background:linear-gradient(115deg,#0d2540,#0a1d33);border:0;border-top:1px solid #233a53;border-radius:26px 26px 0 0;height:calc(66px + var(--bottom));box-shadow:none}
+nav#dock button{display:flex;flex:1;min-width:0;padding:0;gap:4px;background:none;color:var(--ink);border:none;box-shadow:none;font-size:min(3.55vw,16px)}
+nav#dock button.on{color:var(--gold)}
+nav#dock .icon{width:26px;height:26px;stroke-width:1.65}
+nav#dock #home.on svg{fill:currentColor}
 main :is(.panel,#treasury,.ledger,.periods article){background:#10253e;border-color:#253d57}
 #intro{background:linear-gradient(#05142750,#051427),url(lake.png) center/cover;color:var(--ink)}
 @media(prefers-reduced-motion:no-preference){
