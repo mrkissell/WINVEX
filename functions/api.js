@@ -16,16 +16,29 @@ const bytes=s=>new TextEncoder().encode(s)
 async function key(secret,usage){
   return crypto.subtle.importKey('raw',secret,{name:'HMAC',hash:'SHA-256'},false,[usage])
 }
+// Only signed Telegram launch data identifies the caller. Never accept a client role.
+const staffActions=new Set(['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','fundReserve'])
+const playerActions=new Set(['view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
+const identityFields=['uid','user','user_id','userId','telegramId','telegram_id','admin','isAdmin','role','roles','owner','isOwner','demo','initDataUnsafe']
 export async function identify(auth,token){
+  if(typeof auth!=='string'||!auth||typeof token!=='string'||!token.trim())return
   const p=new URLSearchParams(auth), hash=p.get('hash')
   if(!token||!hash||!/^[0-9a-f]{64}$/.test(hash)||new Set(p.keys()).size!==p.size)return
+  if(!/^\d{1,12}$/.test(p.get('auth_date'))||!p.has('user'))return
+  for(const [name,value] of p){
+    if(!/^[A-Za-z0-9_]+$/.test(name)||/[\r\n\0]/.test(value))return
+  }
   p.delete('hash')
   p.sort()
   const secret=await crypto.subtle.sign('HMAC',await key(bytes('WebAppData'),'sign'),bytes(token))
   const valid=await crypto.subtle.verify('HMAC',await key(secret,'verify'),
     Uint8Array.from(hash.match(/../g),x=>parseInt(x,16)),bytes([...p].map(([k,v])=>k+'='+v).join('\n')))
   const age=Date.now()/1000-Number(p.get('auth_date'))
-  if(valid&&age>=-30&&age<=3600)return JSON.parse(p.get('user')).id
+  if(!valid||age< -30||age>3600)return
+  try{
+    const id=JSON.parse(p.get('user'))?.id
+    if(Number.isSafeInteger(id)&&id>0)return id
+  }catch{return}
 }
 async function sync(uid,s,token){
   let offset=0
@@ -58,12 +71,16 @@ export async function onRequestPost({request,env}){
     if(!db||request.headers.get('content-type')!=='application/json')return reply({},400)
     const raw=await request.text()
     if(raw.length>16384)return reply({},400)
-    const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
-    const adminAction=['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
-    if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
+    const c=JSON.parse(raw)
+    if(!c||Array.isArray(c)||typeof c!=='object'||typeof c.action!=='string')return reply({},400)
+    if((Object.hasOwn(c,'id')&&c.action!=='cancelWithdrawal')||identityFields.some(name=>Object.hasOwn(c,name)))return reply({},403)
+    const uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
+    if(!uid)return reply({},403)
+    const admin=isAdmin(uid),adminAction=staffActions.has(c.action)
+    if(adminAction&&!admin)return reply({},403)
     if(['ladder','mineOffer',...instantKinds].includes(c.action))
       return reply({error:'Игра удалена из каталога. Ставка не списана.'})
-    const admin=isAdmin(uid)
+    if(!adminAction&&!playerActions.has(c.action))return reply({},403)
     if((!admin&&c.test)||(['grantTest','scenario'].includes(c.action)&&!isAdmin(c.target)))
       return reply({error:'Тестовый режим доступен только администраторам.'},403)
     const track=fn=>logged(db,uid,c,fn)

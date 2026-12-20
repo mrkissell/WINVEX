@@ -1104,7 +1104,14 @@ test('signed local API, real wallet simulation, proof, limits, admin log and pro
   const owner=8716738710
   const rule={enabled:true,stake:10,payout:120}
   const config=await request(owner,'setRisk',{revision:1,crash:rule,mines:rule,quick:rule,reserve:10})
+  for(const id of [8716738710,6036759969,5902905385]){
+    const access=await request(id,'risk')
+    assert.ok(access.risk)
+  }
   const initial=await request(22,'view')
+  assert.equal(initial.admin,false)
+  assert.equal(initial.testScore,undefined)
+  assert.equal(initial.uid,22)
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.score',10000000) WHERE uid=22")
   const limit=await request(22,'personalLimits',{version:initial.version,stakeLimit:'1',lossLimit:'3'})
   const input={version:limit.version,client:'local-round-123',commit:limit.commit,limitRevision:config.risk.revision}
@@ -1313,4 +1320,41 @@ test('relay keeps only a verified TLS socket when one Cloudflare address stalls'
     return s
   }))
   assert.ok(sockets.slice(2).every(s=>s.closed))
+})
+
+test('Telegram identity and staff permissions are enforced before storage',async()=>{
+  const token='offline-authorization-fixture'
+  const now=Math.floor(Date.now()/1000)
+  function signed(id,auth_date=now){
+    const user=JSON.stringify({id})
+    const key=createHmac('sha256','WebAppData').update(token).digest()
+    const hash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+user).digest('hex')
+    return new URLSearchParams({auth_date,user,hash}).toString()
+  }
+  let touched=false
+  const env={BOT_TOKEN:token,DB:{prepare(){touched=true;throw Error('unexpected storage access')}}}
+  const request=body=>onRequestPost({env,request:new Request('https://local.invalid/api',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  })})
+  const auth=signed(42),owner=8716738710
+  const denied=async body=>{
+    const res=await request(body)
+    assert.equal(res.status,403,body.action)
+    assert.equal(touched,false)
+  }
+  for(const action of ['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','fundReserve']){
+    await denied({action,auth})
+    await denied({action})
+    await denied({action,auth,uid:owner,admin:true})
+  }
+  for(const extra of [{admin:true},{uid:owner},{isAdmin:true},{role:'admin'},{user:{id:owner}},{test:true},{demo:true}]){
+    await denied({action:'view',auth,...extra})
+  }
+  const changed=new URLSearchParams(auth)
+  changed.set('user',JSON.stringify({id:owner}))
+  for(const bad of [null,'',{},changed.toString(),signed(owner,now-3601),signed(owner,now+120),signed(String(owner)),signed(owner)+'&user=x',signed(0)]){
+    await denied({action:'admin',auth:bad})
+  }
+  await denied({action:'unknown',auth})
+  await denied({action:'unknown',auth:signed(owner)})
 })

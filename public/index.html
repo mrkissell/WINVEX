@@ -668,6 +668,7 @@ let testMode=false
 const balance=()=>Number(testMode?state.testScore:state.score)
 const wager=()=>Number($('stake').value.replace(',','.'))
 function tab(name){
+  if(name==='admin'&&state?.admin!==true)return
   if(page==='round'&&name!==page){$('notice').textContent='';minePreview=null;clearTimeout(mineTimer)}
   if(page!==name){window.scrollTo?.(0,0);document.querySelector('main').scrollTop=0}
   if(page==='admin'&&name!=='admin')$('notice').textContent=''
@@ -765,7 +766,9 @@ async function api(action='view',cell,extra={}){
       const id=next.game?.id||next.lastRound?.id
       if(id){pref('hash:'+id,extra.expectedHash);if(mode!=='crash')pref('client:'+id,extra.client)}
     }
+    Object.defineProperty(next,'admin',{value:next.admin===true,writable:false,configurable:false})
     state=next
+    if(page==='admin'&&!state.admin)tab('home')
     received=performance.now()
     if(state.game){$('intro').hidden=true;mode=state.game.kind;testMode=!!state.game.test}
     draw()
@@ -1194,6 +1197,7 @@ function make(tag,cls='',text=''){
   return el
 }
 function loadAdmin(start=0,extra={}){
+  if(state?.admin!==true)return
   api(extra.target?'ban':'admin',undefined,{section,search:$('query').value,offset:start,...extra})
 }
 let riskData
@@ -1665,7 +1669,7 @@ function showAdmin(data){
 for(const key of ['home','wallet'])$(key).onclick=()=>tab(key)
 for(const key of ['crash','mines'])$(key).onclick=()=>{if(state&&!busy){mode=key;draw()}}
 $('admin').onclick=()=>{
-  if(busy)return
+  if(busy||state?.admin!==true)return
   openOverview=true
   section='players'
   $('query').value=''

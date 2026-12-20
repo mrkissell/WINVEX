@@ -17,7 +17,12 @@ last_sync = 0
 
 
 def identify(raw):
+    if not isinstance(raw,str) or not raw:
+        raise PermissionError
     pairs = parse_qsl(raw, strict_parsing=True)
+    if any(not k or not k.isascii() or not k.replace('_','a').isalnum()
+           or any(ch in v for ch in '\r\n\0') for k,v in pairs):
+        raise PermissionError
     data = dict(pairs)
     signature = data.pop('hash', '')
     check = '\n'.join(f'{k}={data[k]}' for k in sorted(data))
@@ -26,7 +31,10 @@ def identify(raw):
     if (not TOKEN or len(data)+1 != len(pairs) or not hmac.compare_digest(expected,signature)
             or not -30 <= time.time()-int(data['auth_date']) <= 3600):
         raise PermissionError
-    return int(json.loads(data['user'])['id'])
+    uid = json.loads(data['user'])['id']
+    if type(uid) is not int or not 0 < uid < 2**53:
+        raise PermissionError
+    return uid
 
 
 def init():
