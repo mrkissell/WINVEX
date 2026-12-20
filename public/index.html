@@ -464,7 +464,20 @@ nav .on .icon{filter:none}
 <p id="notice"></p>
 <div id="app" hidden>
 
-<section id="collection" hidden><h1>Игры</h1><h2>Коллекция</h2><div class="covers"><article id="enterMine" role="button" tabindex="0">Мины</article><article><small>Скоро</small>Краш</article><article><small>Скоро</small>Плинко</article><article><small>Скоро</small>Дартс</article></div></section><section id="profile">
+
+<section id="ember" hidden>
+<div id="eSky"><canvas width="900" height="1600"></canvas></div>
+<div class="eTop"><button id="eExit" aria-label="Игры">←</button><b>Огонёк</b><button id="eMusic" aria-label="Музыка">♫</button></div>
+<div id="ePast"></div>
+<div id="ePhase"></div><div id="eFactor"></div>
+<div class="ePanel">
+<div class="eRow"><b>Параметры</b><button id="eBank"></button></div>
+<div class="eFields"><label>Ставка, FC<input id="eStake" inputmode="decimal" value="1"></label>
+<div><label for="eAuto">Автовывод</label><div class="eRow"><input id="eAuto" inputmode="decimal" value="2.00" aria-label="Коэффициент"><input type="checkbox" role="switch" id="eOn" aria-label="Включить автовывод"></div></div></div>
+<div class="eRow" id="eQuote"></div>
+<button id="eGo" disabled>Подключение…</button>
+<div id="eNote" role="status"></div></div></section>
+<section id="collection" hidden><h1>Игры</h1><h2>Коллекция</h2><div class="covers"><article id="enterMine" role="button" tabindex="0">Мины</article><article id="enterFire" role="button" tabindex="0">Огонёк</article><article><small>Скоро</small>Плинко</article><article><small>Скоро</small>Дартс</article></div></section><section id="profile">
 <div class="row userstrip"><div class="identity"><img id="portrait" alt="" hidden referrerpolicy="no-referrer"><div><span id="greet">Мой профиль</span><small id="tier"></small></div></div><small id="online"></small></div>
 <div class="vault"><svg class="fold" aria-hidden="true" viewBox="0 0 160 95">
 <defs><linearGradient id="foil" x2="0.25" y2="1"><stop stop-color="#fff0d6"/><stop offset=".45" stop-color="#e7aa7a"/><stop offset="1" stop-color="#854425"/></linearGradient>
@@ -625,7 +638,7 @@ nav .on .icon{filter:none}
 </div>
 </main>
 <nav id="dock"><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="arcade"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 6q-1 5-6-1H8q-5 6-6 1l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2m2-2h.2"/></svg>Игры</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="topNav"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v6c0 8-12 8-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10"/></svg>Рейтинг</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
-<link rel="stylesheet" href="amber.css"><link rel="stylesheet" href="viewport.css?v=dock"><script src="amber.js"></script><script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script><script defer src="viewport.js?v=2"></script>
+<link rel="stylesheet" href="amber.css"><link rel="stylesheet" href="viewport.css?v=dock"><link rel="stylesheet" href="ember.css"><script defer src="ember.js"></script><script src="amber.js"></script><script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script><script defer src="viewport.js?v=2"></script>
 <script>
 const $=id=>document.getElementById(id), tg=window.Telegram?.WebApp
 tg?.ready()
@@ -648,12 +661,13 @@ function tab(name){
   page=name
   window.lake?.switchPage(name)
   window.amber?.show(name)
+  window.ember?.show(name)
   $('play').hidden=name!=='round'
   if(name==='home')loadStats()
   if(name==='admin')analytics()
   if(name==='topNav')ranking()
   if(name!=='round')$('verdict').hidden=true
-  if(name==='round'||name==='amber')tg?.BackButton?.show?.()
+  if(name==='round'||name==='amber'||name==='ember')tg?.BackButton?.show?.()
   else tg?.BackButton?.hide?.()
   if(state)draw()
   for(const [key,value] of Object.entries({home:'profile',arcade:'collection',topNav:'ranking',wallet:'funds',admin:'stats'})){
@@ -1185,6 +1199,14 @@ function riskSummary(r){
   refresh.onclick=()=>api('risk')
   box.append(refresh)
 
+  const active=r.config.crash.enabled
+  const fire=make('button',active?'pauseMine':'restartMine',active?'Огонёк · приостановить ставки':'Огонёк · разрешить ставки на основные FC')
+  fire.onclick=async()=>{
+    if(!active&&!await adminReview('Огонёк','Основные FC','Разрешить ставки','Включить ставки на общие полёты? Выплаты могут превышать казну.'))return
+    const rule=k=>({...r.config[k],stake:money(r.config[k].stake/1e6),payout:money(r.config[k].payout/1e6)})
+    api('setRisk',undefined,{revision:r.revision,reserve:money(r.config.reserve/1e6),crash:{...rule('crash'),enabled:!active},mines:rule('mines'),...(r.config.quick?{quick:rule('quick')}:{})})
+  }
+  box.append(fire)
   const enabled=r.config.mines.enabled
   const toggle=make('button','',enabled?'Мины · приостановить ставки':'Мины · разрешить ставки на основные FC')
   toggle.className=enabled?'pauseMine':'restartMine'
@@ -1746,7 +1768,7 @@ function storeResult(r){
 }
 const gemArt='<svg aria-hidden="true" viewBox="0 0 60 56"><path fill="#15ac86" d="M2 19 15 5H45L58 19 30 53Z"/><path fill="#cefde9" d="M2 19 15 5 21 19 30 5 40 19 45 5 58 19Z"/><path fill="#4df5b5" d="M15 5H45L40 19 30 5 21 19Z"/><path fill="#047456" d="M40 19H58L30 53Z"/><path fill="#49f1ba" d="M21 19H40L30 53Z"/><path fill="#bcffed" d="M21 19H26L30 53Z"/><path stroke="#edfff5" d="M3 19H57M15 6H45"/></svg>'
 const mineArt='<svg class="mine" viewBox="0 0 44 44" aria-hidden="true"><path stroke="#fee0b5" stroke-width="3" fill="none" d="M25 13Q25 4 35 7M36 0V4M39 6L44 4M39 9L42 13"/><circle cx="20" cy="26" r="15" fill="#1e1b26" stroke="#ff9f86" stroke-width="2"/><path fill="none" stroke="white" stroke-linecap="round" stroke-width="3" d="M11 23Q12 18 18 17"/></svg>'
-const titles={aurora:'Северное сияние',mines:'Мины',crash:'Краш',plinko:'Плинко',darts:'Дартс',number:'Больше или меньше',tower:'Башня',dice:'Кости',ladder:'Лесенка',sweeper:'Сапёр',wheel:'Колесо',quick:'Быстрые игры'}
+const titles={aurora:'Северное сияние',mines:'Мины',crash:'Огонёк',plinko:'Плинко',darts:'Дартс',number:'Больше или меньше',tower:'Башня',dice:'Кости',ladder:'Лесенка',sweeper:'Сапёр',wheel:'Колесо',quick:'Быстрые игры'}
 let statsLoaded=false,statsRequest=0,side='low',animating=false,verdictTimer
 const quick=()=>!!variants[mode]||['aurora','dice','plinko','darts','number'].includes(mode)
 const whole=n=>Math.round(Number(n)).toLocaleString('ru-RU')+' FC'
@@ -1839,6 +1861,7 @@ async function loadStats(){
 function resumeRound(){
   if(busy||!state?.game)return
   mode=state.game.kind
+  if(mode==='crash'&&window.ember)return window.ember.enter()
   if(mode==='mines'&&window.amber)return window.amber.enter()
   testMode=!!state.game.test
   updateAudio()
@@ -1855,7 +1878,7 @@ function resumeRound(){
   if(mode==='crash'){nextFlightPoll=0;pollFlight();refreshRoom()}
 }
 function leave(){
-  if(page==='amber')return tab('arcade')
+  if(page==='amber'||page==='ember')return tab('arcade')
   if(page==='round')tab('home')
 }
 tg?.BackButton?.onClick?.(leave)

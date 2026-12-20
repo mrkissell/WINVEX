@@ -1,0 +1,30 @@
+#enterFire{cursor:pointer;background:linear-gradient(transparent 50%,#031426 100%),url(shore.png) center 35%/cover}
+#enterFire:before{content:'';position:absolute;left:55%;top:11%;width:26%;height:37%;transform:rotate(15deg);border-radius:46% 46% 35% 35%;background:repeating-linear-gradient(90deg,transparent 0 15%,#92290944 16% 17%),radial-gradient(ellipse at bottom,#fffabb,#ff9814 38%,#ed460a 68%,#811f20);box-shadow:0 9px 24px #fe730ba8}
+main[data-page=ember] :is(header,#notice),main[data-page=ember]+nav#dock{display:none!important}
+body:has(#ember:not([hidden])) main[data-page=ember]{height:var(--screen);padding:0;background:#051427}
+#ember{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:max(var(--screen),calc(490px + var(--head) + var(--bottom)));padding:calc(6px + var(--head)) max(4%,var(--edge)) var(--bottom);color:#fff6e6;text-shadow:0 2px 5px #001226}
+#eSky,#eSky canvas,#ember:before{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#eSky{background:url(shore.png) center/100% 100%;z-index:-2}
+#ember:before{content:"";background:linear-gradient(transparent 52%,#0012268a 69%,#02132840);z-index:-1}
+.eTop,.eRow,#ePast{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.eTop{font:bold 6.5cqw Georgia}
+#ember button{background:#102e49a8;border:1px solid #9abdd933;border-radius:13px;color:inherit;padding:6px 10px;min-height:36px;font-size:14px}
+#ember .eTop button{font-size:23px;background:transparent;border:0;min-width:42px}
+#ePast{height:36px;margin:1vh 0;justify-content:start}
+#ePast b{font-size:min(3.6cqw,16px);background:#102d47cc;border:1px solid #779bb43b;padding:6px 0;text-align:center;border-radius:10px;width:19%}
+#ePhase{font-weight:700;color:#ffc261;margin-top:2vh}
+#eFactor{font:bold min(14cqw,8vh) Arial}
+.ePanel{margin-top:auto;font-size:15px;padding-top:18vh}
+.ePanel>.eRow>b{font-size:5.2cqw}
+#ember #eBank{max-width:56%;overflow-wrap:anywhere;font-size:13px;opacity:1}
+.eFields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px}
+.eFields>label,.eFields>div{min-width:0;border-radius:17px;padding:9px 12px;background:linear-gradient(150deg,#183b57a6,#02142898);backdrop-filter:blur(8px);border:1px solid #729bb54a}
+#ember input:not([type=checkbox]){background:none;padding:0;border:0;color:inherit;width:100%;min-width:0;height:33px;min-height:0;font:bold clamp(17px,5cqw,23px) Arial}
+#eOn{appearance:none;min-width:38px;width:38px;height:23px;min-height:0;border:0;border-radius:16px;background:#496079;padding:3px;margin:0}
+#eOn:checked{background:#ffa818}
+#eOn:before{content:'';display:block;background:white;width:17px;height:17px;border-radius:50%}
+#eOn:checked:before{transform:translateX(15px)}
+#eQuote{margin:10px 0;padding:7px 0;border-block:1px solid #ffffff3a}
+#ember #eGo{width:100%;background:var(--amber);color:#160f03;font:bold 20px Arial;border-radius:16px;min-height:52px}
+#eNote{font-size:13px;line-height:1.3;text-align:center;color:#ffe1a6;margin-top:6px}
+@media(max-height:610px){.ePanel{padding-top:10vh}#ePast{margin:0}#ePhase{margin-top:0}}

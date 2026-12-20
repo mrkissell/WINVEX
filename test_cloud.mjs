@@ -47,7 +47,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   for(const action of ['crash','mineOffer','ladder',...instantKinds]){
     for(const test of [true,false]){
       const denied=await (await send(action,0,2,{test,commit:view.commit,client:'test-client-123'})).json()
-      assert.match(denied.error,/удалена/)
+      assert.match(denied.error,action==='crash'?(test?/администраторам/:/Обновите условия/):/удалена/)
     }
   }
   assert.equal(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data,before)
@@ -1136,6 +1136,30 @@ test('signed local API, real wallet simulation, proof, limits, admin log and pro
   assert.equal(done.game,null)
   assert.equal(Number(done.score),Number(active.score)+active.game.payout)
   assert.ok((await request(22,'mines',{version:done.version})).error)
+  await t.test('Огонёк: shared boarding, cash, auto and duplicate protection',async()=>{
+    const f=await request(23,'flight',{history:true})
+    assert.equal(f.phase,'boarding')
+    assert.equal(f.stop,undefined)
+    assert.equal((await request(24,'flight')).id,f.id)
+    db.prepare('UPDATE crash_flights SET stop=250 WHERE id=?').run(f.id)
+    for(const uid of [23,24,25]){
+      const user=await request(uid,'view')
+      db.prepare("UPDATE winvex_v2 SET data=json_set(data,'$.score',10000000) WHERE uid=?").run(uid)
+      const bet={gameVersion:'ember1',test:false,flightId:f.id,stake:'1',version:user.version,
+        autoX:uid===23?150:null,limitRevision:user.limits.revision,termsId:user.terms.crash}
+      assert.ok((await request(uid,'crash',{...bet,flightId:f.id-1})).error)
+      const placed=await request(uid,'crash',bet)
+      assert.equal(placed.score,'9',JSON.stringify(placed))
+      assert.equal(placed.game.waiting,true)
+      assert.ok((await request(uid,'crash',bet)).error)
+      db.prepare("UPDATE winvex_v2 SET data=json_set(data,'$.game.start',?) WHERE uid=?").run(Date.now()-(uid===25?15500:6200),uid)
+      const res=await request(uid,uid===24?'cash':'view',{version:placed.version,roundId:placed.game.id})
+      assert.equal(res.game,null)
+      if(uid===24)assert.ok(+res.score>=10.62&&+res.score<11)
+      else assert.equal(res.score,uid===23?'10.5':'9')
+      assert.equal((await request(uid,'view')).score,res.score)
+    }
+  })
 })
 
 test('dice pays exactly the selected sum across all 396 outcomes, with 60% average return',()=>{

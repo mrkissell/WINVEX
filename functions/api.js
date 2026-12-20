@@ -1,6 +1,6 @@
 import {formatFC} from '../amounts.js'
 import {logged,report,ownRound,beforePlay} from '../insights.js'
-import {publicFlight} from '../flights.js'
+import {currentFlight,publicFlight} from '../flights.js'
 import {fundReserve} from '../funding.js'
 import {setupRisk,riskPanel,clientLimits} from '../risk.js'
 import {readTreasury} from '../treasury.js'
@@ -61,7 +61,7 @@ export async function onRequestPost({request,env}){
     const c=JSON.parse(raw), uid=await identify(c.auth,env.BOT_TOKEN||env.TELEGRAM_BOT_TOKEN)
     const adminAction=['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll'].includes(c.action)
     if(!Number.isSafeInteger(uid)||(adminAction&&!isAdmin(uid)))return reply({},403)
-    if(['ladder','crash','mineOffer',...instantKinds].includes(c.action))
+    if(['ladder','mineOffer',...instantKinds].includes(c.action))
       return reply({error:'Игра удалена из каталога. Ставка не списана.'})
     const admin=isAdmin(uid)
     if((!admin&&c.test)||(['grantTest','scenario'].includes(c.action)&&!isAdmin(c.target)))
@@ -107,9 +107,9 @@ export async function onRequestPost({request,env}){
     const q=(sql,...args)=>db.prepare(sql).bind(...args)
     await setupRates(db)
     if(c.action==='flight'){
-      const r=await db.prepare('SELECT * FROM crash_flights ORDER BY id DESC LIMIT 1').first()
-      if(!r)return reply({})
-      return reply(publicFlight(r,Date.now()))
+      const r=await currentFlight(db)
+      const history=c.history?(await db.prepare('SELECT min(stop,1000) AS x FROM crash_flights WHERE id<? ORDER BY id DESC LIMIT 5').bind(r.id).all()).results.map(f=>f.x):undefined
+      return reply({...publicFlight(r,Date.now()),history})
     }
     await setupRisk(db)
     const userRow=()=>q(`SELECT data,(SELECT config FROM winvex_limits WHERE id=1) config,(SELECT revision FROM winvex_limits WHERE id=1) revision,
@@ -172,10 +172,21 @@ export async function onRequestPost({request,env}){
         if(c.test!==true&&(!limits.mines.enabled||row.luck!==(c.luck??null)))
           return reply({error:'Приём на паузе или условия изменились. Ставка не списана.'})
       }
+      if(c.action==='cash'&&c.roundId!=null&&c.roundId!==(s.game||s.practice?.game)?.id)
+        return reply({error:'Раунд уже завершён. Обновите баланс.'})
+      let shared=null
+      if(c.action==='crash'){
+        if(c.gameVersion!=='ember1'||s.game||s.practice?.game||s.version!==c.version||
+          c.termsId!==terms.crash||typeof c.test!=='boolean')
+          return reply({error:'Обновите условия полёта. Ставка не списана.'})
+        shared=await currentFlight(db)
+        if(shared.id!==c.flightId||shared.rev!==terms.crash||Date.now()>=shared.start||s.lastFlight===shared.id)
+          return reply({error:'Приём закрыт. Дождитесь следующего полёта.'})
+      }
       const problem=await beforePlay(s,c,now,event)
       if(problem)return reply({error:problem})
       // Amber quotes the entire board. Keep the pause and revision guards above.
-      const game=play(s,c,now,event,rates,c.action==='mines'?undefined:limits,row.luck)
+      const game=play(s,c,now,event,rates,c.action==='mines'?undefined:limits,row.luck,shared)
       if(event.start&&!event.test&&event.round.kind==='mines'){
         event.risk={revision:limits.revision}
         event.round.exposure=mineQuote(25,c.mines,25-c.mines,rates.mines,event.round.stake,event.firstChance).payout

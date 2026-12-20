@@ -215,7 +215,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   const flying=g.kind==='crash',i=c.cell,size=g.size||16,stake=g.stake||10*UNIT
   if(flying&&g.flightId&&now<g.start){
     if(a==='cash')event.error='Полёт ещё не начался.'
-    return {kind:'crash',id:g.id,flightId:g.flightId,waiting:true,starts:g.start,ceiling:g.ceiling,exposure:g.exposure,rtp:g.rtp,x:100,opened:[],stake:stake/UNIT,elapsed:0,payout:stake/UNIT}
+    return {kind:'crash',id:g.id,flightId:g.flightId,auto:g.auto,waiting:true,starts:g.start,ceiling:g.ceiling,exposure:g.exposure,rtp:g.rtp,x:100,opened:[],stake:stake/UNIT,elapsed:0,payout:stake/UNIT}
   }
   let lost=false
   if(!flying&&valid&&a==='open'&&Number.isInteger(i)&&i>=0&&i<size&&!g.opened.includes(i)){
@@ -246,7 +246,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
     if(flying&&!Number.isSafeInteger(s.score+payout))throw Error('Balance overflow')
     changeBalance(s,payout)
     s.result='Забрали '+formatFC(payout)+' FC при '+(x/100).toFixed(2)+'×'
-  }else return {kind:g.kind,id:g.id,hash:g.proof?.hash,luck:g.luck,firstChance:g.firstChance,flightId:g.flightId,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:displayFC(stake),elapsed,payout:displayFC(payout)}
+  }else return {kind:g.kind,id:g.id,hash:g.proof?.hash,luck:g.luck,firstChance:g.firstChance,flightId:g.flightId,auto:g.auto,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:displayFC(stake),elapsed,payout:displayFC(payout)}
   event.round=g
   event.payout=payout
   event.x=lost&&flying?g.limit:x
