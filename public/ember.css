@@ -52,3 +52,14 @@ body:has(#ember:not([hidden])) main[data-page=ember]{height:var(--screen);paddin
 @media(prefers-reduced-motion:no-preference){#autoSheet[open]{animation:autoRise .24s ease-out}@keyframes autoRise{from{transform:translateY(100%)}}}
 @media(max-height:470px){#autoForm{gap:4px;padding-block:6px}}
 html.typing #autoSheet{bottom:max(0px,calc(100dvh - var(--screen)))}
+#ember .eStatus{margin-top:1vh}
+#ember #ePhase{margin-top:0}
+#ember #eHash{color:#ffcf83;font-size:13px;min-height:32px;padding:4px 13px;border-radius:20px}
+#eProof{margin:auto;padding:20px;color:var(--ink);background:#0c2138;border:1px solid #34516d;border-radius:23px;width:min(360px,92vw);max-height:85dvh;overflow:auto}
+#eProof::backdrop{background:#020b18ad;backdrop-filter:blur(4px)}
+#eProofTitle{font:bold 22px Georgia}
+#eProof p{font-size:14px;line-height:1.45;color:var(--muted);margin:12px 0 4px}
+#eDigest,.roundDigest{display:block;white-space:normal;overflow-wrap:anywhere;padding:12px;background:#061629;color:#ffda99;border-radius:12px;font:14px/1.55 monospace;user-select:all;-webkit-user-select:all}
+#eCopy{background:var(--amber);width:100%;color:#07182a;margin-top:14px;font-weight:bold}
+#eDismiss{min-height:36px;padding:0;width:36px;font-size:22px}
+#ember .eFields>*{backdrop-filter:none;background:linear-gradient(150deg,#183b57d9,#021428c4)}

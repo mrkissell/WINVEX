@@ -26,18 +26,29 @@ scene.prepend(plate)
 scene.style.background='radial-gradient(ellipse at 70% 25%,#123459,#020e21 65%)'
 const smooth=q=>(q=Math.max(0,Math.min(1,q)),q*q*(3-2*q))
 const path=t=>[-110+125*t-4*t*t+15*sin(t*1.6),91+93*t+8*t*t,1400-249*t+27*t*t]
+const stars=Array.from({length:650},(_,j)=>[(sin(j*43.51)*989.31%1)*.96,(j*.618034%1)*2.7+.22])
+let compact=false
+function resizeSky(){
+ const w=Math.min(800,Math.round(scene.clientWidth*Math.min(devicePixelRatio,1.6)))
+ if(!w||c.canvas.width===w)return
+ c.canvas.width=w;c.canvas.height=Math.round(w*16/9)
+ c.setTransform(w/900,0,0,c.canvas.height/1600,0,0)
+ compact=w<660
+}
+window.addEventListener('resize',()=>{if(page==='ember')resizeSky()})
 function draw(t,clock,ended){
  const [X,Y,Z]=path(t),follow=smooth((t-2)/4),yaw=.155*follow+.055*sin(t*.95)*follow,pitch=(Math.atan2(Y,Z)-.19-.015*t)*smooth((t-.85)/3.3)
+ const sy=sin(yaw),cy=cos(yaw),sp=sin(pitch),cp=cos(pitch)
  function project(a,b,d){
- let l=d*cos(yaw)+a*sin(yaw),k=950/(l*cos(pitch)+b*sin(pitch))
- return [450+(a*cos(yaw)-d*sin(yaw))*k,785+(l*sin(pitch)-b*cos(pitch))*k,k]
+ let l=d*cy+a*sy,k=950/(l*cp+b*sp)
+ return [450+(a*cy-d*sy)*k,785+(l*sp-b*cp)*k,k]
  }
  const [x,y,s]=project(X,Y,Z),f=.88+.08*sin(11*clock)+.04*cos(19*clock)
  const zoom=1+.52*follow,dx=-yaw*940,dy=950*Math.tan(pitch)
  plate.style.transform='translate('+dx/9+'%,'+dy/16+'%) scale('+zoom+')'
  c.globalAlpha=1;c.clearRect(0,0,900,1600);c.globalCompositeOperation='lighter'
- for(let j=1;j<1250;j++){
- let [a,b]=project(((sin(j*43.51)*989.31%1))*0.96,(j*.618034%1)*2.7+.22,1)
+ for(let j=1;j<(compact?430:stars.length);j++){
+ let [a,b]=project(stars[j][0],stars[j][1],1)
  if(a<0||b<0||a>900||b>560+dy)continue
  let k=(.5+.5*sin(3*clock+j))**3
  spot(a,b,2+k,2+k,'#dff4ff',.3+.7*k)
@@ -47,8 +58,9 @@ function draw(t,clock,ended){
  {
  const x=450+950*X/Z
  spot(x,1130,140,550,'#ff600e',.34*f)
- for(let j=0;j<405;j++){
- let d=j/405,z=d*d,b=787+810*z,shift=(5+24*d)*(sin(83*d-clock*3)+.6*sin(211*d+clock*4)),w=12+60*d
+ const ripples=compact?104:170
+ for(let j=0;j<ripples;j++){
+ let d=j/ripples,z=d*d,b=787+810*z,shift=(5+24*d)*(sin(83*d-clock*3)+.6*sin(211*d+clock*4)),w=12+60*d
  let a=.5+.5*sin(320*d-clock*4+sin(91*d+t))
  let b2=b+4*d*sin(63*d-clock*2)
  spot(x+shift,b2,w*(1+a),1+4*d,'#ff650c',(.2+a)*f)
@@ -68,7 +80,7 @@ function draw(t,clock,ended){
    }
    return
  }
- for(let i=0;i<110;i++){
+ for(let i=0;i<(compact?52:78);i++){
  let p=(i*.618+clock*.44)%1,[A,B,D]=path(Math.max(0,t-p*2.2)),[a,b]=project(A+p*56*sin(i*23+t),B-60*p-p*p*92,D+32*cos(i))
  spot(a,b,10,10,'#ff7018',1-p);spot(a,b,3,4,'#ffea89',1-p)
  }
@@ -83,7 +95,8 @@ function draw(t,clock,ended){
  c.strokeStyle=line;c.lineWidth=1.25;c.stroke()
  }
  c.globalCompositeOperation='source-over';c.globalAlpha=1
- const strips=Array.from({length:24},(_,i)=>i).sort((i,j)=>vertex(i+.5,2)[2]-vertex(j+.5,2)[2])
+ const depth=Array.from({length:24},(_,i)=>vertex(i+.5,2)[2])
+ const strips=Array.from(depth,(_,i)=>i).sort((i,j)=>depth[i]-depth[j])
  for(let i of strips){
  let pts=[],a=vertex(i+.5,0),b=vertex(i+.5,5),g=c.createLinearGradient(a[0],a[1],b[0],b[1])
  ;['#ffdb55','#ffa21b','#ff650c','#e73f0d','#b32d13','#712027'].forEach((v,k)=>g.addColorStop(k/5,v))
@@ -169,10 +182,31 @@ $('autoForm').onsubmit=e=>{
  sheet.close()
  paint()
 }
+const proof=$('eProof')
+$('eHash').onclick=()=>{
+ if(!flight?.hash||performance.now()-stamp>=1700)return
+ $('eProofTitle').textContent='Полёт №'+flight.id
+ $('eDigest').textContent=flight.hash
+ $('eCopy').textContent='Скопировать хеш'
+ proof.showModal()
+}
+$('eDismiss').onclick=()=>proof.close()
+proof.onclick=e=>{if(e.target===proof)proof.close()}
+$('eCopy').onclick=async()=>{
+ try{
+   await navigator.clipboard.writeText($('eDigest').textContent)
+   $('eCopy').textContent='Хеш скопирован'
+ }catch{
+   const range=document.createRange();range.selectNodeContents($('eDigest'))
+   const selection=getSelection();selection.removeAllRanges();selection.addRange(range)
+   $('eCopy').textContent='Скопируйте выделенный хеш'
+ }
+}
 function paint(){
  if(page!=='ember'||!state)return
  const g=state.game,r=flight,age=performance.now()-stamp
  const fresh=r&&age<1700,waiting=fresh&&r.phase==='boarding',ended=fresh&&r.phase==='ended'
+ $('eHash').disabled=!fresh||!r.hash
  const remaining=waiting?Math.max(0,r.start-r.now-age):0
  const mine=g?.kind==='crash'&&g.flightId===r?.id
  const test=g?!!g.test:practice,bank=test?state.testScore:state.score
@@ -195,6 +229,7 @@ function paint(){
  go.textContent=sending?'Подтверждение…':!fresh?'Подключение…':cash?'Забрать '+money(Math.floor(g.stake*r.x*1e4)/1e6)+' FC':g&&waiting?'Ставка принята':done||!waiting||!remaining?'Ждём следующий полёт':paused?'Ставки на паузе':+bank<=0&&!test?'Открыть кошелёк':'Поставить '+(amount()||0)+' FC'
  $('eNote').textContent=$('notice').textContent||(done?state.result:'')||(test?'Тестовые FC · без вывода':'Возможен мгновенный краш. Ручной вывод по времени получения запроса сервером.')
 }
+let visualMs=0,lastTick=0
 async function poll(id){
  if(id!==serial||page!=='ember')return
  if(!document.hidden)try{
@@ -205,6 +240,7 @@ async function poll(id){
   if(!r.id||!r.phase||performance.now()-started>1700)throw Error()
   if(r.phase==='ended'&&flight?.phase!=='ended')endAt=performance.now()
   if(flight&&flight.id!==r.id&&!r.history)r.history=[flight.x]
+  if(!flight||flight.id!==r.id){visualMs=Math.max(0,r.now-r.start);lastTick=0}
   flight=r;stamp=performance.now()
   if(r.history)$('ePast').replaceChildren(...r.history.map(x=>make('b','',format(x))))
   paint()
@@ -213,21 +249,32 @@ async function poll(id){
 }
 function tick(now){
  if(page!=='ember')return
- if(now-lastDraw>(reducedMotion?180:33)&&!document.hidden){
+ if(now-lastDraw>=(reducedMotion?180:15)&&!document.hidden&&!proof.open&&!sheet.open){
   lastDraw=now
-  const r=flight,elapsed=r&&now-stamp<1700?Math.max(0,(r.now-r.start+Math.min(700,now-stamp))/1000):0
+  // Keep camera time separate from server-only odds and cashout.
+  const r=flight,dt=Math.max(0,Math.min(65,now-lastTick))
+  lastTick=now
+  if(r&&r.phase==='flying'&&now-stamp<1700){
+    const goal=r.now-r.start+Math.max(0,now-stamp)
+    const diff=goal-visualMs
+    visualMs=diff>1800?goal:visualMs+Math.min(Math.max(0,diff),dt*(1+Math.max(0,diff-dt)/320))
+  }
+  const elapsed=visualMs/1000
   const t=elapsed<6?elapsed:6+3*(1-exp(-(elapsed-6)/3))
   draw(t+(elapsed>9 ? .13*sin((elapsed-9)*.55):0),now/1000,r?.phase==='ended')
-  if(now-lastPaint>120){lastPaint=now;paint()}
+ }
+ if(now-lastPaint>110&&(flight?.phase==='boarding'||now-stamp>=1700)){
+   lastPaint=now;paint()
  }
  frame=requestAnimationFrame(tick)
 }
 function show(name){
+ if(proof.open)proof.close()
  if(sheet.open)sheet.close()
  serial++;clearTimeout(timer);cancelAnimationFrame(frame)
  $('ember').hidden=name!=='ember'
  if(name!=='ember')return
- flight=null;$('notice').textContent='';$('ePast').replaceChildren()
+ resizeSky();visualMs=0;lastTick=0;flight=null;$('notice').textContent='';$('ePast').replaceChildren()
  paint();poll(serial);frame=requestAnimationFrame(tick)
 }
 function enter(){
