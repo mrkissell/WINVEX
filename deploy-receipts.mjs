@@ -1,5 +1,9 @@
 import {readFileSync} from 'node:fs'
-const {CLOUDFLARE_ACCOUNT_ID:account,CLOUDFLARE_API_TOKEN:token,FOXCOIN_KEY,WINVEX_SYNC_KEY}=process.env
+const {CLOUDFLARE_ACCOUNT_ID:account,CLOUDFLARE_API_TOKEN:token,FOXCOIN_KEY,WINVEX_SYNC_KEY,AUTO_KEY}=process.env
+import {createPrivateKey,createPublicKey} from 'node:crypto'
+import pub from './payout-public.js'
+const signing=createPrivateKey({key:Buffer.from(AUTO_KEY,'base64'),format:'der',type:'pkcs8'})
+if(!createPublicKey(signing).equals(createPublicKey({key:pub,format:'jwk'})))throw Error('Incorrect payout key')
 if(!account||!token||!FOXCOIN_KEY||!WINVEX_SYNC_KEY)throw Error('Missing deployment secret')
 const base='https://api.cloudflare.com/client/v4/accounts/'+account.trim()+'/workers/scripts/winvex-receipts'
 async function put(path,body,json=false){
@@ -15,7 +19,7 @@ const form=new FormData()
 const metadata={main_module:'worker.mjs',compatibility_date:'2025-04-01',
  bindings:Object.entries(secrets).map(([name,text])=>({name,type:'secret_text',text:text.trim()}))}
 form.set('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}))
-form.set('worker.mjs',new Blob([readFileSync('worker.mjs')],{type:'application/javascript+module'}),'worker.mjs')
+for(const file of ['worker.mjs','auto-payout.mjs','transfer.mjs'])form.set(file,new Blob([readFileSync(file)],{type:'application/javascript+module'}),file)
 return put('',form)
 }
 const list=await fetch(base.slice(0,base.lastIndexOf('/')),{headers:{Authorization:'Bearer '+token.trim()},redirect:'error'})
@@ -27,7 +31,7 @@ if(!scripts.some(s=>s.id==='winvex-receipts')){
 }
 console.log('stage configure secrets')
 const PROBE=crypto.randomUUID()
-await upload({FOXCOIN_KEY,WINVEX_SYNC_KEY,PROBE})
+await upload({FOXCOIN_KEY,WINVEX_SYNC_KEY,AUTO_KEY,PROBE})
 await put('/schedules',JSON.stringify([{cron:'* * * * *'}]),true)
 const info=await fetch(base.split('/scripts/')[0]+'/subdomain',{headers:{Authorization:'Bearer '+token.trim()}})
 const zone=(await info.json()).result?.subdomain

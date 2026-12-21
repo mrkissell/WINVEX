@@ -2,7 +2,7 @@ import {transfer} from './transfer.mjs'
 
 export async function available(token){
   const res=await fetch('https://foxcoin-185-200-243-220.sslip.io/api/service/info',{
-    headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000),redirect:'error'})
+    headers:{Authorization:'Bearer '+token,'User-Agent':'WINVEX/1.0 (+https://winvex.pages.dev)',Accept:'application/json'},signal:AbortSignal.timeout(10000),redirect:'manual'})
   if(!res.ok)throw Error('FoxCoin info HTTP '+res.status)
   const {status,data}=await res.json()
   if(status!=='ok'||data?.service_id!=='64a9c1b9030d'||data.owner_id!==8716738710||

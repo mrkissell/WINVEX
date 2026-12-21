@@ -1404,20 +1404,35 @@ test('Worker schedules two signed reconciliation cycles 30 seconds apart',async 
   const {generateKeyPairSync}=await import('node:crypto')
   const {privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'})
   const WINVEX_SYNC_KEY=privateKey.export({type:'pkcs8',format:'pem'})
-  const calls=[],batches=[]
+  const calls=[],batches=[],ops=[],sent=[]
   t.mock.method(globalThis,'setTimeout',(fn,ms)=>{calls.push(ms);fn()})
   t.mock.method(globalThis,'fetch',async(url,opts)=>{
     assert.equal(opts.redirect,'manual')
     if(url.endsWith('/info'))return Response.json({status:'ok',data:{service_id:'64a9c1b9030d',owner_id:8716738710,balance:10,in_hold:0}})
     if(url.includes('/history?'))return Response.json({status:'ok',data:[]})
+    if(url.endsWith('/transfer')){
+      sent.push(JSON.parse(opts.body))
+      return Response.json({status:'ok',data:{user_id:42,sum:3,unique_id:'mock-tx'}})
+    }
     assert.equal(url,'https://winvex.pages.dev/reconcile')
     assert.ok(opts.headers['X-Receipt-Signature'])
     const body=JSON.parse(opts.body)
     assert.equal(body.source,'worker')
+    if(body.purpose==='withdrawal'){
+      assert.equal(opts.headers['X-Winvex-Sync'],'payout')
+      ops.push(body.op)
+      if(body.op==='autoList')return Response.json({jobs:[{id:'fixture',auto:true,status:'queued',at:Date.now(),uid:42,amount:3}]})
+      if(body.op==='autoClaim')return Response.json({ok:ops.filter(op=>op==='autoClaim').length===1,attempt:1})
+      assert.equal(body.tx,'mock-tx')
+      return Response.json({ok:true})
+    }
     batches.push(body.purpose)
     return Response.json({saved:true,credited:0})
   })
-  await worker.scheduled({},{WINVEX_SYNC_KEY,FOXCOIN_KEY:'fixture'})
+  await worker.scheduled({},{WINVEX_SYNC_KEY,AUTO_KEY:WINVEX_SYNC_KEY,FOXCOIN_KEY:'fixture'})
+  assert.deepEqual(sent,[{user_id:42,sum:3,idempotency_key:'winvex-fixture'}])
+  assert.equal(ops.filter(op=>op==='paid').length,1)
+  assert.equal(ops.filter(op=>op==='autoList').length,2)
   assert.deepEqual(calls,[30000])
   assert.deepEqual(batches.sort(),['deposits','deposits','treasury','treasury','workerReport','workerReport'])
 })
