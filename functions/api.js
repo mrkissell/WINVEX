@@ -18,7 +18,7 @@ async function key(secret,usage){
 }
 // Only signed Telegram launch data identifies the caller. Never accept a client role.
 const staffActions=new Set(['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','fundReserve'])
-const playerActions=new Set(['view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
+const playerActions=new Set(['number','view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
 const identityFields=['uid','user','user_id','userId','telegramId','telegram_id','admin','isAdmin','role','roles','owner','isOwner','demo','initDataUnsafe']
 export async function identify(auth,token){
   if(typeof auth!=='string'||!auth||typeof token!=='string'||!token.trim())return
@@ -78,11 +78,12 @@ export async function onRequestPost({request,env}){
     if(!uid)return reply({},403)
     const admin=isAdmin(uid),adminAction=staffActions.has(c.action)
     if(adminAction&&!admin)return reply({},403)
-    if(['ladder','mineOffer',...instantKinds].includes(c.action))
+    if(c.action!=='number'&&['ladder','mineOffer',...instantKinds].includes(c.action))
       return reply({error:'Игра удалена из каталога. Ставка не списана.'})
     if(!adminAction&&!playerActions.has(c.action))return reply({},403)
     if((!admin&&c.test)||(['grantTest','scenario'].includes(c.action)&&!isAdmin(c.target)))
       return reply({error:'Тестовый режим доступен только администраторам.'},403)
+    if(c.action==='number'&&(c.gameVersion!=='lake1'||typeof c.test!=='boolean'))return reply({error:'Обновите условия игры.'})
     const track=fn=>logged(db,uid,c,fn)
     if(c.action==='analytics')return reply(await report(db,c.days))
     if(c.action==='historyPage'){
@@ -202,6 +203,8 @@ export async function onRequestPost({request,env}){
         if(shared.id!==c.flightId||shared.rev!==terms.crash||Date.now()>=shared.start||s.lastFlight===shared.id)
           return reply({error:'Приём закрыт. Дождитесь следующего полёта.'})
       }
+      if(c.action==='number'&&(s.game||s.practice?.game||c.version!==s.version||typeof s.score!=='number'&&!c.test))
+        return reply({error:'Обновите баланс и завершите активный раунд.'})
       const problem=await beforePlay(s,c,now,event)
       if(problem)return reply({error:problem})
       // Amber quotes the entire board. Keep the pause and revision guards above.

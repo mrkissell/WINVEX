@@ -47,7 +47,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   for(const action of ['crash','mineOffer','ladder',...instantKinds]){
     for(const test of [true,false]){
       const denied=await (await send(action,0,2,{test,commit:view.commit,client:'test-client-123'})).json()
-      assert.match(denied.error,action==='crash'?(test?/администраторам/:/Обновите условия/):/удалена/)
+      assert.match(denied.error,['crash','number'].includes(action)?(test?/администраторам/:/Обновите условия/):/удалена/)
     }
   }
   assert.equal(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data,before)
@@ -132,6 +132,22 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
     assert.equal(await verify(log.bet,log.events.at(-1).detail),true)
     assert.equal((await (await send('cash',large.version)).json()).score,large.score)
   }
+  await t.test('number verifies choice, balance, receipt and replay',async()=>{
+    db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.score',12000000) WHERE uid=42")
+    const live=await (await send('view')).json()
+    await riskPanel(env.DB,{action:'setRisk',revision:2,reserve:'10',crash:rule,mines:rule,quick:rule})
+    const bet={gameVersion:'lake1',stake:'1',test:false,side:'high',chance:50,commit:live.commit,client:'test-client-123',limitRevision:3}
+    const spin=async()=> (await send('number',live.version,2,bet)).json()
+    const response=await spin()
+    assert.equal(response.error,undefined)
+    const r=response.lastRound
+    assert.equal(r.kind,'number')
+    assert.equal(r.payout,r.value>=500000?1200000:0)
+    assert.equal(response.score,formatFC(11000000+r.payout))
+    assert.ok((await spin()).error)
+    const log=await dashboard(env.DB,{action:'audit',bet:r.id})
+    assert.equal(await verify(log.bet,log.events.at(-1).detail),true)
+  })
 })
 import {formatFC,parseMineStake} from './amounts.js'
 test('oversized Mines balance stays exact through cashout and cancelled withdrawal',()=>{

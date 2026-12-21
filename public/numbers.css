@@ -1,0 +1,47 @@
+#enterNumbers{cursor:pointer;background:linear-gradient(transparent 43%,#021229 96%),url(numbers.png) center top/cover;font-size:clamp(15px,4.6cqw,25px)}
+#enterNumbers:before{content:'↓  ↑';position:absolute;top:36%;left:0;right:0;color:#ffcc76;font:700 10cqw Georgia;text-shadow:0 2px 6px #001122}
+main[data-page=numbers] :is(header,#notice),main[data-page=numbers]+nav#dock{display:none!important}
+body:has(#numbers:not([hidden])) main[data-page=numbers]{height:var(--screen);padding:0}
+#numbers{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:max(var(--screen),calc(600px + var(--head) + var(--bottom)));padding:calc(6px + var(--head)) max(4%,var(--edge)) calc(8px + var(--bottom));color:#fff6e6;background:linear-gradient(transparent 29%,#03152a47 54%,#01122599),url(numbers.png) top center/100% 100%;text-shadow:0 2px 5px #001226;font:500 clamp(14px,4cqw,19px)/1.3 'Segoe UI',sans-serif}
+#numbers:before{content:'';position:absolute;inset:31% 0 0;z-index:-1;background:repeating-linear-gradient(176deg,transparent 0 9px,#f9da9026 10px,transparent 12px 21px);mask-image:linear-gradient(90deg,transparent,#0004 25%,transparent 50%,#000 77%,transparent);animation:nRipple 5s ease-in-out infinite alternate;pointer-events:none}
+@keyframes nRipple{to{background-position:10px 22px;opacity:.22}}
+@media(prefers-reduced-motion:reduce){#numbers:before{animation:none}}
+#numbers button{padding:0;margin:0;color:inherit;background:none;min-width:0;font:inherit;touch-action:manipulation}
+#numbers .nHead,#numbers .nGlass :is(label,small,div),#nRecent,#nDigits,.nSides{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#numbers .nHead{font:bold clamp(18px,5.8cqw,30px) Georgia}
+#numbers .nHead button{width:40px;height:42px;font-size:25px}
+#nRecent{min-height:32px;justify-content:center}
+#nRecent span,#numbers .nGlass,#numbers .nSides button{border:1px solid #bcddff62;background:#051e36a6;border-radius:16px;backdrop-filter:blur(5px);box-shadow:inset 0 1px #ffffff15}
+#nRecent span{font-size:.85em;padding:5px 2%;border-radius:9px;color:#addcff}
+#nRecent .nGold,#nCut{color:#ffc364}
+#nScene{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;padding:8px 2% clamp(12px,4vh,50px)}
+#nLabel{margin-bottom:9px;overflow-wrap:anywhere}
+#nDigits{gap:1.5%}
+#nDigits b{flex:1;position:relative;font:bold clamp(28px,10cqw,58px)/1.5 Georgia;background:linear-gradient(#123046,#04101d 49%,#000 50%,#0d263c 51%,#030d1a);box-shadow:0 5px 7px #001020bd,inset 0 1px 2px #ffdb91;border:1px solid #dfa85e;border-radius:10px}
+#nDigits b:after{content:'';position:absolute;inset:49% 0 auto;height:1px;background:#0008}
+#nControls{display:grid;gap:8px;min-width:0;margin:0;padding:0;border:0}
+#numbers .nGlass{padding:9px 12px}
+#numbers #nRange{display:block;appearance:none;width:100%;height:30px;background:linear-gradient(to right,#8bd4ff var(--cut),#ffbf53 var(--cut)) center/100% 6px no-repeat;padding:0;margin:0;border:0;touch-action:pan-y}
+#nRange::-webkit-slider-thumb{appearance:none;background:#fff3d7;width:22px;height:22px;border-radius:50%;box-shadow:0 2px 6px #0008}
+#numbers .nSides button{flex:1;padding:10px 1px;font-weight:700;font-size:1.12em}
+#numbers .nSides button[aria-pressed=true]{background:#914e127d;border-color:#ffd06d;box-shadow:inset 0 0 14px #ffc36144}
+#numbers .nSides span{display:block;font-size:.75em;font-weight:400;margin-top:3px}
+#numbers .nGlass label{margin:0;font:inherit;color:inherit}
+#numbers .nGlass div+label{margin:8px 0}
+#numbers #nBank{font-size:.88em;opacity:1}
+#numbers .nInput{border:1px solid #96ccf580;border-radius:11px;padding:4px}
+#numbers #nBet{width:0;flex:1;min-width:0;font-size:18px;padding:7px;background:transparent;border:0;color:white}
+#numbers .nInput button{background:#345674b5;border-radius:9px;padding:0 10px;height:40px}
+#numbers #nGo{background:linear-gradient(#ffda82,#ffa734);color:#081a30;min-height:49px;font-size:1.15em;font-weight:750;border-radius:14px}
+#nHint{text-align:center;font-size:.88em;min-height:1.3em}
+@media(max-height:690px){#numbers .nGlass{padding:5px 9px}#nControls{gap:5px}#nScene{padding-bottom:10px}}
+html body.inNumbers nav#dock,body.inNumbers main header,body.inNumbers main #notice{display:none!important}
+html body.inNumbers main[data-page]{height:var(--screen)!important;padding:0!important}
+#numbers .nSides button{display:block;line-height:1.45}
+#numbers .nSides span{white-space:nowrap}
+#numbers #nBank{background:transparent;border:0;box-shadow:none}
+@media(max-height:620px){
+ #numbers{min-height:max(var(--screen),calc(530px + var(--head) + var(--bottom)))}
+ #numbers .nSides button{padding-block:5px}
+ #numbers #nGo{min-height:42px}
+}
