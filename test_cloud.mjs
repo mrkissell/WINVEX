@@ -1358,3 +1358,25 @@ test('Telegram identity and staff permissions are enforced before storage',async
   await denied({action:'unknown',auth})
   await denied({action:'unknown',auth:signed(owner)})
 })
+test('Cloud sync accepts deposits once, blocks withdrawals and only marks complete batches',{skip:!process.env.SIGN_TEST},async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+  db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(42,JSON.stringify({score:0,total:0,receipts:[],joined:1}))
+  const env={DB:{prepare(sql){
+    const stmt=db.prepare(sql)
+    return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}},run:()=>stmt.run()}
+  }}}
+  const send=async payload=>{
+    const body=JSON.stringify({at:Date.now(),...payload})
+    const signature=sign('sha256',Buffer.from(body),{key:readFileSync('../winvex-actions.pem'),dsaEncoding:'ieee-p1363'}).toString('base64')
+    return reconcile({env,request:new Request('https://example.org/reconcile',{method:'POST',headers:{'X-Winvex-Sync':'actions','X-Receipt-Signature':signature},body})})
+  }
+  assert.equal((await send({purpose:'withdrawal'})).status,403)
+  const batch={purpose:'deposits',records:[{user_id:42,service_id:'64a9c1b9030d',unique_id:'synthetic',side:'to_service',sum:10,created_at:new Date().toISOString()}]}
+  assert.equal((await (await send(batch)).json()).credited,1)
+  assert.equal(db.prepare('SELECT count(*) n FROM winvex_sync').get().n,0)
+  assert.equal((await (await send({...batch,complete:true})).json()).credited,0)
+  assert.equal(db.prepare('SELECT id FROM winvex_sync').get().id,2)
+  assert.equal(JSON.parse(db.prepare('SELECT data FROM winvex_v2').get().data).score,10000000)
+})

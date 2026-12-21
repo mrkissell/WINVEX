@@ -148,10 +148,11 @@ export async function onRequestPost({request,env}){
       const init={username,joined:Math.floor(Date.now()/1000)*1000,version:0,score:0,total:0,receipts:[],game:null,result:'',checked:0,ok:false}
       await q('INSERT OR IGNORE INTO winvex_v2 VALUES(?,?)',uid,JSON.stringify(init)).run()
     }
-    let relay=false
-    if(['view','sync'].includes(c.action)&&(!row||(!JSON.parse(row.data).game&&!JSON.parse(row.data).practice?.game)))try{
-      const heartbeat=await db.prepare('SELECT stamp FROM winvex_sync WHERE id=1').first()
-      relay=!!heartbeat&&Math.abs(Date.now()-heartbeat.stamp)<65000
+    let relay=false,cloudSync=0
+    try{
+      const beat=await db.prepare('SELECT max(CASE WHEN id=1 THEN stamp END) localAt,max(CASE WHEN id=2 THEN stamp END) cloudAt FROM winvex_sync WHERE id IN (1,2)').first()
+      relay=!!beat?.localAt&&Math.abs(Date.now()-beat.localAt)<65000
+      if(beat?.cloudAt&&Math.abs(Date.now()-beat.cloudAt)<15*60000)cloudSync=beat.cloudAt
     }catch(e){if(!String(e).includes('no such table'))throw e}
     for(let retry=0;retry<4;retry++){
       if(!row)row=await userRow()
@@ -212,7 +213,7 @@ export async function onRequestPost({request,env}){
       if(event.error)return reply({error:event.error,limits})
       const manual=c.action==='sync'
       const interval=s.issue==='limit'?60000:manual?5000:s.ok?15000:60000
-      if(!event.round&&!relay&&token&&(manual||c.action==='view')&&!game&&Date.now()-s.checked>=interval){
+      if(!event.round&&!relay&&(!cloudSync||manual)&&token&&(manual||c.action==='view')&&!game&&Date.now()-s.checked>=interval){
         const copy=structuredClone(s)
         try{await sync(uid,copy,token);s=copy;s.ok=true;s.issue=null}
         catch(e){s.ok=false;s.issue=['auth','limit','network'].includes(e.message)?e.message:'format'}
@@ -234,7 +235,7 @@ export async function onRequestPost({request,env}){
       const hideResult=!admin&&s.lastRound?.test
       return reply({commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,firstChance:row.firstChance,luckRevision:row.luckRevision,firstQuote:row.firstChance==null?null:rates.mines/row.firstChance,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:formatFC(s.practice?.score||0)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:formatFC(s.score),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
-        syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,enabled:relay||Boolean(token&&s.ok),demo:false})
+        syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,cloudSync,enabled:relay||!!cloudSync||Boolean(token&&s.ok),demo:false})
     }
     return reply({},409)
   }catch{return reply({},400)}

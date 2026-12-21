@@ -2,13 +2,15 @@ import {relay} from './relay.mjs'
 import {readFileSync} from 'node:fs'
 import {sign,createHash} from 'node:crypto'
 import {refunded} from './receipts.js'
-const key=readFileSync('winvex-sync.pem')
-const token=readFileSync('.env','utf8').split(/\r?\n/).find(x=>x.startsWith('FOXCOIN_KEY='))?.slice(12).trim()
+const cloud=process.env.GITHUB_ACTIONS==='true'
+const key=cloud?process.env.WINVEX_SYNC_KEY:readFileSync('winvex-sync.pem')
+if(!key)throw Error('Missing sync signing key')
+const token=cloud?process.env.FOXCOIN_KEY?.trim():readFileSync('.env','utf8').split(/\r?\n/).find(x=>x.startsWith('FOXCOIN_KEY='))?.slice(12).trim()
 if(!token)throw Error('FOXCOIN_KEY missing')
 async function publish(body){
     const signature=sign('sha256',Buffer.from(body),{key,dsaEncoding:'ieee-p1363'}).toString('base64')
     const result=await relay({signal:AbortSignal.timeout(12000),
-      headers:{'Content-Type':'application/json','X-Receipt-Signature':signature},body})
+      headers:{...(cloud?{'X-Winvex-Sync':'actions'}:{}),'Content-Type':'application/json','X-Receipt-Signature':signature},body})
     if(!result.ok)throw Error('WINVEX HTTP '+result.status)
     return result
 }
@@ -44,9 +46,11 @@ async function run(){
     offset=data.next_offset
   }
   for(let i=0;i<Math.max(1,records.length);i+=40){
-    const body=JSON.stringify({at:Date.now(),records:records.slice(i,i+40)})
+    const body=JSON.stringify({purpose:'deposits',complete:i+40>=records.length,at:Date.now(),records:records.slice(i,i+40)})
     const result=await publish(body)
     const {credited,registered}=await result.json()
+    if(!Number.isInteger(credited)||!Number.isInteger(registered))throw Error('Missing sync confirmation')
+    if(cloud){if(i+40>=records.length)console.log('Deposit sync confirmed');continue}
     console.log(new Date().toISOString(), 'eligible',records.length,'registered',registered,'credited',credited)
   }
 }
@@ -54,7 +58,8 @@ do{
   const tasks=process.argv.includes('--treasury-only')?[syncTreasury]:[run,syncTreasury]
   await Promise.all(tasks.map(async task=>{
     try{await task()}catch(e){
-      console.error(new Date().toISOString(),task.name,e.message,e.cause?.code||'')
+      if(cloud)console.error(task.name,/^(FoxCoin( info)? HTTP|WINVEX HTTP) [0-9]{3}$/.test(e.message)?e.message:'Sync failed',e.cause?.code||'')
+      else console.error(new Date().toISOString(),task.name,e.message,e.cause?.code||'')
       if(process.argv.includes('--once'))process.exitCode=1
     }
   }))

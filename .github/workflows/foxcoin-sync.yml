@@ -1,0 +1,29 @@
+name: FoxCoin deposit sync
+on:
+  schedule:
+    - cron: '3-59/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: winvex-foxcoin-sync
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: github.repository == 'mrkissell/WINVEX' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Reconcile deposits and treasury
+        env:
+          FOXCOIN_KEY: ${{ secrets.WINVEX_FOXCOIN_KEY }}
+          WINVEX_SYNC_KEY: ${{ secrets.WINVEX_SYNC_KEY }}
+        run: |
+          for delay in 0 10 30; do
+            sleep "$delay"
+            if node sync.mjs --once; then exit 0; fi
+          done
+          exit 1
