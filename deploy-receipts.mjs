@@ -2,12 +2,22 @@ import {readFileSync} from 'node:fs'
 const {CLOUDFLARE_ACCOUNT_ID:account,CLOUDFLARE_API_TOKEN:token,FOXCOIN_KEY,WINVEX_SYNC_KEY}=process.env
 if(!account||!token||!FOXCOIN_KEY||!WINVEX_SYNC_KEY)throw Error('Missing deployment secret')
 const base='https://api.cloudflare.com/client/v4/accounts/'+account.trim()+'/workers/scripts/winvex-receipts'
+async function checkAccess(){
+ const headers={Authorization:'Bearer '+token.trim()}
+ const verified=await fetch('https://api.cloudflare.com/client/v4/user/tokens/verify',{headers,redirect:'error'})
+ const info=await verified.json()
+ console.log('Token active:',info.result?.status==='active','Account ID format:',/^[a-f0-9]{32}$/i.test(account.trim()))
+ for(const service of ['pages/projects','workers/scripts']){
+   const res=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account.trim()+'/'+service,{headers,redirect:'error'})
+   console.log(service,'status',res.status)
+ }
+}
 async function put(path,body,json=false){
  const headers={Authorization:'Bearer '+token.trim()}
  if(json)headers['Content-Type']='application/json'
  const response=await fetch(base+path,{method:'PUT',headers,body,redirect:'error'})
  const result=await response.json()
- if(!result.success)throw Error('Cloudflare '+response.status+' '+result.errors.map(e=>e.code).join(','))
+ if(!result.success){await checkAccess();throw Error('Cloudflare '+response.status+' '+result.errors.map(e=>e.code).join(','))}
  console.log(path?'Schedule configured':'Worker uploaded')
 }
 const form=new FormData()
