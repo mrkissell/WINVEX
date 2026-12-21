@@ -32,10 +32,13 @@ await put('/schedules',JSON.stringify([{cron:'* * * * *'}]),true)
 const info=await fetch(base.split('/scripts/')[0]+'/subdomain',{headers:{Authorization:'Bearer '+token.trim()}})
 const zone=(await info.json()).result?.subdomain
 if(/^[a-z0-9-]+$/.test(zone||'')){
- await new Promise(resolve=>setTimeout(resolve,8000))
+ for(const ms of [15000,20000,30000]){
+ await new Promise(resolve=>setTimeout(resolve,ms))
  const res=await fetch('https://winvex-receipts.'+zone+'.workers.dev/',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+PROBE}})
  const answer=await res.text()
  console.log('stage probe',res.status,/^[a-zA-Z0-9 .:]{1,45}$/.test(answer.trim())?answer.trim():answer.match(/\b1\d{3}\b/)?.[0]||'unavailable')
+ if(res.ok)break
+ }
  const schedules=await fetch(base+'/schedules',{headers:{Authorization:'Bearer '+token.trim()}})
  console.log('stage cron',schedules.status,JSON.stringify(await schedules.json()).includes('* * * * *'))
 }else console.log('stage subdomain',info.status)
