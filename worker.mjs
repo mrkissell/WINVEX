@@ -6,7 +6,7 @@ async function cycle(env){
  async function publish(data){
    const body=JSON.stringify({...data,source:'worker',at:Date.now()})
    const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode(body))
-   const response=await fetch('https://winvex.pages.dev/reconcile',{method:'POST',redirect:'error',body,
+   const response=await fetch('https://winvex.pages.dev/reconcile',{method:'POST',redirect:'manual',body,
      headers:{'Content-Type':'application/json','X-Winvex-Sync':'actions','X-Receipt-Signature':btoa(String.fromCharCode(...new Uint8Array(sig)))},
      signal:AbortSignal.timeout(8500)})
    if(!response.ok)throw Error('Reconciliation HTTP '+response.status)
@@ -14,7 +14,7 @@ async function cycle(env){
  }
  async function fox(path){
    const response=await fetch('https://foxcoin-185-200-243-220.sslip.io/api/service/'+path,{
-     headers:{Authorization:'Bearer '+env.FOXCOIN_KEY},redirect:'error',signal:AbortSignal.timeout(9500)})
+     headers:{Authorization:'Bearer '+env.FOXCOIN_KEY},redirect:'manual',signal:AbortSignal.timeout(9500)})
    if(!response.ok)throw Error('FoxCoin HTTP '+response.status)
    const data=await response.json()
    if(data.status!=='ok')throw Error('Unexpected response')
