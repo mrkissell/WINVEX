@@ -4,6 +4,10 @@ if(!account||!token||!FOXCOIN_KEY||!WINVEX_SYNC_KEY)throw Error('Missing deploym
 const base='https://api.cloudflare.com/client/v4/accounts/'+account.trim()+'/workers/scripts/winvex-receipts'
 async function checkAccess(){
  const headers={Authorization:'Bearer '+token.trim()}
+ const known=[['3f1e','WINVEX Pages Deploy'],['f4be','w1nvex build token'],['cf5e','winvex build token']]
+ console.log('Dashboard match:',known.find(([suffix])=>token.trim().endsWith(suffix))?.[1]||'none')
+ const project=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account.trim()+'/pages/projects/winvex',{headers,redirect:'error'})
+ console.log('WINVEX Pages project:',project.status)
  const verified=await fetch('https://api.cloudflare.com/client/v4/user/tokens/verify',{headers,redirect:'error'})
  const info=await verified.json()
  console.log('Token active:',info.result?.status==='active','Account ID format:',/^[a-f0-9]{32}$/i.test(account.trim()))
