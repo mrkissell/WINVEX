@@ -14,7 +14,12 @@ async function cycle(env){
  }
  async function fox(path){
    const response=await fetch('https://foxcoin-185-200-243-220.sslip.io/api/service/'+path,{
-     headers:{Authorization:'Bearer '+env.FOXCOIN_KEY},redirect:'manual',signal:AbortSignal.timeout(9500)})
+     headers:{Authorization:'Bearer '+env.FOXCOIN_KEY.trim(),'User-Agent':'WINVEX/1.0 (+https://winvex.pages.dev)',Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(9500)})
+   if(response.status===403){
+     const body=await response.text()
+     const code=body.match(/error code: (1\d{3})/i)?.[1]
+     throw Error('FoxCoin HTTP 403 '+(code|| (response.headers.get('content-type')?.includes('json')?'JSON':'other')))
+   }
    if(!response.ok)throw Error('FoxCoin HTTP '+response.status)
    const data=await response.json()
    if(data.status!=='ok')throw Error('Unexpected response')
@@ -44,7 +49,7 @@ async function cycle(env){
    if(!result.saved)throw Error('Not saved')
  }
  const results=await Promise.allSettled([history(),treasury()])
- const status=r=>r.status==='fulfilled'?'ok':/^(FoxCoin HTTP \d+|Reconciliation HTTP \d+|Unexpected service|Not saved|Unexpected response)$/.test(r.reason.message)?r.reason.message:'failed '+r.reason.name
+ const status=r=>r.status==='fulfilled'?'ok':/^(FoxCoin HTTP [0-9]+( [a-zA-Z0-9]+)?|Reconciliation HTTP \d+|Unexpected service|Not saved|Unexpected response)$/.test(r.reason.message)?r.reason.message:'failed '+r.reason.name
  await publish({purpose:'workerReport',cash:status(results[1]),history:status(results[0])})
  for(const result of results)if(result.status==='rejected')throw result.reason
 }
@@ -52,7 +57,7 @@ export default {
  async fetch(request,env){
    if(!env.PROBE||request.method!=='POST'||request.headers.get('Authorization')!=='Bearer '+env.PROBE)return new Response(null,{status:404})
    try{await cycle(env);return new Response('ok')}
-   catch(e){return new Response(/^(FoxCoin HTTP \d+|Reconciliation HTTP \d+|Unexpected service|Not saved|Unexpected response)$/.test(e.message)?e.message:e.name+' '+String(e.stack).match(/worker.mjs:\d+/)?.[0])}
+   catch(e){return new Response(/^(FoxCoin HTTP [0-9]+( [a-zA-Z0-9]+)?|Reconciliation HTTP \d+|Unexpected service|Not saved|Unexpected response)$/.test(e.message)?e.message:e.name+' '+String(e.stack).match(/worker.mjs:\d+/)?.[0])}
  },
  async scheduled(event,env){
    const results=await Promise.allSettled([cycle(env),delay(30000).then(()=>cycle(env))])

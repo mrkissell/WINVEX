@@ -1391,6 +1391,7 @@ test('Worker schedules two signed reconciliation cycles 30 seconds apart',async 
   const calls=[],batches=[]
   t.mock.method(globalThis,'setTimeout',(fn,ms)=>{calls.push(ms);fn()})
   t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    assert.equal(opts.redirect,'manual')
     if(url.endsWith('/info'))return Response.json({status:'ok',data:{service_id:'64a9c1b9030d',owner_id:8716738710,balance:10,in_hold:0}})
     if(url.includes('/history?'))return Response.json({status:'ok',data:[]})
     assert.equal(url,'https://winvex.pages.dev/reconcile')
