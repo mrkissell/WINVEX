@@ -10,10 +10,21 @@ async function put(path,body,json=false){
  if(!result.success){console.log('Cloudflare reason', JSON.stringify(result.errors).replace(/[A-Za-z0-9_-]{20,}/g,'[redacted]').slice(0,300));throw Error('Cloudflare '+response.status+' '+result.errors.map(e=>e.code).join(','))}
  console.log(path?'Schedule configured':'Worker uploaded')
 }
+function upload(secrets){
 const form=new FormData()
 const metadata={main_module:'worker.mjs',compatibility_date:'2025-04-01',
- bindings:Object.entries({FOXCOIN_KEY,WINVEX_SYNC_KEY}).map(([name,text])=>({name,type:'secret_text',text:text.trim()}))}
+ bindings:Object.entries(secrets).map(([name,text])=>({name,type:'secret_text',text:text.trim()}))}
 form.set('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}))
 form.set('worker.mjs',new Blob([readFileSync('worker.mjs')],{type:'application/javascript+module'}),'worker.mjs')
-await put('',form)
+return put('',form)
+}
+const list=await fetch(base.slice(0,base.lastIndexOf('/')),{headers:{Authorization:'Bearer '+token.trim()},redirect:'error'})
+const scripts=(await list.json()).result
+if(!list.ok||!Array.isArray(scripts))throw Error('List scripts HTTP '+list.status)
+if(!scripts.some(s=>s.id==='winvex-receipts')){
+ console.log('stage create without secrets')
+ await upload({})
+}
+console.log('stage configure secrets')
+await upload({FOXCOIN_KEY,WINVEX_SYNC_KEY})
 await put('/schedules',JSON.stringify([{cron:'* * * * *'}]),true)

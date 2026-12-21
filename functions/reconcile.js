@@ -18,6 +18,10 @@ export async function onRequestPost({request,env,waitUntil}){
     const payload=JSON.parse(raw)
     const {at,records}=payload
     if(!Number.isSafeInteger(at)||Math.abs(Date.now()-at)>90000)return reject()
+    if(!cloud&&payload.purpose==='workerStatus'){
+      const row=await db.prepare('SELECT stamp FROM winvex_sync WHERE id=3').first()
+      return Response.json({stamp:row?.stamp??null},{headers:{'Cache-Control':'no-store'}})
+    }
     if(cloud&&payload.purpose!=='treasury'&&payload.purpose!=='deposits')return reject()
     if(payload.purpose==='treasury'){
       const saved=await writeTreasury(db,payload)
