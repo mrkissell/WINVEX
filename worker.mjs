@@ -40,9 +40,12 @@ async function cycle(env){
  async function treasury(){
    const {data}=await fox('info')
    if(data?.service_id!==service||data.owner_id!==8716738710)throw Error('Unexpected service')
-   await publish({purpose:'treasury',service,balance:data.balance,hold:data.in_hold})
+   const result=await publish({purpose:'treasury',service,balance:data.balance,hold:data.in_hold})
+   if(!result.saved)throw Error('Not saved')
  }
  const results=await Promise.allSettled([history(),treasury()])
+ const status=r=>r.status==='fulfilled'?'ok':/^(FoxCoin HTTP \d+|Reconciliation HTTP \d+|Unexpected service|Not saved|Unexpected response)$/.test(r.reason.message)?r.reason.message:'failed '+r.reason.name
+ await publish({purpose:'workerReport',cash:status(results[1]),history:status(results[0])})
  for(const result of results)if(result.status==='rejected')throw result.reason
 }
 export default {

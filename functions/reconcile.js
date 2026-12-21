@@ -20,7 +20,15 @@ export async function onRequestPost({request,env,waitUntil}){
     if(!Number.isSafeInteger(at)||Math.abs(Date.now()-at)>90000)return reject()
     if(!cloud&&payload.purpose==='workerStatus'){
       const row=await db.prepare('SELECT stamp FROM winvex_sync WHERE id=3').first()
-      return Response.json({stamp:row?.stamp??null},{headers:{'Cache-Control':'no-store'}})
+      const cash=await db.prepare('SELECT stamp FROM winvex_treasury WHERE id=1').first()
+      const report=await db.prepare("SELECT name FROM sqlite_master WHERE name='worker_report'").first()
+      return Response.json({stamp:row?.stamp??null,cash:cash?.stamp,report:report?await db.prepare('SELECT * FROM worker_report WHERE id=1').first():null},{headers:{'Cache-Control':'no-store'}})
+    }
+    if(cloud&&payload.purpose==='workerReport'){
+      if(![payload.cash,payload.history].every(x=>typeof x==='string'&&/^[a-zA-Z0-9 ]{1,40}$/.test(x)))return reject()
+      await db.prepare('CREATE TABLE IF NOT EXISTS worker_report(id INTEGER PRIMARY KEY,stamp INTEGER,cash TEXT,history TEXT)').run()
+      await db.prepare('INSERT OR REPLACE INTO worker_report VALUES(1,?,?,?)').bind(at,payload.cash,payload.history).run()
+      return Response.json({ok:true})
     }
     if(cloud&&payload.purpose!=='treasury'&&payload.purpose!=='deposits')return reject()
     if(payload.purpose==='treasury'){
