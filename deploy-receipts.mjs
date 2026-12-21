@@ -1,0 +1,19 @@
+import {readFileSync} from 'node:fs'
+const {CLOUDFLARE_ACCOUNT_ID:account,CLOUDFLARE_API_TOKEN:token,FOXCOIN_KEY,WINVEX_SYNC_KEY}=process.env
+if(!account||!token||!FOXCOIN_KEY||!WINVEX_SYNC_KEY)throw Error('Missing deployment secret')
+const base='https://api.cloudflare.com/client/v4/accounts/'+account.trim()+'/workers/scripts/winvex-receipts'
+async function put(path,body,json=false){
+ const headers={Authorization:'Bearer '+token.trim()}
+ if(json)headers['Content-Type']='application/json'
+ const response=await fetch(base+path,{method:'PUT',headers,body,redirect:'error'})
+ const result=await response.json()
+ if(!result.success)throw Error('Cloudflare '+response.status+' '+result.errors.map(e=>e.code).join(','))
+ console.log(path?'Schedule configured':'Worker uploaded')
+}
+const form=new FormData()
+const metadata={main_module:'worker.mjs',compatibility_date:'2025-04-01',
+ bindings:Object.entries({FOXCOIN_KEY,WINVEX_SYNC_KEY}).map(([name,text])=>({name,type:'secret_text',text:text.trim()}))}
+form.set('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}))
+form.set('worker.mjs',new Blob([readFileSync('worker.mjs')],{type:'application/javascript+module'}),'worker.mjs')
+await put('',form)
+await put('/schedules',JSON.stringify([{cron:'* * * * *'}]),true)

@@ -1,0 +1,20 @@
+name: Deploy receipt Worker
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.repository == 'mrkissell/WINVEX' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Deploy scheduled Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          FOXCOIN_KEY: ${{ secrets.WINVEX_FOXCOIN_KEY }}
+          WINVEX_SYNC_KEY: ${{ secrets.WINVEX_SYNC_KEY }}
+        run: node deploy-receipts.mjs
