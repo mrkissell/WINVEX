@@ -1064,6 +1064,7 @@ function draw(){
   }
   $('help').textContent=state.demo?'В деморежиме платежи отключены.':
     state.relay?'Резервная сверка активна. После оплаты подождите до 30 секунд.':
+    state.workerSync?'Сверка каждые 30 секунд · последняя в '+new Date(state.workerSync).toLocaleTimeString('ru')+'. Не повторяйте перевод.':
     state.cloudSync?'Облачная сверка · '+new Date(state.cloudSync).toLocaleTimeString('ru')+'. Запуск каждые 5 минут, возможны задержки. Не повторяйте перевод.':state.enabled?'После оплаты вернитесь сюда и обновите баланс.':
     'Зачисление пока не подтверждается. Не переводите FC до восстановления сверки. '+(reason[state.syncIssue]||'')
   $('history').textContent=state.payments.length?'':'Пока нет операций'

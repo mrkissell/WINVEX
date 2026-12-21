@@ -42,7 +42,7 @@ export async function onRequestPost({request,env,waitUntil}){
     }
     await db.prepare('CREATE TABLE IF NOT EXISTS winvex_sync(id INTEGER PRIMARY KEY,stamp INTEGER)').run()
     if(!cloud||payload.complete===true){
-      await db.prepare('INSERT INTO winvex_sync(id,stamp) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET stamp=excluded.stamp WHERE excluded.stamp>winvex_sync.stamp').bind(cloud?2:1,at).run()
+      await db.prepare('INSERT INTO winvex_sync(id,stamp) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET stamp=excluded.stamp WHERE excluded.stamp>winvex_sync.stamp').bind(cloud?(payload.source==='worker'?3:2):1,at).run()
     }
     return Response.json({credited,registered})
   }catch{return new Response(null,{status:400})}
