@@ -35,5 +35,7 @@ if(/^[a-z0-9-]+$/.test(zone||'')){
  await new Promise(resolve=>setTimeout(resolve,8000))
  const res=await fetch('https://winvex-receipts.'+zone+'.workers.dev/',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+PROBE}})
  const answer=await res.text()
- console.log('stage probe',res.status,/^[a-zA-Z0-9 .:]{1,45}$/.test(answer)?answer:'unavailable')
+ console.log('stage probe',res.status,/^[a-zA-Z0-9 .:]{1,45}$/.test(answer.trim())?answer.trim():answer.match(/\b1\d{3}\b/)?.[0]||'unavailable')
+ const schedules=await fetch(base+'/schedules',{headers:{Authorization:'Bearer '+token.trim()}})
+ console.log('stage cron',schedules.status,JSON.stringify(await schedules.json()).includes('* * * * *'))
 }else console.log('stage subdomain',info.status)
