@@ -26,5 +26,14 @@ if(!scripts.some(s=>s.id==='winvex-receipts')){
  await upload({})
 }
 console.log('stage configure secrets')
-await upload({FOXCOIN_KEY,WINVEX_SYNC_KEY})
+const PROBE=crypto.randomUUID()
+await upload({FOXCOIN_KEY,WINVEX_SYNC_KEY,PROBE})
 await put('/schedules',JSON.stringify([{cron:'* * * * *'}]),true)
+const info=await fetch(base.split('/scripts/')[0]+'/subdomain',{headers:{Authorization:'Bearer '+token.trim()}})
+const zone=(await info.json()).result?.subdomain
+if(/^[a-z0-9-]+$/.test(zone||'')){
+ await new Promise(resolve=>setTimeout(resolve,8000))
+ const res=await fetch('https://winvex-receipts.'+zone+'.workers.dev/',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+PROBE}})
+ const answer=await res.text()
+ console.log('stage probe',res.status,/^[a-zA-Z0-9 .:]{1,45}$/.test(answer)?answer:'unavailable')
+}else console.log('stage subdomain',info.status)

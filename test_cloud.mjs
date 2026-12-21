@@ -1402,5 +1402,5 @@ test('Worker schedules two signed reconciliation cycles 30 seconds apart',async 
   })
   await worker.scheduled({},{WINVEX_SYNC_KEY,FOXCOIN_KEY:'fixture'})
   assert.deepEqual(calls,[30000])
-  assert.deepEqual(batches.sort(),['deposits','deposits','treasury','treasury'])
+  assert.deepEqual(batches.sort(),['deposits','deposits','treasury','treasury','workerReport','workerReport'])
 })

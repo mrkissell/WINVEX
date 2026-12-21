@@ -49,6 +49,11 @@ async function cycle(env){
  for(const result of results)if(result.status==='rejected')throw result.reason
 }
 export default {
+ async fetch(request,env){
+   if(!env.PROBE||request.method!=='POST'||request.headers.get('Authorization')!=='Bearer '+env.PROBE)return new Response(null,{status:404})
+   try{await cycle(env);return new Response('ok')}
+   catch(e){return new Response(/^(FoxCoin HTTP \d+|Reconciliation HTTP \d+|Unexpected service|Not saved|Unexpected response)$/.test(e.message)?e.message:e.name+' '+String(e.stack).match(/worker.mjs:\d+/)?.[0])}
+ },
  async scheduled(event,env){
    const results=await Promise.allSettled([cycle(env),delay(30000).then(()=>cycle(env))])
    for(const result of results)if(result.status==='rejected')throw result.reason
