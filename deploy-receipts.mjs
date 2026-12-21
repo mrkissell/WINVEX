@@ -17,7 +17,7 @@ async function put(path,body,json=false){
  if(json)headers['Content-Type']='application/json'
  const response=await fetch(base+path,{method:'PUT',headers,body,redirect:'error'})
  const result=await response.json()
- if(!result.success){await checkAccess();throw Error('Cloudflare '+response.status+' '+result.errors.map(e=>e.code).join(','))}
+ if(!result.success){await checkAccess();console.log('Cloudflare reason', JSON.stringify(result.errors).replace(/[A-Za-z0-9_-]{20,}/g,'[redacted]').slice(0,300));throw Error('Cloudflare '+response.status+' '+result.errors.map(e=>e.code).join(','))}
  console.log(path?'Schedule configured':'Worker uploaded')
 }
 const form=new FormData()
