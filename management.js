@@ -13,7 +13,7 @@ export async function ensure(db){
   ready=db
 }
 export async function save(db,uid,row,s,event){
-  if(event.payout!=null&&!event.test){
+  if(event.payout!=null&&!event.test&&!event.round?.bonus){
     const day=Math.floor(((event.at||Date.now())+18000000)/86400000)
     if(s.daily?.day!==day)s.daily={day,loss:0}
     const loss=BigInt(event.round.stake)-BigInt(event.payout)
@@ -49,7 +49,7 @@ export async function save(db,uid,row,s,event){
   if(!g)return (await update.run()).meta.changes>0
   await ensure(db)
   const test=!!event.test||!!(move&&before.practice?.game)
-  const bank=v=>test?v.practice?.score||0:v.score
+  const bank=v=>g.bonus?(v===before?v.prizes[0].left:(s.bonusHistory?.[0]?.finished===event.at?s.bonusHistory[0].left:s.prizes?.[0]?.left||0)):test?v.practice?.score||0:v.score
   const closed=event.payout!=null
   const audit={action:['view','settle','open','cash','mines','crash','plinko','number','darts'].includes(event.action)?event.action:(move?'open':event.start?'start':'finish'),
     version:s.version,before:bank(before),after:bank(s),test,stake:g.stake,kind:g.kind,
@@ -63,7 +63,7 @@ export async function save(db,uid,row,s,event){
   const log=db.prepare(`INSERT INTO winvex_bets(id,uid,username,kind,stake,mines,started,payout,multiplier)
     SELECT ?,?,?,?,?,?,?,?,? FROM winvex_v2 WHERE uid=? AND data=?${guard}
     ON CONFLICT(id) DO UPDATE SET payout=excluded.payout,multiplier=excluded.multiplier`)
-    .bind(g.id||'legacy-'+uid+'-'+g.start,uid,s.username||'',test?'test:'+g.kind:g.kind,g.stake||10000000,g.bombs?.length??null,g.start,event.payout??null,event.x??null,uid,row.data,...params)
+    .bind(g.id||'legacy-'+uid+'-'+g.start,uid,s.username||'',test?'test:'+g.kind:g.bonus?'bonus:'+g.kind:g.kind,g.stake||10000000,g.bombs?.length??null,g.start,event.payout??null,event.x??null,uid,row.data,...params)
   const result=await db.batch(move?[journal,update]:[journal,log,update])
   return result.at(-1).meta.changes>0
 }
@@ -123,7 +123,7 @@ export async function dashboard(db,c,owner){
      FROM winvex_bets b JOIN winvex_v2 u ON u.uid=b.uid
      WHERE instr(lower(b.username),?) OR instr(lower(json_extract(u.data,'$.username')),?) OR cast(b.uid AS TEXT)=? OR b.id=? OR ?=''
      ORDER BY b.started DESC,b.id LIMIT 21 OFFSET ?`:
-    `SELECT uid,json_extract(data,'$.username') username,json_extract(data,'$.practice.scenarios.mines') mineMode,json_extract(data,'$.practice.scenarios.crash') crashMode,json_extract(data,'$.practice.score') testScore,json_extract(data,'$.practice.revision') revision,json_extract(data,'$.score') score,json_extract(data,'$.pending.amount') held,json_extract(data,'$.banned') banned
+    `SELECT uid,json_extract(data,'$.username') username,json_extract(data,'$.practice.scenarios.mines') mineMode,json_extract(data,'$.practice.scenarios.crash') crashMode,json_extract(data,'$.practice.score') testScore,json_extract(data,'$.prizes[0].left') bonusScore,json_extract(data,'$.practice.revision') revision,json_extract(data,'$.score') score,json_extract(data,'$.pending.amount') held,json_extract(data,'$.banned') banned
      FROM winvex_v2 WHERE instr(lower(json_extract(data,'$.username')),?) OR cast(uid AS TEXT)=? OR ?=''
      ORDER BY uid LIMIT 21 OFFSET ?`
   const query=db.prepare(sql)
@@ -138,11 +138,11 @@ export async function personalStats(db,uid,now){
     coalesce(total(max(0,stake-payout)),0) losses,
     coalesce(total(CASE WHEN started>=? THEN max(0,stake-payout) ELSE 0 END),0) week,
     coalesce(total(payout-stake),0) net,count(*) rounds
-    FROM winvex_bets WHERE uid=? AND payout IS NOT NULL AND kind NOT LIKE 'test:%'`)
+    FROM winvex_bets WHERE uid=? AND payout IS NOT NULL AND instr(kind,':')=0`)
     .bind(now-604800000,uid).first()
 }
 
-const real="payout IS NOT NULL AND kind NOT LIKE 'test:%'"
+const real="payout IS NOT NULL AND instr(kind,':')=0"
 export async function overview(db,uid,now){
   const stats=await personalStats(db,uid,now)
   const midnight=Math.floor((now+18000000)/86400000)*86400000-18000000

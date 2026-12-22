@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {ensure} from './management.js'
+import {league,boundary,awards} from './league.js'
+import {play} from './games.js'
+test('Astana Monday, both rewards, no duplicate awards or leaked wallets',async()=>{
+ const db=new DatabaseSync(':memory:')
+ const d={batch:qs=>qs.map(q=>q.run()),prepare(sql){
+   const stmt=db.prepare(sql)
+   const bind=(...args)=>({first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)}),all:()=>({results:stmt.all(...args)})})
+   return {bind,...bind()}
+ }}
+ await ensure(d)
+ db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
+ const end=Date.parse('2026-12-20T19:00:00Z')
+ assert.equal(boundary(end,true),end)
+ await awards(d,end-1)
+ for(let i=1;i<6;i++){
+  db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(i,JSON.stringify({username:'user'+i,score:1000}))
+  db.prepare('INSERT INTO winvex_bets(id,uid,kind,stake,payout,started) VALUES(?,?,?,?,?,?)').run('a'+i,i,'mines',10,100-i,end-5)
+ }
+ for(const [kind,uid,payout] of [['bonus:crash',4,500],['test:mines',5,700],['number',1,0]]){
+  db.prepare('INSERT INTO winvex_bets(id,uid,kind,stake,payout,started) VALUES(?,?,?,?,?,?)').run(kind,uid,kind,100,payout,end-3)
+ }
+ const list=await league(d,3,{period:'day'},end-1)
+ assert.equal(list.rows[0].name,'user2')
+ assert.equal(list.me.place,2)
+ const person=await league(d,1,{action:'playerCard',key:list.rows[0].key,period:'week'},end-1)
+ assert.equal(person.stats.n,1);assert.equal(person.score,undefined)
+ await awards(d,end);await awards(d,end+30000)
+ const user=i=>JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').get(i).data)
+ for(let i=2;i<=4;i++)assert.deepEqual(user(i).prizes.map(p=>p.amount),[1e9,1e10].map(n=>n/2**(i-2)))
+ assert.equal(user(1).prizes,undefined)
+ db.close()
+})
+test('bonus doubles on actual balance only and cannot draw on personal FC',()=>{
+ const s={version:1,score:100e6,prizes:[{period:'day',at:1,amount:1e6,left:1e6}]}
+ const bet={action:'number',bonus:true,chance:20,side:'low',prizePeriod:'day',prizeAt:1}
+ const run=stake=>{const e={rand:()=>0};play(s,{...bet,stake,version:s.version},10,e);return e}
+ assert.ok(run('2').error)
+ run('0.25');assert.equal(s.score,100e6);assert.equal(s.prizes[0].left,1.5e6)
+ run('0.5');assert.equal(s.score,102.5e6);assert.equal(s.prizes.length,0)
+ assert.ok(run('1').error)
+})
+test('active Mines stay with bonus even if client omits flag',()=>{
+ const s={version:1,score:100e6,prizes:[{period:'week',at:1,amount:1e6,left:1e6}]}
+ play(s,{action:'mines',bonus:true,stake:'1',version:1,mines:3,prizePeriod:'week',prizeAt:1},10)
+ assert.equal(s.game.bonus,true)
+ play(s,{action:'open',cell:s.game.bombs[0],version:s.version},20)
+ assert.equal(s.score,100e6);assert.equal(s.prizes.length,0)
+})
+test('auto cash out credits bonus exactly once on server settlement',()=>{
+ const s={version:1,score:7e6,prizes:[{period:'week',at:1,amount:1e6,left:1e6}]}
+ const c={action:'crash',bonus:true,stake:'1',version:1,flightId:22,autoX:200,prizePeriod:'week',prizeAt:1}
+ const flight={id:22,start:2000,stop:301,rate:80}
+ play(s,c,0,{},undefined,undefined,null,flight)
+ assert.equal(s.game.bonus,true)
+ assert.equal(s.score,7e6)
+ play(s,{action:'view'},15000)
+ play(s,{action:'view'},17000)
+ assert.equal(s.score,9e6)
+ assert.equal(s.prizes.length,0)
+ assert.equal(s.bonusHistory.length,1)
+})

@@ -1,4 +1,5 @@
 import {formatFC} from '../amounts.js'
+import {league,photo} from '../league.js'
 import {logged,report,ownRound,beforePlay} from '../insights.js'
 import {currentFlight,publicFlight} from '../flights.js'
 import {fundReserve} from '../funding.js'
@@ -18,7 +19,7 @@ async function key(secret,usage){
 }
 // Only signed Telegram launch data identifies the caller. Never accept a client role.
 const staffActions=new Set(['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','fundReserve'])
-const playerActions=new Set(['number','view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
+const playerActions=new Set(['league','playerCard','number','view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
 const identityFields=['uid','user','user_id','userId','telegramId','telegram_id','admin','isAdmin','role','roles','owner','isOwner','demo','initDataUnsafe']
 export async function identify(auth,token){
   if(typeof auth!=='string'||!auth||typeof token!=='string'||!token.trim())return
@@ -85,10 +86,11 @@ export async function onRequestPost({request,env}){
       return reply({error:'Тестовый режим доступен только администраторам.'},403)
     if(c.action==='number'&&(c.gameVersion!=='lake1'||typeof c.test!=='boolean'))return reply({error:'Обновите условия игры.'})
     const track=fn=>logged(db,uid,c,fn)
+    if(['league','playerCard'].includes(c.action))return reply(await league(db,uid,c,Date.now()))
     if(c.action==='analytics')return reply(await report(db,c.days))
     if(c.action==='historyPage'){
       if(!Number.isSafeInteger(c.offset)||c.offset<0)return reply({},400)
-      const {results}=await db.prepare(`SELECT id,kind,started,${betAmounts} FROM winvex_bets b WHERE uid=? AND payout IS NOT NULL AND kind NOT LIKE 'test:%' ORDER BY started DESC,id DESC LIMIT 20 OFFSET ?`).bind(uid,c.offset).all()
+      const {results}=await db.prepare(`SELECT id,kind,started,${betAmounts} FROM winvex_bets b WHERE uid=? AND payout IS NOT NULL AND instr(kind,':')=0 ORDER BY started DESC,id DESC LIMIT 20 OFFSET ?`).bind(uid,c.offset).all()
       return reply({history:results})
     }
     if(c.action==='myRound')return reply(await ownRound(db,uid,c.bet))
@@ -175,6 +177,9 @@ export async function onRequestPost({request,env}){
         if(error)return reply({error})
       }
       if(s.username!==username)s.username=username
+      s.photo=photo(user.photo_url)
+      s.leagueKey??=crypto.randomUUID()
+      if(c.bonus&&c.test)return reply({error:'Выберите один баланс.'})
       const limits=clientLimits(row.config,row.revision)
       const event={at:now,action:c.action,cell:Number.isInteger(c.cell)?c.cell:undefined}
       const rates={crash:row.crash,mines:row.mines}
@@ -237,7 +242,7 @@ export async function onRequestPost({request,env}){
         delete game.rtp
       }
       const hideResult=!admin&&s.lastRound?.test
-      return reply({commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,firstChance:row.firstChance,luckRevision:row.luckRevision,firstQuote:row.firstChance==null?null:rates.mines/row.firstChance,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:formatFC(s.practice?.score||0)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:formatFC(s.score),
+      return reply({prizes:s.prizes||[],bonusHistory:s.bonusHistory||[],commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,firstChance:row.firstChance,luckRevision:row.luckRevision,firstQuote:row.firstChance==null?null:rates.mines/row.firstChance,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:formatFC(s.practice?.score||0)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:formatFC(s.score),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,cloudSync,workerSync,enabled:relay||!!workerSync||!!cloudSync||Boolean(token&&s.ok),demo:false})
     }

@@ -94,7 +94,7 @@ window.amber=(()=>{
     syncMusic()
   }
 
-  const funds=()=>String(testMode?state.testScore||0:state.score)
+  const funds=()=>String(testMode?state.testScore||0:leagueUI.bank())
   function micros(raw){
     const m=/^(\d+)(?:[.,](\d{1,6}))?$/.exec(raw)
     return m?BigInt(m[1]+(m[2]||'').padEnd(6,'0')):0n
@@ -117,7 +117,7 @@ window.amber=(()=>{
       <button id="aBuzz"></button><button id="aFast"></button><button id="aClose">Понятно</button></div>
       <div class="dig"><div id="stones"></div><div id="aVerdict" hidden role="status"></div></div>
       <div id="aSetup">
-      <div class="banks" hidden><button id="aMain">Основной</button><button id="aTest">Тест</button></div>
+      <div class="banks" hidden><button id="aMain">Основной</button><button id="aTest">Бонусный</button></div>
       <div class="amounts"><span id="betLabel">Ставка, FC</span><input inputmode="decimal" enterkeyhint="done" aria-labelledby="betLabel" id="aBet" value="1"><button id="aHalf">½</button><button id="aTwice">×2</button><button id="aMax">Макс.</button></div>
       <div class="picker"><label for="aRange" id="aCount"></label><button id="aDown" aria-label="Убрать мину">−</button><input type="range" id="aRange" min="1" max="24" value="3"><button id="aUp" aria-label="Добавить мину">+</button></div>
       <div class="presets">${[1,3,5,10,24].map(n=>'<button>'+n+'</button>').join('')}</div>
@@ -154,7 +154,7 @@ window.amber=(()=>{
         $('aBet').value=decimal(value>available?available:value)
       }
     }
-    $('aTest').onclick=$('aMain').onclick=e=>{if(state.admin&&!locked&&!state.game){testMode=e.target.id==='aTest';render()}}
+    $('aTest').onclick=$('aMain').onclick=e=>{if(!locked&&!state.game){testMode=false;leagueUI.toggle(e.target.id==='aTest');render()}}
     $('aAction').onclick=()=>{
       if(final){reset();render();return}
       if(testMode&&!state.admin)return
@@ -208,7 +208,7 @@ window.amber=(()=>{
       testMode=!!g.test
     }else if(!final&&activeId&&state.lastRound?.id===activeId)outcome(state.lastRound)
     const n=g?.mines??+$('aRange').value,opened=g?.opened||final?.opened||[]
-    $('aTest').parentElement.hidden=$('aTestRule').hidden=!state.admin
+    $('aTest').parentElement.hidden=testMode;$('aTestRule').hidden=!testMode
     if(!state.admin)testMode=false
     const slow=!fast&&!reducedMotion
     $('amber').classList.toggle('quickMine',!slow)
@@ -217,11 +217,11 @@ window.amber=(()=>{
     $('aBuzz').textContent=$('buzz').textContent
     $('aFast').textContent='Быстрый режим · '+(fast?'Вкл':'Выкл')
     $('aBalance').textContent=funds()+' FC'
-    $('aLabel').textContent=testMode?'Тестовый баланс':'Баланс'
+    $('aLabel').textContent=testMode?'Тестовый баланс':leagueUI.useBonus()?'Бонусный баланс':'Основной баланс'
     $('aSetup').hidden=!!(g||final)
     $('aPlay').hidden=!g
-    $('aMain').classList.toggle('selected',!testMode)
-    $('aTest').classList.toggle('selected',testMode)
+    $('aMain').classList.toggle('selected',!leagueUI.useBonus())
+    $('aTest').classList.toggle('selected',leagueUI.useBonus())
     $('aCount').textContent='Мины · '+n
     for(const b of document.querySelectorAll('.presets button'))b.classList.toggle('selected',+b.textContent===n)
     const k=[activeId,opened.length,final?.id].join(':')

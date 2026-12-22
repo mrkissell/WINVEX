@@ -209,14 +209,14 @@ function paint(){
  $('eHash').disabled=!fresh||!r.hash
  const remaining=waiting?Math.max(0,r.start-r.now-age):0
  const mine=g?.kind==='crash'&&g.flightId===r?.id
- const test=g?!!g.test:practice,bank=test?state.testScore:state.score
+ const test=g?!!g.test:practice,bank=test?state.testScore:leagueUI.bank()
  const paused=!test&&!state.limits?.crash?.enabled
  const done=r&&state.lastFlight===r.id&&!g
  const label=!fresh?'Соединение…':waiting?'До старта':ended?'Полёт завершён':'В полёте'
  $('ePhase').textContent='●  '+label
  $('eFactor').textContent=!fresh?'—':waiting?(remaining/1000).toFixed(1)+' с':format(r.x)
- $('eBank').textContent=(state.admin?(test?'Тест · ':'Основной · '):'')+bank+' FC'
- $('eBank').disabled=!state.admin||!!g||sending
+ $('eBank').textContent=(test?'Тест · ':leagueUI.useBonus()?'Бонусный ⇄ ':'Основной ⇄ ')+bank+' FC'
+ $('eBank').disabled=!!g||sending
  for(const id of ['eStake','eOn','eAuto'])$(id).disabled=!!g||sending
  const auto=$('eOn').checked
  if(g&&sheet.open)sheet.close()
@@ -291,14 +291,14 @@ $('enterFire').onclick=enter
 $('enterFire').onkeydown=e=>{if(['Enter',' '].includes(e.key))enter()}
 $('eExit').onclick=()=>tab('arcade')
 $('eMusic').onclick=()=>{$('menuMusic').click();$('eMusic').textContent=$('menuMusic').getAttribute('aria-pressed')==='true'?'♫':'♩̸'}
-$('eBank').onclick=()=>{if(state.admin&&!state.game){practice=!practice;paint()}}
+$('eBank').onclick=()=>{if(!state.game&&!sending){practice=false;leagueUI.toggle(!leagueUI.useBonus());paint()}}
 $('eStake').oninput=()=>{$('notice').textContent='';paint()}
 $('eGo').onclick=async()=>{
  if(sending||busy||!flight||$('eGo').disabled)return
  paint()
  if($('eGo').disabled)return
  const g=state.game
- if(!g&&!practice&&+state.score<=0)return tab('wallet')
+ if(!g&&!practice&&+leagueUI.bank()<=0)return tab('wallet')
  const autoX=$('eOn').checked?Math.round(target()*100):null
  if(!g&&autoX!==null&&autoX>ceiling())return $('eAuto').click()
  if(!g&&(!(amount()>0)||!Number.isFinite(amount())||autoX!==null&&(!Number.isInteger(autoX)||autoX<101||autoX>1000||Math.abs(target()*100-autoX)>.00001))){

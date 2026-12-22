@@ -147,6 +147,15 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
     assert.ok((await spin()).error)
     const log=await dashboard(env.DB,{action:'audit',bet:r.id})
     assert.equal(await verify(log.bet,log.events.at(-1).detail),true)
+    const bonus={...bet,bonus:true,prizeAt:100,prizePeriod:'day',commit:response.commit}
+    const bonusSpin=async()=> (await send('number',response.version,2,bonus)).json()
+    assert.ok((await bonusSpin()).error)
+    db.exec(`UPDATE winvex_v2 SET data=json_set(data,'$.prizes',json('[{"at":100,"period":"day","amount":2000000,"left":2000000}]')) WHERE uid=42`)
+    const played=await bonusSpin()
+    assert.equal(played.score,response.score)
+    assert.equal(played.prizes[0].left,1000000+played.lastRound.payout)
+    assert.equal(db.prepare('SELECT kind FROM winvex_bets WHERE id=?').get(played.lastRound.id).kind,'bonus:number')
+    assert.ok((await bonusSpin()).error)
   })
 })
 import {formatFC,parseMineStake} from './amounts.js'

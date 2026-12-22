@@ -1,3 +1,4 @@
+import {awards} from '../league.js'
 import {closeExpired} from '../flights.js'
 import {writeTreasury} from '../treasury.js'
 import {processJob} from '../withdrawals.js'
@@ -32,9 +33,12 @@ export async function onRequestPost({request,env,waitUntil}){
       const report=await db.prepare("SELECT name FROM sqlite_master WHERE name='worker_report'").first()
       const beat=await db.prepare('SELECT stamp FROM winvex_payout_worker WHERE id=1').first()
       const pending=await db.prepare("SELECT count(*) n FROM winvex_v2 WHERE json_extract(data,'$.pending.auto')=1").first()
-      return Response.json({payoutAt:beat?.stamp,pending:pending.n,stamp:row?.stamp??null,cash:cash?.stamp,report:report?await db.prepare('SELECT * FROM worker_report WHERE id=1').first():null},{headers:{'Cache-Control':'no-store'}})
+      const markers=await db.prepare("SELECT name FROM sqlite_master WHERE name='league_done'").first()
+      const league=markers?(await db.prepare('SELECT period,until FROM league_done').all()).results:[]
+      return Response.json({league,payoutAt:beat?.stamp,pending:pending.n,stamp:row?.stamp??null,cash:cash?.stamp,report:report?await db.prepare('SELECT * FROM worker_report WHERE id=1').first():null},{headers:{'Cache-Control':'no-store'}})
     }
     if(cloud&&payload.purpose==='workerReport'){
+      await awards(db,Date.now())
       if(![payload.cash,payload.history].every(x=>typeof x==='string'&&/^[a-zA-Z0-9 ]{1,40}$/.test(x)))return reject()
       await db.prepare('CREATE TABLE IF NOT EXISTS worker_report(id INTEGER PRIMARY KEY,stamp INTEGER,cash TEXT,history TEXT)').run()
       await db.prepare('INSERT OR REPLACE INTO worker_report VALUES(1,?,?,?)').bind(at,payload.cash,payload.history).run()

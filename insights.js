@@ -5,7 +5,7 @@ import {capacity,setupRisk} from './risk.js'
 import {parseStake,instantKinds} from './games.js'
 import {generator,prepare} from './public/proof.js'
 const day=86400000
-const real="payout IS NOT NULL AND kind NOT LIKE 'test:%'"
+const real="payout IS NOT NULL AND instr(kind,':')=0"
 export const changes=['grantTest','scenario','ban','fundReserve','setRate','setLuck','setRisk','pauseAll']
 async function logTable(db){
   await db.prepare('CREATE TABLE IF NOT EXISTS staff_actions(id INTEGER PRIMARY KEY,uid INTEGER,at INTEGER,action TEXT,detail TEXT,status TEXT)').run()
@@ -40,7 +40,7 @@ export async function report(db,days){
     UNION ALL SELECT json_extract(j.value,'$[0]'),0,json_extract(j.value,'$[1]') FROM winvex_v2 u,json_each(u.data,'$.paidArchive') j
     UNION ALL SELECT json_extract(j.value,'$.finished'),0,json_extract(j.value,'$.amount') FROM winvex_v2 u,json_each(u.data,'$.withdrawals') j WHERE json_extract(j.value,'$.status')='paid')
     SELECT CAST((at-?)/? AS INTEGER) slot,sum(credit) credit,sum(debit) debit FROM movements WHERE at>=? GROUP BY 1`,from,step,from)
-  const flags=await query(`SELECT uid,count(*) n,'Частые ставки за минуту' reason FROM winvex_bets WHERE started>=? AND kind NOT LIKE 'test:%' GROUP BY uid HAVING count(*)>=30
+  const flags=await query(`SELECT uid,count(*) n,'Частые ставки за минуту' reason FROM winvex_bets WHERE started>=? AND instr(kind,':')=0 GROUP BY uid HAVING count(*)>=30
     UNION ALL SELECT uid,count(*),'Неудачные выводы за сутки' FROM winvex_v2 u,json_each(u.data,'$.withdrawals') j WHERE json_extract(j.value,'$.finished')>=? AND json_extract(j.value,'$.status') IN ('empty','rejected') GROUP BY uid HAVING count(*)>=3 LIMIT 30`,now-60000,now-day)
   const logs=await query('SELECT * FROM staff_actions ORDER BY id DESC LIMIT ?',100)
   const r=await capacity(db)
@@ -56,7 +56,7 @@ export async function room(db){
 }
 export async function ownRound(db,uid,id){
   await ensure(db)
-  if(typeof id!=='string'||!await db.prepare("SELECT 1 FROM winvex_bets WHERE id=? AND uid=? AND payout IS NOT NULL AND (?=1 OR kind NOT LIKE 'test:%')").bind(id,uid,Number(isAdmin(uid))).first())return {error:'Раунд недоступен'}
+  if(typeof id!=='string'||!await db.prepare("SELECT 1 FROM winvex_bets WHERE id=? AND uid=? AND payout IS NOT NULL AND (?=1 OR instr(kind,':')=0)").bind(id,uid,Number(isAdmin(uid))).first())return {error:'Раунд недоступен'}
   const result=await dashboard(db,{action:'audit',bet:id})
   const end=result.events.at(-1)?.detail
   if(end?.flight){

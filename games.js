@@ -113,6 +113,33 @@ function instant(s,c,now,event,limits){
   return null
 }
 export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null,flight=null){
+  const startBonus=!s.game&&!s.practice?.game&&c.bonus===true&&['mines','crash','number'].includes(c.action)
+  if(s.game?.bonus||startBonus){
+    const prize=s.prizes?.[0]
+    if(!prize||startBonus&&(!prize.left||c.prizeAt!==prize.at||c.prizePeriod!==prize.period)){
+      event.error='Бонус изменился. Проверьте баланс.'
+      return null
+    }
+    const main=s.score
+    s.score=prize.left
+    const visible=round(s,c,now,event,'normal',rates,limits,luck,flight)
+    prize.left=s.score
+    s.score=main
+    if(s.game)s.game.bonus=true
+    if(visible)visible.bonus=true
+    if(event.round)event.round.bonus=true
+    if(event.payout!=null){
+      s.lastRound.bonus=true
+      const cleared=BigInt(prize.left)>=BigInt(prize.amount)*2n
+      if(cleared||!prize.left){
+        if(cleared)changeBalance(s,prize.left)
+        s.prizes.shift()
+        s.bonusHistory=[{...prize,finished:now},...(s.bonusHistory||[])].slice(0,50)
+        s.result+=cleared?' · На основной +'+formatFC(prize.left)+' FC':' · Бонус исчерпан'
+      }
+    }
+    return visible
+  }
   // Keep practice rounds out of the payout wallet, even for legacy clients.
   const test=!!s.practice?.game||(!s.game&&c.test===true)
   if(!test)return round(s,c,now,event,'normal',rates,limits,luck,flight)

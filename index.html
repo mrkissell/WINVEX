@@ -657,7 +657,7 @@ nav .on .icon{filter:none}
  </form>
 </dialog>
 <nav id="dock"><button id="home" class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Главная</button><button id="arcade"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 6q-1 5-6-1H8q-5 6-6 1l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2m2-2h.2"/></svg>Игры</button><button id="wallet"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12c0 1 1 2 2 2h15V8H5a2 2 0 0 1-2-2M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Кошелёк</button><button id="topNav"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v6c0 8-12 8-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10"/></svg>Рейтинг</button><button id="admin" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4v4h4V4ZM14 10v4h4v-4ZM6 16v4h4v-4Z"/></svg>Админ</button></nav>
-<link rel="stylesheet" href="amber.css"><link rel="stylesheet" href="viewport.css?v=dock"><link rel="stylesheet" href="ember.css?v=flight3"><link rel="stylesheet" href="numbers.css"><script defer src="numbers.js"></script><script defer src="ember.js?v=flight3"></script><script src="amber.js"></script><script src="lake.js"></script><script src="https://telegram.org/js/telegram-web-app.js"></script><script defer src="viewport.js?v=2"></script>
+<link rel="stylesheet" href="amber.css"><link rel="stylesheet" href="viewport.css?v=dock"><link rel="stylesheet" href="ember.css?v=flight3"><link rel="stylesheet" href="numbers.css"><script defer src="numbers.js?v=bonus"></script><script defer src="ember.js?v=bonus"></script><script src="amber.js?v=bonus"></script><script src="lake.js"></script><link rel="stylesheet" href="league.css?v=2"><script src="league.js?v=2"></script><script src="https://telegram.org/js/telegram-web-app.js"></script><script defer src="viewport.js?v=2"></script>
 <script>
 const $=id=>document.getElementById(id), tg=window.Telegram?.WebApp
 tg?.ready()
@@ -671,7 +671,7 @@ let state, mode='crash', page='home', busy=false, received=0, polling=false
 let crashedUntil=0,lockUntil=0,section='players',offset=0,renderedBoard=''
 const money=n=>(Math.round(n*1e6)/1e6).toFixed(6).replace(/\.?0+$/,'')
 let testMode=false
-const balance=()=>Number(testMode?state.testScore:state.score)
+const balance=()=>Number(testMode?state.testScore:(window.leagueUI?.bank()??state.score))
 const wager=()=>Number($('stake').value.replace(',','.'))
 function tab(name){
   if(name==='admin'&&state?.admin!==true)return
@@ -680,13 +680,13 @@ function tab(name){
   if(page==='admin'&&name!=='admin')$('notice').textContent=''
   page=name
   document.body.classList.toggle('inNumbers',name==='numbers')
-  window.lake?.switchPage(name)
+  window.lake?.switchPage(name);window.leagueUI?.show(name)
   window.amber?.show(name)
   window.ember?.show(name);$('numbers').hidden=name!=='numbers'
   $('play').hidden=name!=='round'
   if(name==='home')loadStats()
   if(name==='admin')analytics()
-  if(name==='topNav')ranking()
+  if(name==='topNav')window.leagueUI?.ranking()
   if(name!=='round')$('verdict').hidden=true
   if(name==='round'||name==='amber'||name==='ember'||name==='numbers')tg?.BackButton?.show?.()
   else tg?.BackButton?.hide?.()
@@ -705,7 +705,7 @@ async function api(action='view',cell,extra={}){
   const sent=performance.now()
   try{
     const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action,cell,...extra,version:state?.version,auth:tg?.initData||''})})
+      body:JSON.stringify({action,cell,...extra,...(!!state&&!extra.test&&['mines','crash','number'].includes(action)?leagueUI.stake():{}),version:state?.version,auth:tg?.initData||''})})
     if(!response.ok)throw Error(response.status===403?'Откройте приложение заново через Telegram':'Запрос не выполнен. Проверьте подключение и повторите.')
     const next=await response.json()
     if(action==='mines'&&!extra.test){
@@ -775,6 +775,7 @@ async function api(action='view',cell,extra={}){
     }
     Object.defineProperty(next,'admin',{value:next.admin===true,writable:false,configurable:false})
     state=next
+    if(state.game)window.leagueUI?.resume(state.game)
     if(page==='admin'&&!state.admin)tab('home')
     received=performance.now()
     if(state.game){$('intro').hidden=true;mode=state.game.kind;testMode=!!state.game.test}
@@ -940,7 +941,7 @@ $('refreshCash').onclick=refreshTreasury
 function draw(){
   $('app').hidden=false
   if(page==='home'||page==='wallet')profileData()
-  window.lake?.update()
+  window.lake?.update();window.leagueUI?.wallet()
   window.amber?.render();window.numberGame?.paint()
   if(page==='round'){
     proofLabel()
@@ -1506,7 +1507,7 @@ function showAdmin(data){
     item.append(title,detail,info)
     if(data.bets){
       detail.textContent+=' · '+new Date(r.started).toLocaleString('ru')
-      info.textContent=(r.kind.startsWith('test:')?'Тест · ':'')+(r.kind.endsWith('mines')?'Мины ('+r.mines+')':titles[r.kind.replace('test:','')])+' · '+staffAmount(r.stake)
+      info.textContent=(r.kind.startsWith('test:')?'Тест · ':r.kind.startsWith('bonus:')?'Бонус · ':'')+(r.kind.endsWith('mines')?'Мины ('+r.mines+')':titles[r.kind.split(':').pop()])+' · '+staffAmount(r.stake)
       const result=document.createElement('small')
       result.textContent=r.payout===null?'В игре':r.payout===0?'Проигрыш':'Выплата '+money(r.payout/1e6)+' FC · '+r.multiplier/100+'×'
       const inspect=make('button','','Журнал раунда')
@@ -1555,7 +1556,7 @@ function showAdmin(data){
       if(r.banned)detail.textContent+=' · Бан'
       who.append(title,detail)
       amounts.append(make('strong','',staffAmount(r.score)))
-      if(r.admin)amounts.append(make('small','','Тест '+money((r.testScore||0)/1e6)))
+      if(r.bonusScore)amounts.append(make('small','','Бонус '+money(r.bonusScore/1e6)))
       const avatar=make('span','initial',r.username?.[0]?.toUpperCase()||'#')
       avatar.setAttribute('aria-hidden','true')
       item.className='playerCard'+(r.admin?' staffMember':'')+(r.banned?' blocked':'')
@@ -1574,102 +1575,6 @@ function showAdmin(data){
         }
       }
       if(r.held)drawer.append(make('small','','Резерв на вывод · '+r.held+' FC'))
-      const grant=make('form','grant'),input=make('input'),submit=make('button','','Начислить')
-      if(r.admin){
-        const feedback=make('small','feedback'),presets=make('div','choices')
-        const pad=make('div','grantPad'),keys=make('button','keyToggle','123')
-        const review=make('dialog','grantReview'),sum=make('strong','grantSum')
-        const hero=make('div','grantHero'),recipient=make('div','recipient')
-        const close=make('button','closeGrant','×'),actions=make('div','grantActions')
-        close.setAttribute('aria-label','Закрыть')
-        review.setAttribute('aria-label','Подтверждение начисления тестовых FC')
-        hero.append(make('span','','Тестовый баланс'),close,sum)
-        const user=make('div')
-        user.append(make('b','',title.textContent),make('small','','ID '+r.uid))
-        recipient.append(avatar.cloneNode(true),user)
-        const accept=make('button','','Подтвердить'),cancel=make('button','','Отмена')
-        const editor=make('div','grantEditor')
-        input.type='text'
-        input.name='testAmount'
-        input.placeholder='Сумма в FC'
-        input.setAttribute('aria-label','Сумма тестовых FC')
-        input.autocomplete='off'
-        input.inputMode='decimal'
-        input.enterKeyHint='done'
-        submit.type='submit'
-        keys.type='button'
-        keys.setAttribute('aria-label','Цифровая клавиатура')
-        keys.setAttribute('aria-expanded','false')
-        pad.hidden=true
-        feedback.id='feedback'+r.uid
-        feedback.setAttribute('role','status')
-        editor.append(input,keys)
-        grant.append(editor,submit)
-        actions.append(cancel,accept)
-        review.append(hero,make('h3','','Подтвердить начисление?'),recipient,make('p','','Тестовые FC можно использовать только в играх. Вывести их нельзя.'),actions)
-        drawer.append(make('b','','Тестовый баланс'),grant,pad,presets,review,feedback)
-        const reveal=el=>el.scrollIntoView({block:'nearest'})
-        function resetReview(){
-          feedback.textContent=''
-          if(review.open)review.close()
-        }
-        function setPad(open){
-          pad.hidden=!open
-          keys.setAttribute('aria-expanded',String(open))
-          if(open){input.blur();reveal(pad)}
-        }
-        input.oninput=resetReview
-        input.onfocus=()=>{setPad(false);resetReview();reveal(grant)}
-        keys.onclick=()=>{resetReview();setPad(pad.hidden)}
-        for(const key of ['1','2','3','4','5','6','7','8','9',',','0','⌫']){
-          const b=make('button','',key)
-          b.onclick=()=>{
-            resetReview()
-            if(key==='⌫')input.value=input.value.slice(0,-1)
-            else if(key===','&&!/[.,]/.test(input.value))input.value=(input.value||'0')+','
-            else if(key!==',')input.value+=key
-            input.scrollLeft=input.scrollWidth
-          }
-          pad.append(b)
-        }
-        for(const amount of [10,50,100,500,1000]){
-          const quick=make('button','','+'+amount)
-          quick.onclick=()=>{resetReview();setPad(false);input.value=amount}
-          presets.append(quick)
-        }
-        cancel.onclick=close.onclick=resetReview
-        review.onclick=e=>{
-          if(e.target!==review)return
-          const b=review.getBoundingClientRect()
-          if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)resetReview()
-        }
-        grant.onsubmit=e=>{
-          e.preventDefault()
-          input.blur()
-          setPad(false)
-          resetReview()
-          const amount=input.value.trim().replace(/[\s\u00a0]/g,'').replace(',','.')
-          if(!/^\d{1,10}(?:\.\d{1,6})?$/.test(amount)||Number(amount)<=0){
-            feedback.textContent='Введите сумму больше нуля, до 6 знаков после запятой.'
-            reveal(feedback)
-            return
-          }
-          sum.textContent='+'+amount.split('.')[0].replace(/\B(?=(\d{3})+(?!\d))/g,' ')+(amount.includes('.')?','+amount.split('.')[1]:'')+' FC'
-          review.showModal()
-          accept.onclick=async()=>{
-            if(busy||accept.disabled||!review.open)return
-            accept.disabled=true
-            if(review.open)review.close()
-            feedback.textContent='Начисляем…'
-            try{
-              await api('grantTest',undefined,{section:'players',offset,search:$('query').value,target:r.uid,amount,revision:r.revision||0})
-              if(feedback.isConnected)feedback.textContent=$('notice').textContent||'Обновите список и проверьте баланс.'
-              const status=$('feedback'+r.uid)
-              if(status)reveal(status)
-            }finally{accept.disabled=false}
-          }
-        }
-      }
       info.className='row'
       const history=make('button','','Ставки игрока')
       history.onclick=()=>{section='bets';$('query').value=r.uid;loadAdmin()}
@@ -2948,7 +2853,7 @@ async function boot(){
   setInterval(()=>{if(!document.hidden&&state?.pending?.auto&&state.game?.kind!=='crash'&&!busy)api()},2000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)api()})
 }
-window.lake?.init()
+window.lake?.init();window.leagueUI?.init()
 window.amber?.init()
 boot().catch(()=>$('notice').textContent='Сервер недоступен. Обновите страницу.')
 requestAnimationFrame(animate)

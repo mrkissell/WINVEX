@@ -51,8 +51,8 @@ function paint(){
  $('nHigh').setAttribute('aria-pressed',high)
  $('nChance').textContent='Шанс '+chance+'%'
  $('nFactor').textContent='Коэффициент '+(x/100).toFixed(2).replace('.',',')+'×'
- $('nBank').textContent=(state.admin?(testMode?'Тест ⇄ ':'Основной ⇄ '):'')+fc(available)+' FC'
- $('nBank').disabled=!state.admin
+ $('nBank').textContent=(leagueUI.useBonus()?'Бонусный ⇄ ':'Основной ⇄ ')+fc(available)+' FC'
+ $('nBank').disabled=locked
  const stake=amount(),wallet=!testMode&&!available
  const error=state.banned?'Ставки недоступны':!testMode&&!rule?.enabled?'Основные ставки на паузе':!available?'Недостаточно FC':!stake?'Введите ставку':stake>max?'Доступно до '+fc(max)+' FC':''
  go.disabled=!!error&&!wallet
@@ -71,7 +71,7 @@ bet.oninput=paint
 for(const [id,f] of [['nHalf',.5],['nDouble',2],['nMax',Infinity]])$(id).onclick=()=>{
  bet.value=fc(id==='nMax'?quote().max:Math.min(quote().max,Math.floor(amount()*f)));paint()
 }
-$('nBank').onclick=()=>{if(state.admin){testMode=!testMode;history();paint()}}
+$('nBank').onclick=()=>{if(!locked){leagueUI.toggle(!leagueUI.useBonus());history();paint()}}
 $('nMusic').onclick=()=>{$('menuMusic').click();$('nMusic').textContent=$('menuMusic').getAttribute('aria-pressed')==='true'?'♫':'♩̸'}
 $('nBack').onclick=()=>tab('arcade')
 go.onclick=async()=>{

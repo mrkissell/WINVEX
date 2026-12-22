@@ -1,0 +1,58 @@
+body main[data-page=topNav],body.bonusOpen main[data-page=wallet]{background:linear-gradient(transparent 55%,#051427) top/100% 106cqw no-repeat,url(league.png) top center/100% auto no-repeat}
+body.bonusOpen main[data-page=wallet]{background-image:linear-gradient(transparent 75%,#051427),url(prize.png)}
+body.bonusOpen :is(#hero,#funds,#feed,#account),main[data-page=topNav] :is(#who,#menuMusic),body.bonusOpen :is(#who,#menuMusic){display:none!important}
+:is(main[data-page=topNav],body.bonusOpen main) .brand{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+:is(main[data-page=topNav],body.bonusOpen main) #lakeAlerts{margin-left:auto}
+#app .league{color:#fff5e4;font:500 clamp(13px,3.9cqw,19px)/1.35 "Segoe UI",sans-serif;text-shadow:0 2px 6px #001123}
+#app .league button{background:none;border:none;box-shadow:none;color:inherit;min-width:0;margin:0;padding:0;font:inherit}
+#app .league .lTitle,#app .lChest h1{text-align:center;font:bold 8.4cqw/1.08 Georgia,serif;margin:2cqw 0 4cqw}
+#app .lChest h1{font-size:7.6cqw}
+.lTabs{display:flex;padding:3px;max-width:88%;margin:3cqw auto;border:1px solid #fff4cf70;border-radius:36px;background:#07182ba8;backdrop-filter:blur(10px)}
+#app .league .lTabs button{flex:1;border-radius:30px;min-height:40px;font-weight:600}
+#app .league .lTabs .active{background:linear-gradient(165deg,#ffde91,#efa239);color:#181707;box-shadow:0 0 15px #ec992d45}
+.lPodium{min-height:46cqw;display:flex;align-items:end;justify-content:center;text-align:center;gap:2%;padding-top:6cqw}
+#app .league .lWinner{--metal:#f6bc54;width:31%;display:flex;flex-direction:column;align-items:center;position:relative;overflow:visible}
+.lFace{position:relative;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#376080,#081b34);border-radius:50%;border:1px solid #ffffff80;aspect-ratio:1;width:10cqw;flex-shrink:0}
+.lFace img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lWinner .lFace{width:23cqw;font-size:8cqw;border:3px solid var(--metal);box-shadow:0 0 12px var(--metal)}
+#app .league .place2{--metal:#d4e1ed}
+#app .league .place3{--metal:#d99462}
+.place1 .lFace{width:27cqw}
+.place1:before{content:'♛';position:absolute;top:-8cqw;font-size:10cqw;line-height:1;color:#ffc456;z-index:2}
+.lNick{color:#fff;max-width:100%;font-size:3.5cqw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:-3cqw;z-index:1;border:1px solid var(--metal);border-radius:24px;padding:.5cqw 2cqw;background:#0c1420}
+.lWinner strong{width:100%;background:linear-gradient(90deg,#17151a,#5b4130,#161417);color:var(--metal);border-block:2px solid;border-radius:50% / 14%;font:700 6cqw Georgia;line-height:8cqw}
+.place1 strong{line-height:12cqw}
+.lWinner small{font-size:3.3cqw;color:#fff2ce;font-weight:700;overflow-wrap:anywhere}
+#app .league .lPanel,#app .league .lMe{display:block;padding:4cqw;border:1px solid #fff3d344;border-radius:5cqw;background:linear-gradient(145deg,#273747aa,#071425cc);backdrop-filter:blur(14px);box-shadow:inset 0 1px #ffffff18;margin:3cqw 0}
+#app .league h3{font:bold 5.7cqw Georgia;margin:0 0 3cqw}
+#lTop .lPanel h3{text-align:center}
+.lTiles{display:flex;text-align:center;font-size:3.25cqw}
+.lTiles div{flex:1;min-width:0;overflow-wrap:anywhere}
+.lTiles div+div{border-left:1px solid #fff3}
+.lTiles strong{display:block;font-size:4cqw;color:#ffe3ae;margin-top:1.2cqw}
+#app .league .lRow{display:grid;grid-template-columns:auto auto 1fr auto auto;align-items:center;gap:2.5cqw;width:100%;text-align:left;padding:2cqw 0;min-height:14cqw}
+#app .league .lRow+.lRow{border-top:1px solid #fff3}
+.lRow b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lRow strong{color:#ffd078;max-width:33cqw;overflow-wrap:anywhere}
+#app .league .lMe{padding:2cqw;border-color:#ffce76;background:#54361080}
+#app .league .lRows{padding-block:1cqw}
+#app .league .lCaption{display:block;text-align:center;font-size:3.6cqw;color:#fff1d7}
+#app .league .lBack{padding:1cqw 0;color:#ffd483}
+.lPerson{display:flex;gap:4cqw;align-items:center;margin:6cqw 0}
+.lPerson .lFace{width:30cqw;border-radius:6cqw;font-size:9cqw}
+.lPerson strong,.lNet{font-size:6cqw;overflow-wrap:anywhere}
+#app .league .lLink{display:block;text-decoration:underline;color:#ffcb72;margin:2cqw 0}
+.lMedal{display:block;padding:2cqw 3cqw;background:#50311bc9;border:1px solid #f4be6a;border-radius:4cqw}
+#app .league svg{display:block;width:100%;margin-bottom:4cqw}
+.lNet{color:#ffc268}
+.lChest{position:relative;min-height:66cqw}
+#app .league .lAmount{width:54%;margin:6cqw 0 0 auto;padding:3cqw}
+.lAmount strong{display:block;font-size:6cqw;margin-bottom:3cqw;overflow-wrap:anywhere}
+.lAmount div{display:flex;justify-content:space-between;flex-wrap:wrap;font-size:3.5cqw;border-top:1px solid #fff3;padding-top:1cqw}
+.lAmount b{color:#ffc360}
+.lRing{position:absolute;top:14cqw;width:37cqw;aspect-ratio:1;display:grid;place-items:center;font:bold 8cqw Georgia;background:#03122988;border-radius:50%}
+.lRing:after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#ffbf50 var(--pct),#ffffff30 0);mask:radial-gradient(circle,transparent 58%,black 60%)}
+.lAward{font-weight:bold;font-size:4.4cqw}
+#app .league p{font-size:3.8cqw;color:#f6f1e9;margin:2cqw 0}
+#lWallet summary{color:#ffc35b;cursor:pointer}
+#app #eBank,#app #nBank{max-width:62%;overflow-wrap:anywhere;white-space:normal}
