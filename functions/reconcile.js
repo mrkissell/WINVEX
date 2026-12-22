@@ -1,3 +1,4 @@
+import {cabinTick} from '../cabin.js'
 import {awards} from '../league.js'
 import {closeExpired} from '../flights.js'
 import {writeTreasury} from '../treasury.js'
@@ -39,6 +40,7 @@ export async function onRequestPost({request,env,waitUntil}){
     }
     if(cloud&&payload.purpose==='workerReport'){
       await awards(db,Date.now())
+      try{await cabinTick(db,Date.now())}catch{console.error("Cabin payout pending")}
       if(![payload.cash,payload.history].every(x=>typeof x==='string'&&/^[a-zA-Z0-9 ]{1,40}$/.test(x)))return reject()
       await db.prepare('CREATE TABLE IF NOT EXISTS worker_report(id INTEGER PRIMARY KEY,stamp INTEGER,cash TEXT,history TEXT)').run()
       await db.prepare('INSERT OR REPLACE INTO worker_report VALUES(1,?,?,?)').bind(at,payload.cash,payload.history).run()

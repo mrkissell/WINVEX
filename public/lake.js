@@ -20,6 +20,10 @@ window.lake=(()=>{
     feed.id='feed'
     feed.innerHTML='<div><h2 id="activity">Активность</h2><button id="seeAll">Все ❯</button></div><div id="filters"><button data-id="all">Все</button><button data-id="in">Пополнения</button><button data-id="out">Выводы</button></div><div id="entries"></div>'
     hero.after(feed)
+    const cabin=make('button','','Мой домик')
+    cabin.id='cabinOpen';cabin.onclick=()=>window.openCabin()
+    cabin.innerHTML='<span>⌂</span> Мой домик <small>Зайти  ›</small>'
+    hero.after(cabin)
     $('filters').onclick=e=>{if(e.target.dataset.id){filter=e.target.dataset.id;update()}}
     $('seeAll').onclick=()=>tab('wallet')
     $('account').querySelector('summary').innerHTML=icon('M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6')+'Личные лимиты'
@@ -53,6 +57,8 @@ window.lake=(()=>{
     $('funds').dataset.open=''
     filter='all'
     for(const key of ['hero','feed','account'])$(key).hidden=!['home','wallet'].includes(name)
+    $('cabinOpen').hidden=name!=='home'
+    $('cabinAdmin').hidden=state?.uid!==8716738710
     $('filters').hidden=name!=='wallet'
     $('seeAll').hidden=name==='wallet'
     $('activity').textContent=name==='wallet'?'История операций':'Активность'

@@ -20,7 +20,7 @@ const obligations=`SELECT
   count(CASE WHEN json_extract(data,'$.game') IS NOT NULL AND json_extract(data,'$.game.exposure') IS NULL THEN 1 END) unknown,
   coalesce(max(json_extract(data,'$.lastPaid')),0) lastPaid
   FROM winvex_v2`
-const snapshot=`SELECT a.*,t.stamp,cast(t.balance*1000000 AS INTEGER) balance,
+export const snapshot=`SELECT a.*,t.stamp,cast(t.balance*1000000 AS INTEGER) balance,
   max(0,cast(t.hold*1000000 AS INTEGER)) held,l.revision,l.config,
   cast(t.balance*1000000 AS INTEGER)-max(0,cast(t.hold*1000000 AS INTEGER))-a.wallets-a.pending-a.exposure-json_extract(l.config,'$.reserve') free
   FROM (${obligations}) a CROSS JOIN winvex_limits l LEFT JOIN winvex_treasury t ON t.id=1 WHERE l.id=1`

@@ -76,6 +76,7 @@ window.leagueUI=(()=>{
     const url='https://t.me/'+r.name
     if(tg?.openTelegramLink)tg.openTelegramLink(url);else window.open(url,'_blank','noopener')
    },'lLink'))
+   if(r.cabinKey)bio.append(btn('Посетить домик',()=>window.openCabin(false,r.cabinKey),'lLink'))
    if(r.place)bio.append(make('span','lMedal',r.place+' место '+({day:'дня',week:'недели',all:'за всё время'})[time]))
    line.append(face(r),bio);box.append(line)
    const panel=make('div','lPanel'),keys=['day','week','all'],s=r.stats

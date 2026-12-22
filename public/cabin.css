@@ -1,0 +1,50 @@
+#app #cabinOpen{margin:4cqw 0 0;width:100%;display:flex;align-items:center;gap:12px;padding:14px 18px;background:linear-gradient(90deg,#10243b 15%,#08172c80),url(cabin.png) center 50%/cover;border:1px solid #e9c98266;border-radius:18px;color:#fff2d3;font:700 21px Georgia}
+#app #cabinOpen[hidden],main:not([data-page=home]) #cabinOpen{display:none!important}
+#cabinOpen small{margin-left:auto;color:#ffcf76;font:600 14px system-ui}
+#cabinOpen span{color:#ffcf76;font-size:27px}
+#cabin{position:fixed;inset:0;width:min(100%,510px);height:var(--screen,100dvh);max-height:100dvh;max-width:100%;background:#061629;color:#fff1d5;margin:auto;border:0;padding:0 0 calc(24px + env(safe-area-inset-bottom));overscroll-behavior:contain;font:15px/1.4 system-ui;box-sizing:border-box;overflow:auto}
+#cabin::backdrop{background:#020a16ee}
+#cabin *{box-sizing:border-box}
+#cabin header,#cabin nav,#cabin section,#cabin .options,#cabin label,#cabin .task{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#cabin header{position:sticky;top:0;z-index:4;background:#061629f5;padding:calc(6px + var(--head,0px)) 12px 6px;font:700 23px Georgia}
+#cabin header b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cabin button{border:1px solid #9fc3f22b;background:#12283f;color:inherit;border-radius:13px;padding:10px;min-height:42px;margin:0;font:600 14px system-ui;cursor:pointer}
+#cabin header button{min-width:42px;font-size:20px;color:#ffd385}
+#cabin .room{position:relative;aspect-ratio:1;background:url(cabin.png) center/cover;overflow:hidden}
+#cabin .room:before{content:'';position:absolute;inset:40% 64% 23% -4%;background:radial-gradient(#ffb2367a,transparent 68%);mix-blend-mode:screen;animation:fireGlow 1.3s infinite alternate}
+@keyframes fireGlow{0%,75%{opacity:.4}40%,100%{opacity:1;transform:scale(1.18)}}
+#cabin .badge,#cabin .snow{position:absolute;top:9px;left:10px;background:#061629cc;color:#ffdf9c;font-size:13px;border-radius:24px;padding:9px 13px}
+#cabin .snow{left:auto;right:10px;min-height:35px}
+#cabin .lights{position:absolute;left:33%;right:9%;top:13%;height:14%;display:flex;justify-content:space-between}
+#cabin .lights i{position:relative;font-style:normal;animation:fireGlow 2.5s infinite alternate;text-shadow:0 0 9px currentColor}
+#cabin .mat{position:absolute;inset:75% 8% 3% 1%;border-radius:38%;mix-blend-mode:multiply;opacity:.85;filter:blur(4px)}
+#cabin .pet{position:absolute;left:32%;bottom:7%;font-size:min(18vw,90px);filter:drop-shadow(0 5px 6px #441c0e88);animation:petBreathe 3s ease-in-out alternate infinite;transform-origin:bottom}
+@keyframes petBreathe{to{transform:scaleY(1.045)}}
+#cabin .flakes{position:absolute;inset:14% 12% 50% 35%;overflow:hidden}
+#cabin .flakes i{position:absolute;top:-15%;color:white;animation:cabinSnow 5s linear infinite}
+@keyframes cabinSnow{to{top:100%;transform:translateX(12px)}}
+#cabin section{padding:12px 16px;font-size:13px}
+#cabin progress{accent-color:#ffc260;min-width:0;width:38%}
+#cabin nav{position:static;width:100%;padding:4px 10px;overflow:auto;background:none;border:0;transform:none;height:auto}
+#cabin nav button,#cabin .options button{font-size:13px;flex:1;padding:8px}
+#cabin button.on,#cabin button.gold{color:#0c1c2e;background:linear-gradient(150deg,#ffde94,#f4a647)}
+#cabin article,#cabin output:not(:empty){display:block;padding:10px 15px}
+#cabin output{color:#ffcc82}
+#cabin h3{font:700 22px Georgia;margin:10px 0}
+#cabin p{font-size:14px;color:#c3d3e4;margin:8px 0}
+#cabin .task,#cabin article>.gold{width:100%;margin:6px 0;padding:13px;overflow-wrap:anywhere}
+#cabin .task b{color:#ffd08a;white-space:nowrap}
+#cabin button:disabled{opacity:.6}
+#cabin .catalog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+#cabin .catalog button{display:grid;gap:5px;justify-items:center;font-size:13px;padding:9px 3px}
+#cabin .catalog b{font-size:28px}
+#cabin .catalog small{color:#ffd08a}
+#cabin label{margin:8px 0}
+#cabin input{width:42%;font-size:16px;color:white}
+@media(prefers-reduced-motion:reduce){#cabin *,#cabin .room:before{animation:none!important}}
+
+#cabin .fox{width:38%;height:auto;bottom:6%;left:22%}
+#cabin .aurora{position:absolute;inset:14% 12% 63% 35%;background:linear-gradient(165deg,transparent 23%,#74fbc86b 38%,#9a72ff59 46%,transparent 56%);animation:fireGlow 8s infinite alternate;pointer-events:none}
+#cabinAdmin{width:100%;margin:10px 0}
+#cabin nav{flex-wrap:wrap}
+#cabin output:empty{display:none}

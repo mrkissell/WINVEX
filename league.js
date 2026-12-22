@@ -81,7 +81,11 @@ export async function league(db,uid,c,now){
    }
    const series=[0];for(const v of Object.values(days))series.push(series.at(-1)+v)
    const place=(await table(db,start,now)).findIndex(x=>x.uid===row.uid)+1
-   return {...player(row),stats,place,series,favorite:Object.keys(games).sort((a,b)=>games[b]-games[a])[0]}
+   let cabinKey
+   if(await db.prepare("SELECT name FROM sqlite_master WHERE name='cabins'").first()){
+    cabinKey=(await db.prepare('SELECT key FROM cabins WHERE uid=? AND public=1').bind(row.uid).first())?.key
+   }
+   return {...player(row),cabinKey,stats,place,series,favorite:Object.keys(games).sort((a,b)=>games[b]-games[a])[0]}
  }
  const list=await table(db,start,now)
  const ids=JSON.stringify(list.map(r=>r.uid))
