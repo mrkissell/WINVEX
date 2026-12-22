@@ -136,13 +136,14 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
     db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.score',12000000) WHERE uid=42")
     const live=await (await send('view')).json()
     await riskPanel(env.DB,{action:'setRisk',revision:2,reserve:'10',crash:rule,mines:rule,quick:rule})
-    const bet={gameVersion:'lake1',stake:'1',test:false,side:'high',chance:50,commit:live.commit,client:'test-client-123',limitRevision:3}
+    const bet={gameVersion:'lake80',stake:'1',test:false,side:'high',step:50,commit:live.commit,client:'test-client-123',limitRevision:3}
     const spin=async()=> (await send('number',live.version,2,bet)).json()
     const response=await spin()
     assert.equal(response.error,undefined)
     const r=response.lastRound
     assert.equal(r.kind,'number')
-    assert.equal(r.payout,r.value>=500000?1200000:0)
+    assert.equal(r.cut,Math.round(7685e6/11685))
+    assert.equal(r.payout,r.value>=1000000-r.cut?1200000:r.rescued?1050000:0)
     assert.equal(response.score,formatFC(11000000+r.payout))
     assert.ok((await spin()).error)
     const log=await dashboard(env.DB,{action:'audit',bet:r.id})
@@ -1203,7 +1204,7 @@ test('signed local API, real wallet simulation, proof, limits, admin log and pro
       const res=await request(uid,uid===24?'cash':'view',{version:placed.version,roundId:placed.game.id})
       assert.equal(res.game,null)
       if(uid===24)assert.ok(+res.score>=10.62&&+res.score<11)
-      else assert.equal(res.score,uid===23?'10.5':'9')
+      else assert.equal(res.score,uid===23?'10.5':res.lastRound.rescued?'10.05':'9')
       assert.equal((await request(uid,'view')).score,res.score)
     }
   })

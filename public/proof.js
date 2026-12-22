@@ -87,6 +87,10 @@ export function aurora(rand,slot='classic'){
   }
   return {lights,spins,x,slot}
 }
+// Solve p*x + (1-p)*0.03*1.05 = 0.80, rounded to one number.
+export function numberCut(x){
+  return Math.round(7685e6/(100*x-315))
+}
 export async function secondChance(p,id){
   const draw=await generator({...p,kind:p.kind+"-second-v1",client:p.client+":"+id})
   return draw(100)<3
@@ -139,8 +143,13 @@ export async function verify(bet,detail){
   }
   if(k==='darts')return r.radius===rand(10000)&&r.angle===rand(360)&&match(r.radius<400?500:r.radius<1600?200:r.radius<4800?50:0)
   if(k==='number'){
-    const win=r.side==='low'?r.value<r.chance*10000:r.value>=1000000-r.chance*10000
-    return !!r.rescued===(!win&&hit)&&r.value===rand(1000000)&&match(win?Math.floor(6000/r.chance):hit?105:0)
+    const modern=r.step!=null
+    if(modern&&(!eligible||!Number.isInteger(r.step)||r.step<1||r.step>59||!['low','high'].includes(r.side)))return false
+    const factor=Math.floor(6000/(modern?r.step:r.chance))
+    const cut=modern?numberCut(factor):r.chance*10000
+    if(modern&&cut!==r.cut)return false
+    const win=r.side==='low'?r.value<cut:r.value>=1000000-cut
+    return !!r.rescued===(!win&&hit)&&r.value===rand(1000000)&&match(win?factor:hit?105:0)
   }
   const check=routeResult(k,r.route,r.level,rand)
   return match(check.x)&&Object.keys(check).every(key=>JSON.stringify(check[key])===JSON.stringify(r[key]))

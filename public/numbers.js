@@ -45,12 +45,12 @@ function quote(){
  const x=Math.floor(6000/chance)
  const rule=testMode?null:state.limits.quick
  const available=Math.round(balance()*1e6)
- const max=Math.min(available,rule?.stake??available,Number(BigInt(rule?.payout??Number.MAX_SAFE_INTEGER)*100n/BigInt(x)))
+ const max=Math.min(available,rule?.stake??available,Number(BigInt(rule?.payout??Number.MAX_SAFE_INTEGER)*100n/BigInt(Math.max(105,x))))
  return {chance,x,max,rule,available}
 }
 function paint(){
  if(page!=='numbers'||locked)return
- const {chance,x,max,rule,available}=quote(),cut=chance*10000
+ const {chance,x,max,rule,available}=quote(),cut=Math.round(7685e6/(100*x-315))
  $('nLow').lastChild.textContent='0 – '+fmt(cut-1)
  $('nHigh').lastChild.textContent=fmt(1000000-cut)+' – 999 999'
  $('nLow').setAttribute('aria-pressed',!high)
@@ -93,7 +93,7 @@ go.onclick=async()=>{
  locked=true;$('nControls').disabled=true
  go.textContent='Розыгрыш…';hint.textContent=''
  try{
-  await api('number',undefined,{gameVersion:'lake1',chance:quote().chance,side:high?'high':'low',stake:bet.value.replace(',','.'),test:testMode,client:crypto.randomUUID(),commit:state.commit,expectedHash:state.commit,limitRevision:state.limits.revision})
+  await api('number',undefined,{gameVersion:'lake80',step:quote().chance,side:high?'high':'low',stake:bet.value.replace(',','.'),test:testMode,client:crypto.randomUUID(),commit:state.commit,expectedHash:state.commit,limitRevision:state.limits.revision})
   const r=state.lastRound
   if(!r||r.id===old||r.kind!=='number'){
     $('nLabel').textContent=$('notice').textContent||'Обновите баланс'

@@ -1,5 +1,5 @@
 import {changeBalance,pack,parseMineStake,formatFC,displayFC} from './amounts.js'
-import {aurora,slotPeak,diceOdds,layout,routeOdds,routeResult,firstPickLayout,placeOffsets} from './public/proof.js'
+import {numberCut,aurora,slotPeak,diceOdds,layout,routeOdds,routeResult,firstPickLayout,placeOffsets} from './public/proof.js'
 export const UNIT=1e6
 // At 10x the final wallet is the starting balance plus nine stakes.
 export function practiceCrashMax(score){
@@ -61,7 +61,8 @@ function instant(s,c,now,event,limits){
   if(s.banned||s.version!==c.version){event.error='Обновите игру перед ставкой.';return null}
   const stake=parseStake(c.stake),kind=c.action
   if(!stake||stake>s.score){event.error='Проверьте сумму ставки.';return null}
-  const chance=c.chance,side=c.side
+  const modern=kind==='number'&&c.gameVersion==='lake80'
+  const chance=modern?c.step:c.chance,side=c.side
   if(kind==='number'&&(!Number.isInteger(chance)||chance<1||chance>59||!['low','high'].includes(side))){
     event.error='Проверьте диапазон.';return null
   }
@@ -99,15 +100,16 @@ function instant(s,c,now,event,limits){
     x=dartX(detail.radius)
   }else{
     const value=rand(1000000)
-    detail={value,chance,side}
-    x=(side==='low'?value<chance*10000:value>=1000000-chance*10000)?max:0
+    const cut=modern?numberCut(max):chance*10000
+    detail=modern?{value,step:chance,cut,side}:{value,chance,side}
+    x=(side==='low'?value<cut:value>=1000000-cut)?max:0
   }
   if(kind==='number'&&event.second!=null){
     detail.second=1
     if(!x&&event.second){detail.rescued=true;x=105}
   }
   const payout=pay(x)
-  event.round={kind,id,stake,start:now,rtp:60,proof:event.proof}
+  event.round={kind,id,stake,start:now,rtp:modern?80:60,proof:event.proof}
   event.payout=payout
   event.x=x
   s.score=s.score-stake+payout

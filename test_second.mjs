@@ -30,3 +30,18 @@ test('proof verifies only earned second payouts',async()=>{
  }
 })
 
+test('Lake 80: all slider positions, both boundaries, rescue included',()=>{
+ for(let step=1;step<=59;step++){
+  const x=Math.floor(6000/step)
+  const p=(.8-.03*1.05)/(x/100-.03*1.05)
+  const cut=Math.round(p*1e6)
+  assert.ok(Math.abs(cut/1e6*x/100+(1-cut/1e6)*.03*1.05-.8)<.000031)
+  for(const side of ['low','high'])for(const win of [true,false])for(const second of [true,false]){
+   const value=side==='low'?cut-Number(win):1000000-cut-Number(!win)
+   const s={score:1000000,version:0},event={second,rand:()=>value}
+   play(s,{version:0,stake:'1',action:'number',gameVersion:'lake80',step,side},1,event)
+   assert.equal(s.lastRound.cut,cut)
+   assert.equal(s.score,win?x*10000:second?1050000:0)
+  }
+ }
+})
