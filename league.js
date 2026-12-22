@@ -10,7 +10,7 @@ const rounds=`SELECT b.uid,b.kind,b.payout,b.stake,
  FROM winvex_bets b WHERE b.payout IS NOT NULL AND instr(b.kind,':')=0`
 async function table(db,start,end,all=false){
  const {results}=await db.prepare(`WITH played AS (${rounds})
- SELECT uid,total(payout-stake) net, total(CASE WHEN payout>=stake THEN payout-stake ELSE (payout-stake)*0.2 END) points FROM played WHERE settled>=? AND settled<?
+ SELECT uid,total(payout-stake) net FROM played WHERE settled>=? AND settled<?
  GROUP BY uid ${all?'':'HAVING total(payout-stake)>0'} ORDER BY net DESC,uid`).bind(start,end).all()
  return results
 }
@@ -83,6 +83,8 @@ export async function league(db,uid,c,now){
    return {...player(row),stats,place,series,favorite:Object.keys(games).sort((a,b)=>games[b]-games[a])[0]}
  }
  const list=await table(db,start,now,true)
+ const lifetime=start&&list.length?await table(db,0,now,true):list
+ const totals=new Map(lifetime.map(r=>[r.uid,r.net]))
  const ids=JSON.stringify(list.map(r=>r.uid))
  const scope=" WHERE uid IN (SELECT value FROM json_each(?))"
  const profiles=async()=>list.length?(await db.prepare('SELECT '+fields+' FROM winvex_v2'+scope).bind(ids).all()).results:[]
@@ -92,8 +94,8 @@ export async function league(db,uid,c,now){
    users=await profiles()
  }
  const byId=new Map(users.map(u=>[u.uid,u]))
- const entries=list.map((r,i)=>({...player(byId.get(r.uid)||{}),place:r.net>0?i+1:null,net:r.net,points:Math.round(r.points*5)/5,me:r.uid===uid}))
+ const entries=list.map((r,i)=>({...player(byId.get(r.uid)||{}),place:r.net>0?i+1:null,net:r.net,lifetimeNet:totals.get(r.uid)??r.net,me:r.uid===uid}))
  const eligible=entries.filter(r=>r.place)
- const participants=entries.sort((a,b)=>b.points-a.points||b.net-a.net).map((r,i)=>({...r,position:i+1}))
+ const participants=entries.sort((a,b)=>b.lifetimeNet-a.lifetimeNet||b.net-a.net).map((r,i)=>({...r,position:i+1}))
  return {rows:eligible.slice(0,50),me:eligible.find(r=>r.me),participants}
 }

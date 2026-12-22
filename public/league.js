@@ -119,17 +119,14 @@ window.leagueUI=(()=>{
     const b=btn('',()=>openPlayer(r),'lRow'+(m?' lMe':''))
     const nick=make('b','',name(r))
     if(m)nick.append(make('small','','Вы'))
-    b.append(make('span','',String(r.position)),face(r),nick,make('strong','',shortScore(r.points??r.net,'очк.')),make('span','','›'))
-    b.setAttribute('aria-label',name(r)+' · '+signed(r.net))
-    b.querySelector('strong').append(make('small','',shortScore(r.net,'FC')))
+    b.append(make('span','',String(r.position)),face(r),nick,make('strong','',shortScore(r.lifetimeNet,'FC')),make('span','','›'))
+    b.setAttribute('aria-label',name(r)+' · За всё время '+signed(r.lifetimeNet))
     return b
    }
    box.append(make('small','lCaption','Призы получают три лидера с чистой прибылью на основных FC.'))
    const list=make('div','lPanel lRows')
-   const info=make('details','lInfo')
-   info.append(make('summary','','Как считаются очки?'),make('p','','Из прибыли по выигранным ставкам вычитаем 20% потерь. Призы зависят только от чистой прибыли в FC.'))
-   list.append(make('h3','','Все участники'),info)
-   const participants=data.participants??data.rows.map((r,i)=>({...r,position:i+1}))
+   list.append(make('h3','','Все участники'),make('small','lCaption','Чистый выигрыш за всё время · основные FC'))
+   const participants=data.participants||[]
    if(!participants.length)list.append(make('p','lCaption','Пока нет завершённых игр на основных FC'))
    for(const r of participants)list.append(row(r))
    box.append(list)
