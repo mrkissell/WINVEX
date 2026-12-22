@@ -30,12 +30,26 @@ body.bonusOpen :is(#hero,#funds,#feed,#account),main[data-page=topNav] :is(#who,
 .lTiles div{flex:1;min-width:0;overflow-wrap:anywhere}
 .lTiles div+div{border-left:1px solid #fff3}
 .lTiles strong{display:block;font-size:4cqw;color:#ffe3ae;margin-top:1.2cqw}
-#app .league .lRow{display:grid;grid-template-columns:auto auto 1fr auto auto;align-items:center;gap:2.5cqw;width:100%;text-align:left;padding:2cqw 0;min-height:14cqw}
+#app .league .lRow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;align-items:center;gap:2.5cqw;width:100%;text-align:left;padding:2cqw 0;min-height:14cqw}
 #app .league .lRow+.lRow{border-top:1px solid #fff3}
 .lRow b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.lRow strong{color:#ffd078;max-width:33cqw;overflow-wrap:anywhere}
+.lRow strong{color:#ffd078;white-space:nowrap;font-size:3.55cqw;font-variant-numeric:tabular-nums}
 #app .league .lMe{padding:2cqw;border-color:#ffce76;background:#54361080}
-#app .league .lRows{padding-block:1cqw}
+#app .league .lRows{padding:3.5cqw 2.5cqw}
+#app .league .lRow{gap:1.6cqw;font-size:3.6cqw}
+#app .league .lRow b small{display:block;color:#ffd078}
+#app .league .lRow.lMe{padding:1.5cqw 1cqw;border-radius:3cqw}
+.lInfo{text-align:center;color:#ffd078;font-size:3.5cqw;padding-bottom:2cqw}
+.lInfo summary{cursor:pointer}
+.lPodium.few{min-height:0;flex-direction:column;align-items:stretch;gap:2cqw;padding-block:4cqw}
+#app .league .few .lWinner{display:grid;width:100%;grid-template-columns:8cqw 14cqw minmax(0,1fr) auto;gap:2cqw;padding:2cqw;border:1px solid var(--metal);border-radius:5cqw;background:#041322cc}
+.few .lWinner .lFace{width:14cqw;font-size:5cqw}
+.few .lWinner .lNick{justify-self:start;border:none;background:none;margin:0;padding:0;font-weight:600}
+.few .lWinner strong{grid-column:1;grid-row:1;background:none;border:0}
+.few .place1:before{top:-2.5cqw;left:3cqw;font-size:6cqw}
+.few .lWinner small{white-space:nowrap}
+.lWinner small{font-variant-numeric:tabular-nums;font-size:3cqw}
+
 #app .league .lCaption{display:block;text-align:center;font-size:3.6cqw;color:#fff1d7}
 #app .league .lBack{padding:1cqw 0;color:#ffd483}
 .lPerson{display:flex;gap:4cqw;align-items:center;margin:6cqw 0}

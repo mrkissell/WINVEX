@@ -88,6 +88,12 @@ window.leagueUI=(()=>{
    panel.append(tiles);box.append(panel,make('div','lPanel lAward','Любимая игра · '+(titles[r.favorite]||'—')))
   }catch(e){if(seq===id)box.append(make('p','',e.message))}
  }
+ function shortScore(raw,unit){
+  const v=raw/1e6,a=Math.abs(v)
+  const [scale,suffix]=a>=1e9?[1e9,' млрд']:a>=1e6?[1e6,' млн']:a>=1e5?[1000,' тыс.']:[1,'']
+  const text=a>0&&a<0.01?'<0,01':(a/scale).toLocaleString('ru',{maximumFractionDigits:2})
+  return (v<0?'−':v>0&&unit==='FC'?'+':'')+text+suffix+' '+unit
+ }
  async function ranking(){
   card=null
   const id=++seq,box=$('lTop'),week=period==='week'
@@ -101,22 +107,28 @@ window.leagueUI=(()=>{
    const data=await extraRequest('league',{period})
    if(seq!==id)return
    podium.textContent=data.rows.length?'':'Пока нет игроков с положительным результатом'
-   for(const n of [2,1,3]){
+   podium.classList.toggle("few",data.rows.length<3)
+   for(const n of data.rows.length<3?[1,2]:[2,1,3]){
     const r=data.rows[n-1];if(!r)continue
     const b=btn('',()=>openPlayer(r),'lWinner place'+n)
-    b.append(face(r),make('span','lNick',name(r)),make('strong','',String(n)),make('small','',signed(r.net)))
+    b.append(face(r),make('span','lNick',name(r)),make('strong','',String(n)),make('small','',shortScore(r.net,'FC')))
     podium.append(b)
    }
    const row=r=>{
     const m=r.me
     const b=btn('',()=>openPlayer(r),'lRow'+(m?' lMe':''))
-    b.append(make('span','',r.position+(m?' · Вы':'')),face(r),make('b','',name(r)),make('strong','',Number((r.points??r.net)/1e6).toLocaleString('ru',{maximumFractionDigits:2})+' очк.'),make('span','','›'))
-    b.querySelector('strong').append(make('small','',signed(r.net)))
+    const nick=make('b','',name(r))
+    if(m)nick.append(make('small','','Вы'))
+    b.append(make('span','',String(r.position)),face(r),nick,make('strong','',shortScore(r.points??r.net,'очк.')),make('span','','›'))
+    b.setAttribute('aria-label',name(r)+' · '+signed(r.net))
+    b.querySelector('strong').append(make('small','',shortScore(r.net,'FC')))
     return b
    }
    box.append(make('small','lCaption','Призы получают три лидера с чистой прибылью на основных FC.'))
    const list=make('div','lPanel lRows')
-   list.append(make('h3','','Все участники'),make('small','lCaption','Для списка учитываем всю прибыль выигранных ставок и вычитаем 20% потерь. Очки не влияют на призы.'))
+   const info=make('details','lInfo')
+   info.append(make('summary','','Как считаются очки?'),make('p','','Из прибыли по выигранным ставкам вычитаем 20% потерь. Призы зависят только от чистой прибыли в FC.'))
+   list.append(make('h3','','Все участники'),info)
    const participants=data.participants??data.rows.map((r,i)=>({...r,position:i+1}))
    if(!participants.length)list.append(make('p','lCaption','Пока нет завершённых игр на основных FC'))
    for(const r of participants)list.append(row(r))
