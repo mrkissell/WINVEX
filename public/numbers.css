@@ -2,7 +2,7 @@
 #enterNumbers:before{content:'↓  ↑';position:absolute;top:36%;left:0;right:0;color:#ffcc76;font:700 10cqw Georgia;text-shadow:0 2px 6px #001122}
 main[data-page=numbers] :is(header,#notice),main[data-page=numbers]+nav#dock{display:none!important}
 body:has(#numbers:not([hidden])) main[data-page=numbers]{height:var(--screen);padding:0}
-#numbers{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:max(var(--screen),calc(600px + var(--head) + var(--bottom)));padding:calc(6px + var(--head)) max(4%,var(--edge)) calc(8px + var(--bottom));color:#fff6e6;background:linear-gradient(transparent 29%,#03152a47 54%,#01122599),url(numbers.png) top center/100% 100%;text-shadow:0 2px 5px #001226;font:500 clamp(14px,4cqw,19px)/1.3 'Segoe UI',sans-serif}
+#numbers{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:max(var(--screen),calc(540px + var(--head) + var(--bottom)));padding:calc(6px + var(--head)) max(4%,var(--edge)) calc(clamp(8px,3vh,30px) + var(--bottom));color:#fff6e6;background:linear-gradient(transparent 29%,#03152a47 54%,#01122599),url(numbers.png) top center/100% 100%;text-shadow:0 2px 5px #001226;font:500 clamp(14px,4cqw,20px)/1.25 Georgia,serif}
 #numbers:before{content:'';position:absolute;inset:31% 0 0;z-index:-1;background:repeating-linear-gradient(176deg,transparent 0 9px,#f9da9026 10px,transparent 12px 21px);mask-image:linear-gradient(90deg,transparent,#0004 25%,transparent 50%,#000 77%,transparent);animation:nRipple 5s ease-in-out infinite alternate;pointer-events:none}
 @keyframes nRipple{to{background-position:10px 22px;opacity:.22}}
 @media(prefers-reduced-motion:reduce){#numbers:before{animation:none}}
@@ -16,32 +16,41 @@ body:has(#numbers:not([hidden])) main[data-page=numbers]{height:var(--screen);pa
 #nRecent .nGold,#nCut{color:#ffc364}
 #nScene{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;padding:8px 2% clamp(12px,4vh,50px)}
 #nLabel{margin-bottom:9px;overflow-wrap:anywhere}
-#nDigits{gap:1.5%}
-#nDigits b{flex:1;position:relative;font:bold clamp(28px,10cqw,58px)/1.5 Georgia;background:linear-gradient(#123046,#04101d 49%,#000 50%,#0d263c 51%,#030d1a);box-shadow:0 5px 7px #001020bd,inset 0 1px 2px #ffdb91;border:1px solid #dfa85e;border-radius:10px}
-#nDigits b:after{content:'';position:absolute;inset:49% 0 auto;height:1px;background:#0008}
-#nControls{display:grid;gap:8px;min-width:0;margin:0;padding:0;border:0}
-#numbers .nGlass{padding:9px 12px}
-#numbers #nRange{display:block;appearance:none;width:100%;height:30px;background:linear-gradient(to right,#8bd4ff var(--cut),#ffbf53 var(--cut)) center/100% 6px no-repeat;padding:0;margin:0;border:0;touch-action:pan-y}
-#nRange::-webkit-slider-thumb{appearance:none;background:#fff3d7;width:22px;height:22px;border-radius:50%;box-shadow:0 2px 6px #0008}
-#numbers .nSides button{flex:1;padding:10px 1px;font-weight:700;font-size:1.12em}
-#numbers .nSides button[aria-pressed=true]{background:#914e127d;border-color:#ffd06d;box-shadow:inset 0 0 14px #ffc36144}
-#numbers .nSides span{display:block;font-size:.75em;font-weight:400;margin-top:3px}
-#numbers .nGlass label{margin:0;font:inherit;color:inherit}
-#numbers .nGlass div+label{margin:8px 0}
-#numbers #nBank{font-size:.88em;opacity:1}
-#numbers .nInput{border:1px solid #96ccf580;border-radius:11px;padding:4px}
-#numbers #nBet{width:0;flex:1;min-width:0;font-size:18px;padding:7px;background:transparent;border:0;color:white}
-#numbers .nInput button{background:#345674b5;border-radius:9px;padding:0 10px;height:40px}
-#numbers #nGo{background:linear-gradient(#ffda82,#ffa734);color:#081a30;min-height:49px;font-size:1.15em;font-weight:750;border-radius:14px}
-#nHint{text-align:center;font-size:.88em;min-height:1.3em}
-@media(max-height:690px){#numbers .nGlass{padding:5px 9px}#nControls{gap:5px}#nScene{padding-bottom:10px}}
 html body.inNumbers nav#dock,body.inNumbers main header,body.inNumbers main #notice{display:none!important}
 html body.inNumbers main[data-page]{height:var(--screen)!important;padding:0!important}
-#numbers .nSides button{display:block;line-height:1.45}
-#numbers .nSides span{white-space:nowrap}
-#numbers #nBank{background:transparent;border:0;box-shadow:none}
-@media(max-height:620px){
- #numbers{min-height:max(var(--screen),calc(530px + var(--head) + var(--bottom)))}
- #numbers .nSides button{padding-block:5px}
- #numbers #nGo{min-height:42px}
+#numbers{--rim:1px solid #f6d79c85;--gold:linear-gradient(165deg,#ffe7a4,#efb553 41%,#c28129 84%,#ffd47c);--light:inset 0 1px 3px #fffbd5,inset 0 -2px 6px #ffd775,0 2px 13px #efaa403d;color:#fff1ce}
+#numbers .nHead button{border:none;box-shadow:none}
+#nDigits{gap:1.2%;perspective:800px}
+#nDigits b{flex:1;position:relative;font:500 clamp(30px,11.7cqw,66px)/1.6 Georgia;--tile:linear-gradient(165deg,#ffffff21,transparent 35%),linear-gradient(#203140,#0b1622 49%,#05090f 50%,#253545 51%,#111d2b 85%,#765734);background:var(--tile);box-shadow:0 7px 9px #001020ba,inset 0 1px 3px #ffefcb,inset 0 -2px 4px #ffcc7e;border:var(--rim);border-radius:2.6cqw;perspective:340px}
+#nDigits i{position:absolute;inset:0;border-radius:inherit;font:inherit;background:var(--tile);clip-path:inset(0 0 50%);backface-visibility:hidden}
+#nDigits i.lower{clip-path:inset(50% 0 0)}
+#nDigits b:after{content:'';position:absolute;inset:49% -1px auto;height:2px;background:linear-gradient(90deg,#eeaf51 5%,#0005 5% 95%,#eeaf51 95%)}
+#nLabel{align-self:center;font:600 .85em system-ui;background:#051526b8;border-radius:20px;padding:4px 12px}
+#nControls{display:grid;grid-template-columns:100%;gap:clamp(10px,2.7vh,26px);min-width:0;margin:0;padding:0;border:0}
+.nOdds{display:flex;align-items:center;justify-content:center;text-shadow:0 1px 5px black,0 0 8px black}
+.nOdds span{padding:0 4%;white-space:nowrap}
+#nFactor{border-left:1px solid #ffdfaa}
+.nOdds b{font-size:1.24em;color:#ffd476}
+#numbers .nSides{border:var(--rim);border-radius:50px;background:linear-gradient(#263644c9,#091520bd);backdrop-filter:blur(12px);gap:0}
+#numbers .nSides button{flex:1;display:block;border:none;background:none;box-shadow:none;border-radius:50px;font-weight:bold;font-size:1.12em;min-height:clamp(51px,7.8vh,80px)}
+#numbers .nSides span{display:block;font-size:.74em;font-weight:400;margin-top:3px;white-space:nowrap}
+#numbers .nSides button[aria-pressed=true],#numbers #nGo{color:#201300;background:var(--gold);box-shadow:var(--light);text-shadow:none}
+#numbers .nGlass{padding:3.5cqw 4cqw;border:var(--rim);border-radius:6cqw;background:linear-gradient(150deg,#273746b5,#091622dc 54%,#293541ad);backdrop-filter:blur(14px)}
+#numbers .nGlass label{margin:0 0 2cqw;color:inherit;font:inherit}
+#numbers #nBank{border:0;box-shadow:none;font:500 .83em system-ui;color:#ffe1a1;overflow-wrap:anywhere;max-width:70%}
+#numbers .nInput button,#numbers .stepper{background:#08172899;border:var(--rim);border-radius:10px;height:clamp(40px,5.8vh,56px)}
+#numbers .stepper{flex:1;min-width:0;gap:0}
+#numbers .nInput>button{padding:0 2cqw}
+#numbers .stepper button{border:none;background:#fff1;box-shadow:none;width:23%;height:100%;font-size:1.3em}
+#numbers #nBet{width:0;flex:1;min-width:0;text-align:center;font:600 clamp(16px,5.4cqw,26px) Georgia;padding:4px 0;background:transparent;border:0;color:inherit}
+#nHint{display:block;text-align:center;min-height:1.3em;border-top:1px solid #ffdfac66;padding-top:2cqw;margin-top:3cqw}
+#numbers #nGo{width:100%;border-radius:14px;min-height:clamp(44px,6.6vh,62px);font-size:1.23em;font-weight:bold;margin-top:5px}
+@media(max-height:690px){
+ #nScene{padding:4px 1% 10px}
+ #nControls{gap:8px}
+ #numbers .nGlass{padding:8px 10px}
+ #nHint{padding-top:4px;margin-top:5px}
+ #nDigits b{line-height:1.35}
+ #numbers{padding-bottom:calc(6px + var(--bottom))}
 }
+

@@ -5,23 +5,32 @@ root.innerHTML=`
 <div id="nRecent"></div>
 <div id="nScene"><strong id="nLabel" aria-live="polite"></strong><div id="nDigits"></div></div>
 <fieldset id="nControls">
-<div class="nGlass"><label for="nRange">Выбор стороны <b id="nCut"></b></label>
-<input id="nRange" type="range" min="0" max="1" step="1" value="1"><small>Меньше <span>Больше</span></small></div>
+<div class="nOdds"><span id="nChance"></span><span id="nFactor"></span></div>
 <div class="nSides"><button id="nLow">↓ Меньше<span></span></button><button id="nHigh">↑ Больше<span></span></button></div>
-<div class="nGlass"><div><span id="nChance"></span><span id="nFactor"></span></div>
+<div class="nGlass">
 <label for="nBet">Ставка, FC <button type="button" id="nBank"></button></label>
-<div class="nInput"><input id="nBet" inputmode="decimal" autocomplete="off" value="1" maxlength="17"><button id="nHalf">½</button><button id="nDouble">×2</button><button id="nMax">Макс</button></div></div>
-<small style="display:block;text-align:center;color:#ffe0a8;font:12px/1.3 system-ui;margin:4px 0">Второй шанс · при нулевой выплате шанс 3% получить 1,05× ставки</small><button id="nGo">Сделать ставку</button><output id="nHint"></output></fieldset>`
-const range=$('nRange'),bet=$('nBet'),go=$('nGo'),hint=$('nHint')
+<div class="nInput"><div class="stepper"><button id="nMinus" aria-label="Уменьшить на 1 FC">−</button><input id="nBet" inputmode="decimal" autocomplete="off" value="1" maxlength="17"><button id="nPlus" aria-label="Увеличить на 1 FC">+</button></div><button id="nHalf">½</button><button id="nDouble">×2</button><button id="nMax">Макс</button></div><output id="nHint"></output>
+<small style="display:block;text-align:center;color:#ffe0a8;font:12px/1.3 system-ui;margin:4px 0">Второй шанс · при нулевой выплате шанс 3% получить 1,05× ставки</small><button id="nGo">Сделать ставку</button></div></fieldset>`
+const bet=$('nBet'),go=$('nGo'),hint=$('nHint')
 const fmt=v=>String(v).padStart(6,'0').replace(/^(...)/,'$1 ')
 const fc=v=>(v/1e6).toFixed(6).replace(/\.?0+$/,'')
 const amount=()=>/^\d{1,10}([.,]\d{1,6})?$/.test(bet.value)?Math.round(Number(bet.value.replace(',','.'))*1e6):0
 let high=true,locked=false
 function digits(value,animate){
+ const previous=$('nDigits').textContent
  const els=[...String(value??'––––––').padStart(6,'0')].map(c=>make('b','',c))
  $('nDigits').replaceChildren(...els)
  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)els.forEach((el,i)=>{
-   el.animate([{transform:'perspective(220px) rotateX(-86deg)',opacity:.2},{transform:'perspective(220px) rotateX(8deg)',offset:.76},{transform:'none'}],{duration:320,delay:i*85,fill:'backwards'})
+   const base=make('i','lower',previous[i]||'–');base.setAttribute('aria-hidden','true');el.append(base)
+   const flap=make('i','',previous[i]||'–')
+   flap.setAttribute('aria-hidden','true')
+   el.append(flap)
+   const delay=i*75
+   flap.animate([{transform:'rotateX(0deg)'},{transform:'rotateX(-90deg)'}],{duration:160,delay,fill:'both'})
+   const lower=make('i','lower',el.firstChild.textContent)
+   lower.setAttribute('aria-hidden','true')
+   el.append(lower)
+   lower.animate([{transform:'rotateX(90deg)'},{transform:'rotateX(-6deg)',offset:.8},{transform:'rotateX(0deg)'}],{duration:190,delay:delay+160,fill:'both'})
  })
 }
 function history(){
@@ -42,14 +51,12 @@ function quote(){
 function paint(){
  if(page!=='numbers'||locked)return
  const {chance,x,max,rule,available}=quote(),cut=chance*10000
- $('nCut').textContent=high?'Больше':'Меньше'
- range.style.setProperty('--cut',(high?100:0)+'%')
  $('nLow').lastChild.textContent='0 – '+fmt(cut-1)
  $('nHigh').lastChild.textContent=fmt(cut)+' – 999 999'
  $('nLow').setAttribute('aria-pressed',!high)
  $('nHigh').setAttribute('aria-pressed',high)
- $('nChance').textContent='Шанс попадания '+chance+'%'
- $('nFactor').textContent='Коэффициент '+(x/100).toFixed(2).replace('.',',')+'×'
+ $('nChance').replaceChildren('Шанс ',make('b','',chance+'%'))
+ $('nFactor').replaceChildren('Коэффициент ',make('b','',(x/100).toFixed(2).replace('.',',')+'×'))
  $('nBank').textContent=(leagueUI.useBonus()?'Бонусный ⇄ ':'Основной ⇄ ')+fc(available)+' FC'
  $('nBank').disabled=locked
  const stake=amount(),wallet=!testMode&&!available
@@ -60,13 +67,16 @@ function paint(){
 }
 function switchSide(next){
  high=next
- range.value=high?'1':'0'
- range.setAttribute('aria-valuetext',high?'Больше':'Меньше')
  paint()
 }
-range.oninput=()=>switchSide(range.value==='1')
 $('nHigh').onclick=()=>switchSide(true)
 $('nLow').onclick=()=>switchSide(false)
+for(const [id,delta] of [['nMinus',-1],['nPlus',1]])$(id).onclick=()=>{
+ const max=quote().max
+ if(!max)return
+ bet.value=fc(Math.min(max,Math.max(0,amount()+delta*1e6)))
+ paint()
+}
 bet.oninput=paint
 for(const [id,f] of [['nHalf',.5],['nDouble',2],['nMax',Infinity]])$(id).onclick=()=>{
  bet.value=fc(id==='nMax'?quote().max:Math.min(quote().max,Math.floor(amount()*f)));paint()
