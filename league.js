@@ -8,10 +8,10 @@ export function boundary(now,week=false){
 const rounds=`SELECT b.uid,b.kind,b.payout,b.stake,
  coalesce((SELECT at FROM round_events WHERE bet=b.id ORDER BY seq DESC LIMIT 1),b.started) settled
  FROM winvex_bets b WHERE b.payout IS NOT NULL AND instr(b.kind,':')=0`
-async function table(db,start,end){
+async function table(db,start,end,all=false){
  const {results}=await db.prepare(`WITH played AS (${rounds})
- SELECT uid,total(payout-stake) net FROM played WHERE settled>=? AND settled<?
- GROUP BY uid HAVING total(payout-stake)>0 ORDER BY net DESC,uid`).bind(start,end).all()
+ SELECT uid,total(payout-stake) net, total(CASE WHEN payout>=stake THEN payout-stake ELSE (payout-stake)*0.2 END) points FROM played WHERE settled>=? AND settled<?
+ GROUP BY uid ${all?'':'HAVING total(payout-stake)>0'} ORDER BY net DESC,uid`).bind(start,end).all()
  return results
 }
 export async function awards(db,now){
@@ -74,16 +74,18 @@ export async function league(db,uid,c,now){
    const place=(await table(db,start,now)).findIndex(x=>x.uid===row.uid)+1
    return {...player(row),stats,place,series,favorite:Object.keys(games).sort((a,b)=>games[b]-games[a])[0]}
  }
- const list=await table(db,start,now)
- const top=list.slice(0,50),index=list.findIndex(x=>x.uid===uid)
- if(index>=50)top.push(list[index])
- const ids=top.map(r=>r.uid)
- const profiles=async()=>ids.length?(await db.prepare('SELECT '+fields+' FROM winvex_v2 WHERE uid IN ('+ids.map(()=>'?').join(',')+')').bind(...ids).all()).results:[]
+ const list=await table(db,start,now,true)
+ const ids=JSON.stringify(list.map(r=>r.uid))
+ const scope=" WHERE uid IN (SELECT value FROM json_each(?))"
+ const profiles=async()=>list.length?(await db.prepare('SELECT '+fields+' FROM winvex_v2'+scope).bind(ids).all()).results:[]
  let users=await profiles()
  if(users.some(r=>!r.key)){
-   await db.prepare("UPDATE winvex_v2 SET data=json_set(data,'$.leagueKey',lower(hex(randomblob(18)))) WHERE uid IN ("+ids.map(()=>'?').join(',')+") AND json_extract(data,'$.leagueKey') IS NULL").bind(...ids).run()
+   await db.prepare("UPDATE winvex_v2 SET data=json_set(data,'$.leagueKey',lower(hex(randomblob(18))))"+scope+" AND json_extract(data,'$.leagueKey') IS NULL").bind(ids).run()
    users=await profiles()
  }
- const rows=top.map((r,i)=>({...player(users.find(u=>u.uid===r.uid)||{}),place:i===50?index+1:i+1,net:r.net,me:r.uid===uid}))
- return {rows:rows.slice(0,50),me:rows.find(r=>r.me)}
+ const byId=new Map(users.map(u=>[u.uid,u]))
+ const entries=list.map((r,i)=>({...player(byId.get(r.uid)||{}),place:r.net>0?i+1:null,net:r.net,points:Math.round(r.points*5)/5,me:r.uid===uid}))
+ const eligible=entries.filter(r=>r.place)
+ const participants=entries.sort((a,b)=>b.points-a.points||b.net-a.net).map((r,i)=>({...r,position:i+1}))
+ return {rows:eligible.slice(0,50),me:eligible.find(r=>r.me),participants}
 }

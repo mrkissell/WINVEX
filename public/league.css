@@ -56,3 +56,9 @@ body.bonusOpen :is(#hero,#funds,#feed,#account),main[data-page=topNav] :is(#who,
 #app .league p{font-size:3.8cqw;color:#f6f1e9;margin:2cqw 0}
 #lWallet summary{color:#ffc35b;cursor:pointer}
 #app #eBank,#app #nBank{max-width:62%;overflow-wrap:anywhere;white-space:normal}
+
+main[data-page=topNav] header .brand{display:none!important}
+#app .league .lRow strong{text-align:right}
+#app .league .lRow strong small{display:block;color:#fff1d7;font-weight:400}
+#app .league .lRows .lCaption{margin-bottom:3cqw}
+#app .league .lPodium:not(:has(button)){min-height:0;padding:7cqw 3cqw}

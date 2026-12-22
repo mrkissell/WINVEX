@@ -107,13 +107,20 @@ window.leagueUI=(()=>{
     b.append(face(r),make('span','lNick',name(r)),make('strong','',String(n)),make('small','',signed(r.net)))
     podium.append(b)
    }
-   const row=(r,m=false)=>{
+   const row=r=>{
+    const m=r.me
     const b=btn('',()=>openPlayer(r),'lRow'+(m?' lMe':''))
-    b.append(make('span','',r.place+(m?' · Вы':'')),face(r),make('b','',name(r)),make('strong','',signed(r.net)),make('span','','›'));return b
+    b.append(make('span','',r.position+(m?' · Вы':'')),face(r),make('b','',name(r)),make('strong','',Number((r.points??r.net)/1e6).toLocaleString('ru',{maximumFractionDigits:2})+' очк.'),make('span','','›'))
+    b.querySelector('strong').append(make('small','',signed(r.net)))
+    return b
    }
-   box.append(make('small','lCaption','Чистый выигрыш · только основные FC'))
-   if(data.me)box.append(row(data.me,true))
-   if(data.rows.length>3){const list=make('div','lPanel lRows');data.rows.slice(3).forEach(r=>list.append(row(r)));box.append(list)}
+   box.append(make('small','lCaption','Призы получают три лидера с чистой прибылью на основных FC.'))
+   const list=make('div','lPanel lRows')
+   list.append(make('h3','','Все участники'),make('small','lCaption','Для списка учитываем всю прибыль выигранных ставок и вычитаем 20% потерь. Очки не влияют на призы.'))
+   const participants=data.participants??data.rows.map((r,i)=>({...r,position:i+1}))
+   if(!participants.length)list.append(make('p','lCaption','Пока нет завершённых игр на основных FC'))
+   for(const r of participants)list.append(row(r))
+   box.append(list)
    box.append(make('p','lCaption','Итоги '+(week?'по понедельникам':'ежедневно')+' в 00:00 · Астана'))
   }catch(e){if(id===seq)podium.textContent=e.message}
  }
