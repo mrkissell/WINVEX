@@ -12,7 +12,7 @@ const rounds=`SELECT b.uid,b.kind,b.payout,b.stake,
 async function table(db,start,end){
  const {results}=await db.prepare(`WITH played AS (${rounds})
  SELECT uid,total(payout-stake) net FROM played WHERE settled>=? AND settled<?
- GROUP BY uid HAVING total(payout-stake)>0 ORDER BY net DESC,uid`).bind(start,end).all()
+ GROUP BY uid ORDER BY net DESC,uid`).bind(start,end).all()
  return results.filter(r=>!isAdmin(r.uid))
 }
 export async function awards(db,now){
@@ -28,7 +28,7 @@ export async function awards(db,now){
    const until=boundary(mark.until+span+2*3600000,week)
    if(until>end)continue
    await ensure(db)
-   const winners=(await table(db,mark.until,until)).slice(0,3)
+   const winners=(await table(db,mark.until,until)).filter(r=>r.net>0).slice(0,3)
    const guard='(SELECT until FROM league_done WHERE period=?)=?'
    const writes=winners.map(({uid},i)=>{
      const amount=[1000,500,250][i]*(week?10:1)*1e6
@@ -94,5 +94,5 @@ export async function league(db,uid,c,now){
  }
  const byId=new Map(users.map(u=>[u.uid,u]))
  const entries=list.map((r,i)=>({...player(byId.get(r.uid)||{}),place:i+1,position:i+1,net:r.net,me:r.uid===uid}))
- return {rows:entries.slice(0,50),me:entries.find(r=>r.me),participants:entries}
+ return {rows:entries.filter(r=>r.net>0).slice(0,50),me:entries.find(r=>r.me),participants:entries}
 }

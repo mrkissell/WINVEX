@@ -125,9 +125,9 @@ window.leagueUI=(()=>{
    }
    box.append(make('small','lCaption','Призы получают три лидера с чистой прибылью на основных FC.'))
    const list=make('div','lPanel lRows')
-   list.append(make('h3','',week?'Лидеры недели':'Лидеры дня'),make('small','lCaption','Только прибыль на основных FC · без администраторов'))
-   const participants=(data.participants||[]).filter(r=>r.net>0)
-   if(!participants.length)list.append(make('p','lCaption','Пока нет игроков в плюсе'))
+   list.append(make('h3','',week?'Участники недели':'Участники дня'),make('small','lCaption','Чистый результат на основных FC · без администраторов'))
+   const participants=data.participants||[]
+   if(!participants.length)list.append(make('p','lCaption','Пока нет завершённых игр на основных FC'))
    for(const r of participants)list.append(row(r))
    box.append(list)
    box.append(make('p','lCaption','Итоги '+(week?'по понедельникам':'ежедневно')+' в 00:00 МСК'))
