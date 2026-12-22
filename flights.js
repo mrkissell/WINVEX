@@ -1,4 +1,4 @@
-import {prepare,generator,digest} from './public/proof.js'
+import {prepare,generator,digest,flightStop} from './public/proof.js'
 import {crashLimit,play} from './games.js'
 import {save} from './management.js'
 
@@ -14,11 +14,11 @@ export async function currentFlight(db,now=Date.now()){
   if(!r||now>=r.start+(Math.min(r.stop,1000)-100)*100+2800){
     const rate=await db.prepare("SELECT id,rate FROM winvex_rates WHERE kind='crash' ORDER BY id DESC LIMIT 1").first()
     const id=(r?.id||0)+1
-    const draft={...await prepare(),client:String(id),kind:'crash',rate:rate.rate,revision:rate.id}
-    draft.hash=await digest([draft.secret,draft.client,draft.rate].join(':'))
+    const draft={...await prepare(),client:String(id),kind:'crash',total:rate.rate===90,rate:rate.rate,revision:rate.id}
+    draft.hash=await digest([draft.secret,draft.client,draft.rate,...(draft.total?['total']:[])].join(':'))
     await db.prepare('INSERT OR IGNORE INTO flight_draw(id,proof) VALUES(?,?)').bind(id,JSON.stringify(draft)).run()
     const proof=JSON.parse((await db.prepare('SELECT proof FROM flight_draw WHERE id=?').bind(id).first()).proof)
-    const stop=crashLimit(proof.rate,1+(await generator(proof))(1000000))
+    const stop=(proof.total?flightStop:crashLimit)(proof.rate,1+(await generator(proof))(1000000))
     // Only one contender can open the next flight.
     await db.prepare('INSERT OR IGNORE INTO crash_flights(id,start,stop,rate,rev) VALUES(?,?,?,?,?)')
       .bind((r?.id||0)+1,now+9500,stop,proof.rate,proof.revision).run()

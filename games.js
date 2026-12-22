@@ -18,11 +18,15 @@ function random(n){
 }
 // Inverse probability of n safe picks, scaled by the selected return.
 // Keep the rational value until rounding the payout to micro-FC.
-export function mineQuote(size,bombs,n,rtp,stake,firstChance=null){
+export function mineQuote(size,bombs,n,rtp,stake,firstChance=null,total=false){
   if(!n)return {x:100,payout:stake}
   let a=BigInt(rtp),b=1n
   if(firstChance!=null){a*=100n;b*=BigInt(firstChance)}
   for(let i=firstChance==null?0:1;i<n;i++){a*=BigInt(size-i);b*=BigInt(size-bombs-i)}
+  if(total){
+    a=(a/BigInt(rtp))*(BigInt(rtp)*100n-315n)+315n*b
+    b*=100n
+  }
   return {x:Number(a/b),payout:pack(BigInt(stake)*a/(100n*b))}
 }
 export function multiplier(size,bombs,n,rtp=60){
@@ -61,7 +65,7 @@ function instant(s,c,now,event,limits){
   if(s.banned||s.version!==c.version){event.error='Обновите игру перед ставкой.';return null}
   const stake=parseStake(c.stake),kind=c.action
   if(!stake||stake>s.score){event.error='Проверьте сумму ставки.';return null}
-  const modern=kind==='number'&&c.gameVersion==='lake80'
+  const modern=kind==='number'&&c.gameVersion==='lake90'
   const chance=modern?c.step:c.chance,side=c.side
   if(kind==='number'&&(!Number.isInteger(chance)||chance<1||chance>59||!['low','high'].includes(side))){
     event.error='Проверьте диапазон.';return null
@@ -101,7 +105,7 @@ function instant(s,c,now,event,limits){
   }else{
     const value=rand(1000000)
     const cut=modern?numberCut(max):chance*10000
-    detail=modern?{value,step:chance,cut,side}:{value,chance,side}
+    detail=modern?{total:true,value,step:chance,cut,side}:{value,chance,side}
     x=(side==='low'?value<cut:value>=1000000-cut)?max:0
   }
   if(kind==='number'&&event.second!=null){
@@ -109,7 +113,7 @@ function instant(s,c,now,event,limits){
     if(!x&&event.second){detail.rescued=true;x=105}
   }
   const payout=pay(x)
-  event.round={kind,id,stake,start:now,rtp:modern?80:60,proof:event.proof}
+  event.round={kind,id,stake,start:now,rtp:modern?90:60,proof:event.proof}
   event.payout=payout
   event.x=x
   s.score=s.score-stake+payout
@@ -223,6 +227,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
     s.result=''
     s.version++
     const g=s.game={...bounds,secondDraw:event.second,id:event.betId||crypto.randomUUID(),rtp,stake,kind:a,start:now,opened:[]}
+    if(a==='mines'&&rtp===90&&event.second!=null)g.total=true
     if(preset!=='normal')g.scenario=preset
     if(shared){
       g.start=flight.start
@@ -275,7 +280,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   }
   const n=g.opened.length,elapsed=Math.max(0,now-g.start)
   const rtp=g.rtp??97
-  const quote=flying?null:mineQuote(size,g.bombs.length,n,rtp,stake,g.firstChance)
+  const quote=flying?null:mineQuote(size,g.bombs.length,n,rtp,stake,g.firstChance,g.total)
   const x=flying?Math.min(g.ceiling??(g.rtp?1000:Infinity),100+Math.floor(elapsed/100)):quote.x
   if(flying)lost=x>=g.limit
   const rescued=lost&&g.secondDraw===true
@@ -292,7 +297,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   event.round=g
   event.payout=payout
   event.x=rescued?105:lost&&flying?g.limit:x
-  s.lastRound={kind:g.kind,id:g.id,flightId:g.flightId,lost:lost&&!rescued,...(g.secondDraw!=null?{second:1,rescued}:{}),x:event.x,at:now,payout,...(flying?{}:{stake,opened:g.opened,size,hit:lost?i:null,bombs:g.bombs})}
+  s.lastRound={kind:g.kind,id:g.id,total:g.total,flightId:g.flightId,lost:lost&&!rescued,...(g.secondDraw!=null?{second:1,rescued}:{}),x:event.x,at:now,payout,...(flying?{}:{stake,opened:g.opened,size,hit:lost?i:null,bombs:g.bombs})}
   s.game=null
   s.version++
   return null

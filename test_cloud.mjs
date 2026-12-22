@@ -63,9 +63,9 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
     v=await (await send('open',v.version,2,{cell})).json()
   }
   assert.equal(v.game,null)
-  assert.equal(v.lastRound.payout,150000000)
-  assert.equal(v.score,'152.25')
-  assert.equal((await (await send('cash',v.version)).json()).score,'152.25')
+  assert.equal(v.lastRound.payout,217440000)
+  assert.equal(v.score,'219.69')
+  assert.equal((await (await send('cash',v.version)).json()).score,'219.69')
   assert.equal((await send('mines',v.version,2,{...start,test:true,admin:true})).status,403)
   db.exec(`UPDATE winvex_v2 SET data=json_set(data,'$.practice',json('{"score":12000000,"game":{"kind":"mines","id":"legacy","opened":[]}}'),'$.lastRound',json('{"test":true}'),'$.result','Тест') WHERE uid=42`)
   for(const action of ['open','cash'])assert.equal((await send(action,v.version)).status,403)
@@ -74,7 +74,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   assert.equal(normal.lastRound,null)
   assert.equal(normal.result,'')
   assert.equal(normal.game,null)
-  assert.equal(normal.score,'152.25')
+  assert.equal(normal.score,'219.69')
   const saved=JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data)
   assert.equal(saved.practice.suspendedGame.id,'legacy')
   assert.equal(saved.practice.score,12000000)
@@ -99,17 +99,17 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   await ratesPanel(env.DB,config)
   const fresh=await (await send('view')).json()
   assert.equal(fresh.firstChance,100)
-  assert.equal(fresh.firstQuote,0.6)
+  assert.equal(fresh.firstQuote,0.9)
   const terms={...start,mines:24,commit:fresh.commit}
   assert.ok((await (await send('mines',fresh.version,2,terms)).json()).error)
   const active=await (await send('mines',fresh.version,2,{...terms,firstChance:100,luckRevision:fresh.luckRevision})).json()
-  assert.equal(active.game.nextPick,0.6)
-  assert.equal(active.score,'142.25')
+  assert.equal(active.game.nextPick,0.9)
+  assert.equal(active.score,'209.69')
   await ratesPanel(env.DB,{...config,chance:20,revision:1})
   const done=await (await send('open',active.version,2,{cell:17})).json()
   assert.equal(done.firstChance,20)
-  assert.equal(done.firstQuote,3)
-  assert.equal(done.score,'148.25')
+  assert.equal(done.firstQuote,4.374)
+  assert.equal(done.score,'218.69')
   const audit=await dashboard(env.DB,{action:'audit',bet:active.game.id})
   assert.equal(await verify(audit.bet,audit.events.at(-1).detail),true)
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.score',10000000001) WHERE uid=42")
@@ -125,7 +125,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
     for(let cell=0;cell<25;cell++)if(!game.bombs.includes(cell)){
       large=await (await send('open',large.version,2,{cell})).json()
     }
-    const exact=initial*60n*(mines===12?5200300n:25n)/100n
+    const exact=initial*(8685n*(mines===12?5200300n:25n)+315n)/10000n
     assert.equal(large.lastRound.payout,exact.toString())
     assert.equal(large.score,formatFC(exact))
     const log=await dashboard(env.DB,{action:'audit',bet:game.id})
@@ -136,13 +136,13 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
     db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.score',12000000) WHERE uid=42")
     const live=await (await send('view')).json()
     await riskPanel(env.DB,{action:'setRisk',revision:2,reserve:'10',crash:rule,mines:rule,quick:rule})
-    const bet={gameVersion:'lake80',stake:'1',test:false,side:'high',step:50,commit:live.commit,client:'test-client-123',limitRevision:3}
+    const bet={gameVersion:'lake90',stake:'1',test:false,side:'high',step:50,commit:live.commit,client:'test-client-123',limitRevision:3}
     const spin=async()=> (await send('number',live.version,2,bet)).json()
     const response=await spin()
     assert.equal(response.error,undefined)
     const r=response.lastRound
     assert.equal(r.kind,'number')
-    assert.equal(r.cut,Math.round(7685e6/11685))
+    assert.equal(r.cut,Math.round(8685e6/11685))
     assert.equal(r.payout,r.value>=1000000-r.cut?1200000:r.rescued?1050000:0)
     assert.equal(response.score,formatFC(11000000+r.payout))
     assert.ok((await spin()).error)
@@ -344,7 +344,7 @@ test('admin search, pagination, bans and atomic bet log',async t=>{
   const read=()=>db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get()
   await setupRates(d1)
   const row=read(),s=JSON.parse(row.data),event={}
-  play(s,{action:'mines',version:0,stake:'2.75',mines:4},100,event)
+  play(s,{action:'mines',version:0,stake:'2.75',mines:4},100,event,{mines:90})
   assert.ok(await save(d1,42,row,s,event))
   assert.ok(!await save(d1,42,row,s,event))
   const next=read(),result={}
@@ -367,7 +367,7 @@ test('admin search, pagination, bans and atomic bet log',async t=>{
   assert.equal(user.score,12250000)
   assert.ok((await dashboard(d1,grant,1)).error)
   const before=read(),player=JSON.parse(before.data),ev={}
-  play(player,{action:'mines',test:true,version:player.version,stake:'50',mines:4},200,ev)
+  play(player,{action:'mines',test:true,version:player.version,stake:'50',mines:4},200,ev,{mines:90})
   assert.ok(await save(d1,42,before,player,ev))
   assert.equal((await dashboard(d1,{section:'bets'},1)).rows[0].kind,'test:mines')
   assert.ok((await dashboard(d1,{...grant,revision:1},1)).error)
@@ -462,7 +462,7 @@ test('separate global rates, frozen rounds, settings conflicts and real settleme
   assert.ok((await ratesPanel(d1,luck)).error)
   assert.equal((await ratesPanel(d1,{...luck,revision:1,enabled:false})).luck.enabled,0)
   const [crash,mines]=await panel()
-  assert.deepEqual([crash.rate,mines.rate],[60,60])
+  assert.deepEqual([crash.rate,mines.rate],[90,90])
   const update={action:'setRate',kind:'mines',rate:48,revision:mines.id}
   const s={score:1e6,version:0}
   const row={data:JSON.stringify(s)}
@@ -470,7 +470,7 @@ test('separate global rates, frozen rounds, settings conflicts and real settleme
   const ev={}
   play(s,{action:'mines',mines:24,stake:1,version:0},Date.now(),ev)
   const next=await panel(update)
-  assert.deepEqual(next.map(r=>r.rate),[60,48])
+  assert.deepEqual(next.map(r=>r.rate),[90,48])
   assert.ok((await ratesPanel(d1,update)).error)
   assert.equal(await save(d1,1,row,s,{...ev,start:true}),false)
   assert.equal(db.prepare('SELECT data FROM winvex_v2').get().data,row.data)
@@ -539,7 +539,7 @@ test('exposure remains visible without blocking bets against missing or insuffic
   const tryBet=async uid=>{
     const s=JSON.parse(row.data)
 
-    const g={id:crypto.randomUUID(),kind:'crash',limit:999,stake:1e6,rtp:60,exposure:3e6,ceiling:300,start:stamp,opened:[]}
+    const g={id:crypto.randomUUID(),kind:'crash',limit:999,stake:1e6,rtp:90,exposure:3e6,ceiling:300,start:stamp,opened:[]}
     s.game=g
     s.score-=g.stake
     return save(d1,uid,row,s,{round:g,start:true,risk:{revision:2,needed:2e6}})
@@ -1010,7 +1010,7 @@ test('real Mines rejects changed protection atomically and records protected mov
   const set=chance=>db.prepare('UPDATE real_mines_luck SET enabled=1,chance=? WHERE id=1').run(chance)
   set(100)
   const ev={checkLuck:true}
-  play(s,{action:'mines',stake:'1',version:0,mines:5},1,ev,undefined,undefined,100)
+  play(s,{action:'mines',stake:'1',version:0,mines:5},1,ev,{mines:90},undefined,100)
   set(50)
   assert.equal(await save(d1,1,row,s,ev),false)
   assert.equal(db.prepare('SELECT data FROM winvex_v2').get().data,row.data)
@@ -1052,7 +1052,7 @@ test('draw commitments, limits, private history and admin aggregates',async t=>{
     assert.ok(await beforePlay(s,c,now,e))
     c.commit=s.nextDraw.hash
     assert.equal(await beforePlay(s,c,now,e),undefined)
-    play(s,c,now,e,undefined,{...risk.config,revision:2},100)
+    play(s,c,now,e,{mines:90},{...risk.config,revision:2},100)
     assert.ok(await save(d1,1,row,s,e))
     if(action==='mines'){
       for(const op of ['open','cash']){
@@ -1175,7 +1175,7 @@ test('signed local API, real wallet simulation, proof, limits, admin log and pro
   assert.equal((await request(owner,'analytics',{days:1})).games.length,1)
   const previous=db.prepare('SELECT data FROM winvex_v2 WHERE uid=22').get()
   const existing=JSON.parse(previous.data),start={}
-  play(existing,{action:'mines',mines:5,stake:'1',version:existing.version},now,start)
+  play(existing,{action:'mines',mines:5,stake:'1',version:existing.version},now,start,{mines:90})
   assert.ok(await save(d1,22,previous,existing,start))
   const safe=Array.from({length:25},(_,i)=>i).find(i=>!existing.game.bombs.includes(i))
   const active=await request(22,'open',{cell:safe,version:existing.version})

@@ -50,7 +50,7 @@ function quote(){
 }
 function paint(){
  if(page!=='numbers'||locked)return
- const {chance,x,max,rule,available}=quote(),cut=Math.round(7685e6/(100*x-315))
+ const {chance,x,max,rule,available}=quote(),cut=Math.round(8685e6/(100*x-315))
  $('nLow').lastChild.textContent='0 – '+fmt(cut-1)
  $('nHigh').lastChild.textContent=fmt(1000000-cut)+' – 999 999'
  $('nLow').setAttribute('aria-pressed',!high)
@@ -93,7 +93,7 @@ go.onclick=async()=>{
  locked=true;$('nControls').disabled=true
  go.textContent='Розыгрыш…';hint.textContent=''
  try{
-  await api('number',undefined,{gameVersion:'lake80',step:quote().chance,side:high?'high':'low',stake:bet.value.replace(',','.'),test:testMode,client:crypto.randomUUID(),commit:state.commit,expectedHash:state.commit,limitRevision:state.limits.revision})
+  await api('number',undefined,{gameVersion:'lake90',step:quote().chance,side:high?'high':'low',stake:bet.value.replace(',','.'),test:testMode,client:crypto.randomUUID(),commit:state.commit,expectedHash:state.commit,limitRevision:state.limits.revision})
   const r=state.lastRound
   if(!r||r.id===old||r.kind!=='number'){
     $('nLabel').textContent=$('notice').textContent||'Обновите баланс'

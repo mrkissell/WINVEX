@@ -87,9 +87,12 @@ export function aurora(rand,slot='classic'){
   }
   return {lights,spins,x,slot}
 }
-// Solve p*x + (1-p)*0.03*1.05 = 0.80, rounded to one number.
-export function numberCut(x){
-  return Math.round(7685e6/(100*x-315))
+// Solve p*x + (1-p)*0.03*1.05 = target, rounded to one number.
+export function numberCut(x,rate=90){
+  return Math.round((rate*100-315)*1e6/(100*x-315))
+}
+export function flightStop(rate,roll){
+  return Math.max(100,Math.min(1001,1+Math.floor(((rate*100-315)*1e6+315*roll)/(100*roll))))
 }
 export async function secondChance(p,id){
   const draw=await generator({...p,kind:p.kind+"-second-v1",client:p.client+":"+id})
@@ -98,7 +101,7 @@ export async function secondChance(p,id){
 export async function verify(bet,detail){
   const p=detail.proof,r=detail.outcome,k=bet.kind
   if(!p||!r||k!==p.kind||r.kind&&r.kind!==k)return false
-  if(await digest(k==='crash'?[p.secret,p.client,p.rate].join(':'):p.secret)!==p.hash)return false
+  if(await digest(k==='crash'?[p.secret,p.client,p.rate,...(p.total?['total']:[])].join(':'):p.secret)!==p.hash)return false
   const pay=x=>Number(BigInt(bet.stake)*BigInt(x)/100n)
   const eligible=r.second===1
   const hit=eligible&&await secondChance(p,r.id)
@@ -106,7 +109,7 @@ export async function verify(bet,detail){
   const match=x=>x===r.x&&pay(x)===bet.payout
   const rand=await generator(p)
   if(k==='crash'){
-    const stop=Math.max(100,Math.min(1001,1+Math.floor(p.rate*1000000/(1+rand(1000000)))))
+    const stop=p.total?flightStop(p.rate,1+rand(1000000)):Math.max(100,Math.min(1001,1+Math.floor(p.rate*1000000/(1+rand(1000000)))))
     if(r.rescued||r.lost&&eligible)return p.client===String(r.flightId)&&stop===p.stop&&(hit?r.rescued===true&&!r.lost&&match(105):!r.rescued&&r.lost&&r.x===stop&&bet.payout===0)
     return p.client===String(r.flightId)&&stop===p.stop&&(r.lost?r.x===stop&&bet.payout===0:r.x<stop&&match(r.x))
   }
@@ -123,6 +126,10 @@ export async function verify(bet,detail){
     let a=BigInt(detail.rate)*BigInt(bet.stake),b=100n
     if(direct){a*=100n;b*=BigInt(detail.firstChance)}
     for(let i=direct?1:0;i<r.opened.length;i++){a*=BigInt(25-i);b*=BigInt(25-bet.mines-i)}
+    if(r.total){
+      a=(a/BigInt(detail.rate))*(BigInt(detail.rate)*100n-315n)*100n+315n*b*BigInt(bet.stake)
+      b*=10000n
+    }
     const failure=r.hit!=null
     if(failure&&(!bombs.includes(r.hit)||!!r.rescued!==hit)||!failure&&r.rescued||!!r.lost!==(failure&&!hit))return false
     return BigInt(bet.payout)===(failure?(hit?BigInt(bet.stake)*105n/100n:0n):a/b)&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
@@ -146,7 +153,7 @@ export async function verify(bet,detail){
     const modern=r.step!=null
     if(modern&&(!eligible||!Number.isInteger(r.step)||r.step<1||r.step>59||!['low','high'].includes(r.side)))return false
     const factor=Math.floor(6000/(modern?r.step:r.chance))
-    const cut=modern?numberCut(factor):r.chance*10000
+    const cut=modern?numberCut(factor,r.total?90:80):r.chance*10000
     if(modern&&cut!==r.cut)return false
     const win=r.side==='low'?r.value<cut:r.value>=1000000-cut
     return !!r.rescued===(!win&&hit)&&r.value===rand(1000000)&&match(win?factor:hit?105:0)

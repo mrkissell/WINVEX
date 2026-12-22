@@ -86,7 +86,7 @@ export async function onRequestPost({request,env}){
     if(!adminAction&&!playerActions.has(c.action))return reply({},403)
     if((!admin&&c.test)||(['grantTest','scenario'].includes(c.action)&&!isAdmin(c.target)))
       return reply({error:'Тестовый режим доступен только администраторам.'},403)
-    if(c.action==='number'&&(c.gameVersion!=='lake80'||!Number.isInteger(c.step)||c.step<1||c.step>59||typeof c.test!=='boolean'))return reply({error:'Обновите условия игры.'})
+    if(c.action==='number'&&(c.gameVersion!=='lake90'||!Number.isInteger(c.step)||c.step<1||c.step>59||typeof c.test!=='boolean'))return reply({error:'Обновите условия игры.'})
     const track=fn=>logged(db,uid,c,fn)
     if(c.action==='cabin')return reply(await cabin(db,uid,c))
     if(['league','playerCard'].includes(c.action))return reply(await league(db,uid,c,Date.now()))
@@ -226,7 +226,7 @@ export async function onRequestPost({request,env}){
       const game=play(s,c,now,event,rates,c.action==='mines'?undefined:limits,row.luck,shared)
       if(event.start&&!event.test&&event.round.kind==='mines'){
         event.risk={revision:limits.revision}
-        event.round.exposure=mineQuote(25,c.mines,25-c.mines,rates.mines,event.round.stake,event.firstChance).payout
+        event.round.exposure=mineQuote(25,c.mines,25-c.mines,rates.mines,event.round.stake,event.firstChance,event.round.total).payout
       }
       if(event.start&&!event.test&&event.round.kind==='mines')event.checkLuck=true
       if(event.error)return reply({error:event.error,limits})
@@ -242,17 +242,18 @@ export async function onRequestPost({request,env}){
         row=null;continue
       }
       // Public responses contain the quoted payouts and terms revisions only.
-      const firstPicks=Array.from({length:24},(_,i)=>rates.mines*25/(100*(24-i)))
+      const adjust=inverse=>(inverse*8685+315)/10000
+      const firstPicks=Array.from({length:24},(_,i)=>rates.mines===90?adjust(25/(24-i)):rates.mines*25/(100*(24-i)))
       if(game){
         if(game.kind==='mines'){
           let factor=game.rtp/100
           for(let i=0;i<=game.opened.length;i++)factor*=i===0&&game.firstChance!=null?100/game.firstChance:(game.size-i)/(game.size-game.mines-i)
-          game.nextPick=factor
+          game.nextPick=s.game?.total?adjust(factor/0.9):factor
         }
         delete game.rtp
       }
       const hideResult=!admin&&s.lastRound?.test
-      return reply({prizes:s.prizes||[],bonusHistory:s.bonusHistory||[],commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,firstChance:row.firstChance,luckRevision:row.luckRevision,firstQuote:row.firstChance==null?null:rates.mines/row.firstChance,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:formatFC(s.practice?.score||0)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:formatFC(s.score),
+      return reply({prizes:s.prizes||[],bonusHistory:s.bonusHistory||[],commit:s.nextDraw?.hash,personal:s.personal,joined:s.joined,username,limits,terms,firstPicks,firstChance:row.firstChance,luckRevision:row.luckRevision,firstQuote:row.firstChance==null?null:rates.mines===90?adjust(100/row.firstChance):rates.mines/row.firstChance,boards,lastFlight:s.lastFlight,luck:row.luck,...(admin?{scenarios:s.practice?.scenarios||{},testCrashMax:practiceCrashMax(s.practice?.score||0)/UNIT,testScore:formatFC(s.practice?.score||0)}:{}),banned:!!s.banned,lastRound:hideResult?null:s.lastRound,pending:s.pending,withdrawals:(s.withdrawals||[]).slice(0,5),canWithdraw:true,uid,admin,version:s.version,game,result:hideResult?'':s.result,score:formatFC(s.score),
         total:String(s.total/UNIT),payments:s.receipts.sort((a,b)=>b[1]-a[1]).slice(0,10).map(r=>r.slice(0,2)),
         syncIssue:uid===OWNER?(token?s.issue:'config'):null,relay,cloudSync,workerSync,enabled:relay||!!workerSync||!!cloudSync||Boolean(token&&s.ok),demo:false})
     }

@@ -5,7 +5,13 @@ export async function setupRates(db){
   if(initialized===db)return
   await db.prepare('CREATE TABLE IF NOT EXISTS winvex_rates(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,rate INTEGER NOT NULL CHECK(rate BETWEEN 1 AND 100),since INTEGER NOT NULL)').run()
   const now=Date.now()
-  await db.prepare("INSERT OR IGNORE INTO winvex_rates(id,kind,rate,since) VALUES(1,'crash',60,?),(2,'mines',60,?)").bind(now,now).run()
+  await db.prepare('CREATE TABLE IF NOT EXISTS winvex_rate_updates(tag TEXT PRIMARY KEY)').run()
+  if(!await db.prepare("SELECT tag FROM winvex_rate_updates WHERE tag='total90'").first()){
+    await db.batch([
+      ...['crash','mines'].map(kind=>db.prepare("INSERT INTO winvex_rates(kind,rate,since) SELECT ?,90,? WHERE NOT EXISTS(SELECT 1 FROM winvex_rate_updates WHERE tag='total90')").bind(kind,now)),
+      db.prepare("INSERT OR IGNORE INTO winvex_rate_updates VALUES('total90')")
+    ])
+  }
   await db.prepare('CREATE TABLE IF NOT EXISTS real_mines_luck(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL,chance INTEGER NOT NULL,revision INTEGER NOT NULL)').run()
   await db.prepare('INSERT OR IGNORE INTO real_mines_luck VALUES(1,0,50,0)').run()
   initialized=db
@@ -36,5 +42,5 @@ export async function ratesPanel(db,c){
       ON b.kind=r.kind AND b.started>=r.since AND b.payout IS NOT NULL
     WHERE r.id IN (SELECT max(id) FROM winvex_rates GROUP BY kind)
     GROUP BY r.id ORDER BY r.kind`).all()
-  return {rates:results,quickRate:60,luck:await db.prepare('SELECT enabled,chance,revision FROM real_mines_luck WHERE id=1').first()}
+  return {rates:results,quickRate:90,luck:await db.prepare('SELECT enabled,chance,revision FROM real_mines_luck WHERE id=1').first()}
 }
