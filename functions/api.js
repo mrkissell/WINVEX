@@ -149,7 +149,10 @@ export async function onRequestPost({request,env}){
       await db.prepare('CREATE TABLE IF NOT EXISTS winvex_v2(uid INTEGER PRIMARY KEY,data TEXT NOT NULL)').run()
     }
     if(!row){
-      const init={username,joined:Math.floor(Date.now()/1000)*1000,version:0,score:0,total:0,receipts:[],game:null,result:'',checked:0,ok:false}
+      const joined=Math.floor(Date.now()/1000)*1000
+      // The unique Telegram uid makes this gift atomic with registration.
+      const welcome={period:'gift',at:joined,amount:500e6,left:500e6}
+      const init={username,joined,prizes:[welcome],version:0,score:0,total:0,receipts:[],game:null,result:'',checked:0,ok:false}
       await q('INSERT OR IGNORE INTO winvex_v2 VALUES(?,?)',uid,JSON.stringify(init)).run()
     }
     let relay=false,cloudSync=0,workerSync=0

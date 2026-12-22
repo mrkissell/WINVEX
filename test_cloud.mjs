@@ -1137,6 +1137,11 @@ test('signed local API, real wallet simulation, proof, limits, admin log and pro
   assert.equal(initial.admin,false)
   assert.equal(initial.testScore,undefined)
   assert.equal(initial.uid,22)
+  assert.deepEqual(initial.prizes,[{period:'gift',at:initial.joined,amount:500e6,left:500e6}])
+  assert.equal(Number(initial.score),0)
+  assert.deepEqual((await request(22,'view')).prizes,initial.prizes)
+  db.exec("UPDATE winvex_v2 SET data=json_remove(data,'$.prizes') WHERE uid=22")
+  assert.deepEqual((await request(22,'view')).prizes,[])
   db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.score',10000000) WHERE uid=22")
   const limit=await request(22,'personalLimits',{version:initial.version,stakeLimit:'1',lossLimit:'3'})
   const input={version:limit.version,client:'local-round-123',commit:limit.commit,limitRevision:config.risk.revision}
