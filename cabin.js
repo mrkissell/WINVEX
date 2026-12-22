@@ -1,3 +1,4 @@
+import {prepareCare,activity,vitals} from './care.js'
 import {boundary} from './league.js'
 import {isAdmin,OWNER} from './admins.js'
 import {setupRisk,snapshot} from './risk.js'
@@ -64,7 +65,7 @@ export async function cabin(db,uid,c,now=Date.now()){
  await q('INSERT OR IGNORE INTO cabins(uid,key,data) VALUES(?,?,?)',uid,crypto.randomUUID(),JSON.stringify(initial)).run()
  const row=await q('SELECT * FROM cabins WHERE uid=?',uid).first()
  const h=JSON.parse(row.data)
- if(h.day!==day){h.day=day;h.tasks=[]}
+ prepareCare(h,day,now)
  const trophies=(await q("SELECT reason FROM cabin_rewards WHERE uid=? AND reason LIKE 'week-%'",uid).all()).results
  const fresh=trophies.filter(t=>!(h.trophies||[]).includes(t.reason))
  if(fresh.length){
@@ -81,12 +82,11 @@ export async function cabin(db,uid,c,now=Date.now()){
   row.data=JSON.stringify(h)
  }
  let visible=row.public
- if(c.op==='task'){
-  if(c.task===3&&h.decorDay!==day)return {error:'Сначала выберите украшение во вкладке «Декор»'}
-  if(!Number.isInteger(c.task)||c.task<0||c.task>4||c.day!==day||h.tasks.includes(c.task))return {error:'Задание уже выполнено или день сменился'}
-  h.tasks.push(c.task);h.xp+=20;h.cones+=[20,30,50,25,100][c.task]
-  const gift=({2:'light2',5:'pet3',10:'rug4',20:'light6',25:'pet7'})[level(h)]
-  if(gift&&!h.owned.includes(gift))h.owned.push(gift)
+ let result={}
+ if(c.op==='task')return {error:'Обновите домик и выполните задание'}
+ if(['start','finish','name','sleep','play','stroke'].includes(c.op)){
+  result=activity(h,c,now)
+  if(result.error)return result
  }else if(c.op==='decor'){
   if(!['light','pet','rug'].includes(c.slot)||!Number.isInteger(c.item)||(!tier(h,c.item)&&!h.owned.includes(c.slot+c.item)))return {error:'Предмет пока закрыт'}
   const key=c.slot+c.item,cost=c.item*25
@@ -94,7 +94,9 @@ export async function cabin(db,uid,c,now=Date.now()){
    if(h.cones<cost)return {error:'Недостаточно шишек'}
    h.cones-=cost;h.owned.push(key)
   }
-  h[c.slot]=c.item;h.decorDay=day
+  if(h[c.slot]===c.item)return {error:'Этот предмет уже выбран'}
+  h[c.slot]=c.item
+  if(c.slot!=='pet')result.task=3
  }else if(c.op==='snow')h.snow=!!c.on
  else if(c.op==='share')visible=+!!c.on
  else if(c.op==='vote'){
@@ -103,7 +105,14 @@ export async function cabin(db,uid,c,now=Date.now()){
   const vote=await q('INSERT OR IGNORE INTO cabin_votes VALUES(?,?,?,?)',week,uid,target.uid,now).run()
   if(!vote.meta.changes)return {error:'Голос на этой неделе уже отдан'}
  }
- if(['task','decor','snow','share'].includes(c.op)){
+ const task=result.task
+ if(task!=null&&!h.tasks.includes(task)){
+  h.tasks.push(task);h.xp+=20;h.cones+=[20,30,50,25,100][task]
+  result.notice=(result.notice||'Комната украшена')+' · +20 XP'
+  const gift=({2:'light2',5:'rug3',10:'rug4',20:'light6',25:'pet7'})[level(h)]
+  if(gift&&!h.owned.includes(gift))h.owned.push(gift)
+ }
+ if(JSON.stringify(h)!==row.data||visible!==row.public){
   const update=await q('UPDATE cabins SET data=?,public=? WHERE uid=? AND data=? AND public=?',JSON.stringify(h),visible,uid,row.data,row.public).run()
   if(!update.meta.changes)return {error:'Домик изменился. Откройте его заново'}
  }
@@ -129,5 +138,6 @@ export async function cabin(db,uid,c,now=Date.now()){
   const log=(await db.prepare('SELECT * FROM cabin_rewards ORDER BY earned DESC LIMIT 30').all()).results
   admin={spent,log,budget:config.budget,rev:config.rev}
  }
- return {home:h,visible,level:level(h),levels,amounts,rewards,gallery,voted:!!vote,enabled:config.enabled,admin,staff:isAdmin(uid)}
+ if(h.care.job)delete h.care.job.pick
+ return {serverNow:now,vitals:vitals(h.care,now),notice:result.notice,home:h,visible,level:level(h),levels,amounts,rewards,gallery,voted:!!vote,enabled:config.enabled,admin,staff:isAdmin(uid)}
 }

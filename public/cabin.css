@@ -48,3 +48,39 @@
 #cabinAdmin{width:100%;margin:10px 0}
 #cabin nav{flex-wrap:wrap}
 #cabin output:empty{display:none}
+#cabin .awake{width:32%;left:25%;cursor:pointer;touch-action:pan-y}
+#cabin .room:not(.lit):before{animation:none;background:radial-gradient(#040818bd,transparent 70%);mix-blend-mode:normal}
+#cabin .petStats,#cabin .places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#cabin .petStats{margin:0 12px 10px;font:12px system-ui;text-align:center}
+#cabin .petStats progress{display:block;width:96%;height:7px;margin:5px auto}
+#cabin .petTitle{grid-column:1/-1;background:none;color:#ffda86;min-height:0;border:0;padding:0 0 4px;font:bold 20px Georgia}
+#cabin .places button{padding:10px 3px;font-size:13px}
+#cabin .task b{white-space:normal;text-align:right}
+#cabin .supply{position:relative;z-index:2;touch-action:none;user-select:none}
+#cabin .options{position:relative}
+#cabin .drop{width:100%;margin-top:14px;padding:22px;border:1px dashed #ffcf77}
+#cabin .ready{background:#644323}
+#cabin .heart,#cabin .dish{position:absolute;left:60%;bottom:8%;font-size:30px}
+#cabin .heart{left:40%;bottom:35%;color:#ff8d81;animation:love .9s forwards}
+@keyframes love{to{transform:translateY(-40px);opacity:0}}
+#cabin .room.eating .pet{animation:meal 2s both}
+@keyframes meal{30%,90%{translate:63% 0}45%,75%{translate:65% 1%;rotate:10deg;scale:1 .89}}
+#cabin .playing .pet{animation:playBall .65s ease-in-out 2}
+#cabin .playing:after{content:'🧶';position:absolute;bottom:10%;left:55%;font-size:33px;animation:playBall .65s 2}
+@keyframes playBall{50%{translate:50% -12%;rotate:6deg}}
+#cabin .room:is(.fish,.forest,.axe){background-image:linear-gradient(#00142d26,#02102355),url(lake.png);background-position:65% center}
+#cabin .room.fish{background-image:url(numbers.png);background-position:center 48%}
+#cabin .room.forest{background-image:linear-gradient(#052137aa,#06152bd9),url(league.png)}
+#cabin .room:is(.fish,.forest,.axe)>:not(.trees,.marker),#cabin .room:is(.fish,.forest,.axe):before{display:none}
+#cabin .trees{position:absolute;inset:6%;margin:0}
+#cabin .trees button{display:grid;place-items:center;background:#06182787;font-size:36px}
+#cabin .marker{position:absolute;inset:53% 10% auto;text-align:center;font-size:54px}
+#cabin .bite{animation:bite .42s alternate infinite}
+@keyframes bite{to{transform:translateY(15px) rotate(-9deg)}}
+#cabin .axe .marker:after{content:'';display:block;height:15px;border-radius:10px;background:linear-gradient(90deg,#11263a 32%,#ffc261 32% 68%,#11263a 68%)}
+#cabin .axe .marker:before{content:'';position:absolute;bottom:-4px;width:5px;height:23px;background:white;left:var(--pos);border-radius:4px}
+#cabin:has(.marker) .room,#cabin:has(.trees) .room{aspect-ratio:auto;height:34dvh;min-height:220px}
+#cabin:has(.marker) section,#cabin:has(.marker) .petStats,#cabin:has(.trees) .petStats{display:none}
+#cabin:has(.marker) output:empty{display:none}
+@media(max-height:720px){#cabin .room:not(.fish,.forest,.axe){width:min(100%,55dvh);margin:auto}}
+@media(prefers-reduced-motion:reduce){#cabin .room .pet,#cabin .heart{animation:none!important}}
