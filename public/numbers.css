@@ -28,8 +28,11 @@ html body.inNumbers main[data-page]{height:var(--screen)!important;padding:0!imp
 #nLabel{align-self:center;font:600 .85em system-ui;background:#051526b8;border-radius:20px;padding:4px 12px}
 #nControls{display:grid;grid-template-columns:100%;gap:clamp(10px,2.7vh,26px);min-width:0;margin:0;padding:0;border:0}
 .nOdds{display:flex;align-items:center;justify-content:center;text-shadow:0 1px 5px black,0 0 8px black}
-.nOdds span{padding:0 4%;white-space:nowrap}
-#nFactor{border-left:1px solid #ffdfaa}
+.nOdds{gap:3%;background:#041323a8;border-radius:16px;padding:4px 3%}
+#numbers #nFactor{display:block;margin:0;font:inherit;color:inherit;white-space:nowrap}
+#numbers #nRange{appearance:none;flex:1;min-width:0;width:0;height:38px;touch-action:pan-y;background:linear-gradient(to right,#ffcb69 var(--fill),#fff4d44a var(--fill)) center/100% 5px no-repeat;border:0;padding:0;margin:0;box-shadow:none}
+#nRange::-webkit-slider-thumb{appearance:none;width:22px;height:22px;border-radius:50%;background:var(--gold);box-shadow:var(--light);border:1px solid #fff1ba}
+#nRange::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--gold);border:1px solid #fff1ba}
 .nOdds b{font-size:1.24em;color:#ffd476}
 #numbers .nSides{border:var(--rim);border-radius:50px;background:linear-gradient(#263644c9,#091520bd);backdrop-filter:blur(12px);gap:0}
 #numbers .nSides button{flex:1;display:block;border:none;background:none;box-shadow:none;border-radius:50px;font-weight:bold;font-size:1.12em;min-height:clamp(51px,7.8vh,80px)}

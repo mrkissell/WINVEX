@@ -5,7 +5,7 @@ root.innerHTML=`
 <div id="nRecent"></div>
 <div id="nScene"><strong id="nLabel" aria-live="polite"></strong><div id="nDigits"></div></div>
 <fieldset id="nControls">
-<div class="nOdds"><span id="nChance"></span><span id="nFactor"></span></div>
+<div class="nOdds"><label for="nRange" id="nFactor"></label><input type="range" id="nRange" min="1" max="59" value="10" step="1" aria-label="Коэффициент"></div>
 <div class="nSides"><button id="nLow">↓ Меньше<span></span></button><button id="nHigh">↑ Больше<span></span></button></div>
 <div class="nGlass">
 <label for="nBet">Ставка, FC <button type="button" id="nBank"></button></label>
@@ -41,7 +41,7 @@ function history(){
  $('nLabel').textContent=last?'Последнее число':'Первый розыгрыш'
 }
 function quote(){
- const chance=50
+ const chance=60-Number($('nRange').value)
  const x=Math.floor(6000/chance)
  const rule=testMode?null:state.limits.quick
  const available=Math.round(balance()*1e6)
@@ -52,11 +52,12 @@ function paint(){
  if(page!=='numbers'||locked)return
  const {chance,x,max,rule,available}=quote(),cut=chance*10000
  $('nLow').lastChild.textContent='0 – '+fmt(cut-1)
- $('nHigh').lastChild.textContent=fmt(cut)+' – 999 999'
+ $('nHigh').lastChild.textContent=fmt(1000000-cut)+' – 999 999'
  $('nLow').setAttribute('aria-pressed',!high)
  $('nHigh').setAttribute('aria-pressed',high)
- $('nChance').replaceChildren('Шанс ',make('b','',chance+'%'))
  $('nFactor').replaceChildren('Коэффициент ',make('b','',(x/100).toFixed(2).replace('.',',')+'×'))
+ $('nRange').style.setProperty('--fill',(59-chance)/58*100+'%')
+ $('nRange').setAttribute('aria-valuetext',$('nFactor').textContent)
  $('nBank').textContent=(leagueUI.useBonus()?'Бонусный ⇄ ':'Основной ⇄ ')+fc(available)+' FC'
  $('nBank').disabled=locked
  const stake=amount(),wallet=!testMode&&!available
@@ -77,6 +78,7 @@ for(const [id,delta] of [['nMinus',-1],['nPlus',1]])$(id).onclick=()=>{
  bet.value=fc(Math.min(max,Math.max(0,amount()+delta*1e6)))
  paint()
 }
+$('nRange').oninput=paint
 bet.oninput=paint
 for(const [id,f] of [['nHalf',.5],['nDouble',2],['nMax',Infinity]])$(id).onclick=()=>{
  bet.value=fc(id==='nMax'?quote().max:Math.min(quote().max,Math.floor(amount()*f)));paint()
@@ -107,6 +109,7 @@ go.onclick=async()=>{
 function enter(){
  if(!state||locked)return
  if(state.game)return resumeRound()
+ $('nRange').value='10'
  mode='number';testMode=false;tab('numbers');history();paint()
  $('nMusic').textContent=$('menuMusic').getAttribute('aria-pressed')==='true'?'♫':'♩̸'
 }
