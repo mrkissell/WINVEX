@@ -50,8 +50,8 @@ window.leagueUI=(()=>{
   hero.querySelector('.lRing').textContent=pct+'%'
   hero.querySelector('strong').textContent=fmt(value)
   hero.querySelectorAll('b').forEach((b,i)=>b.textContent=p?fmt(i?target-value:target):'—')
-  const award=r=>(r.period==='week'?'Топ недели':'Топ дня')+' · '+r.place+' место · '+fmt(r.amount)
-  const banner=make('div','lPanel lAward',p?'🏆 '+award(p):'Бонусов пока нет')
+  const award=r=>r.period==='gift'?'Подарок WINVEX · '+fmt(r.amount):(r.period==='week'?'Топ недели':'Топ дня')+' · '+r.place+' место · '+fmt(r.amount)
+  const banner=make('div','lPanel lAward',p?(p.period==='gift'?'🎁 ':'🏆 ')+award(p):'Бонусов пока нет')
   const rules=make('div','lPanel lRules')
   rules.innerHTML='<h3>Как это работает</h3><p>Удвойте сумму награды в любой игре. Важен остаток на бонусном балансе, а не сумма ставок.</p><p>При достижении цели весь остаток автоматически перейдёт на основной баланс. При нуле бонус сгорает.</p><p>Пополнить бонусный баланс с основного нельзя. Награды отыгрываются по очереди.</p>'
   const log=make('details','lPanel');log.append(make('summary','','История бонусов'))

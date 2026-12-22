@@ -27,6 +27,25 @@ export async function onRequestPost({request,env,waitUntil}){
       if(result.jobs)result.jobs=result.jobs.slice(0,3)
       return Response.json(result,{headers:{'Cache-Control':'no-store'}})
     }
+    if(!cloud&&payload.purpose==='gift500-20261222'){
+      const gift=JSON.stringify({period:'gift',at,amount:500000000,left:500000000,campaign:'gift500-20261222'})
+      await db.prepare('CREATE TABLE IF NOT EXISTS gift500_20261222(uid INTEGER PRIMARY KEY,issued INTEGER,queued INTEGER)').run()
+      const check=db.prepare(`SELECT count(*) users,
+        count(CASE WHEN coalesce(json_type(data,'$.prizes'),'array')!='array' THEN 1 END) invalid,
+        count(CASE WHEN json_array_length(data,'$.prizes')>0 THEN 1 END) active FROM winvex_v2`)
+      const audit=db.prepare(`SELECT count(*) recipients,sum(queued) queued,
+        count(CASE WHEN (SELECT count(*) FROM json_each(u.data,'$.prizes') j WHERE json_extract(j.value,'$.campaign')='gift500-20261222' AND json_extract(j.value,'$.amount')=500000000)
+        +(SELECT count(*) FROM json_each(u.data,'$.bonusHistory') h WHERE json_extract(h.value,'$.campaign')='gift500-20261222' AND json_extract(h.value,'$.amount')=500000000)=1 THEN 1 END) verified
+        FROM gift500_20261222 g LEFT JOIN winvex_v2 u ON g.uid=u.uid`)
+      if(payload.issue!==true)return Response.json({...await check.first(),...await audit.first()})
+      const guard="NOT EXISTS(SELECT 1 FROM gift500_20261222) AND NOT EXISTS(SELECT 1 FROM winvex_v2 WHERE coalesce(json_type(data,'$.prizes'),'array')!='array')"
+      const result=await db.batch([
+        db.prepare(`UPDATE winvex_v2 SET data=json_insert(json_insert(data,'$.prizes',json('[]')),'$.prizes[#]',json(?)) WHERE ${guard}`).bind(gift),
+        db.prepare(`INSERT INTO gift500_20261222 SELECT uid,?,json_array_length(data,'$.prizes')>1 FROM winvex_v2 WHERE ${guard}`).bind(at),
+        audit
+      ])
+      return Response.json({changed:result[0].meta.changes,...result[2].results[0]})
+    }
     if(!cloud&&payload.purpose==='workerStatus'){
       const row=await db.prepare('SELECT stamp FROM winvex_sync WHERE id=3').first()
       const cash=await db.prepare('SELECT stamp FROM winvex_treasury WHERE id=1').first()
