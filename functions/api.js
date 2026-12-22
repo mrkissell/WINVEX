@@ -85,7 +85,7 @@ export async function onRequestPost({request,env}){
     if(!adminAction&&!playerActions.has(c.action))return reply({},403)
     if((!admin&&c.test)||(['grantTest','scenario'].includes(c.action)&&!isAdmin(c.target)))
       return reply({error:'Тестовый режим доступен только администраторам.'},403)
-    if(c.action==='number'&&(c.gameVersion!=='lake1'||typeof c.test!=='boolean'))return reply({error:'Обновите условия игры.'})
+    if(c.action==='number'&&(c.gameVersion!=='lake1'||c.chance!==50||typeof c.test!=='boolean'))return reply({error:'Обновите условия игры.'})
     const track=fn=>logged(db,uid,c,fn)
     if(['league','playerCard'].includes(c.action))return reply(await league(db,uid,c,Date.now()))
     if(c.action==='analytics')return reply(await report(db,c.days))

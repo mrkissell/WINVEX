@@ -5,8 +5,8 @@ root.innerHTML=`
 <div id="nRecent"></div>
 <div id="nScene"><strong id="nLabel" aria-live="polite"></strong><div id="nDigits"></div></div>
 <fieldset id="nControls">
-<div class="nGlass"><label for="nRange">Граница <b id="nCut"></b></label>
-<input id="nRange" type="range" min="1" max="99" value="50"><small>0 <span>999 999</span></small></div>
+<div class="nGlass"><label for="nRange">Выбор стороны <b id="nCut"></b></label>
+<input id="nRange" type="range" min="0" max="1" step="1" value="1"><small>Меньше <span>Больше</span></small></div>
 <div class="nSides"><button id="nLow">↓ Меньше<span></span></button><button id="nHigh">↑ Больше<span></span></button></div>
 <div class="nGlass"><div><span id="nChance"></span><span id="nFactor"></span></div>
 <label for="nBet">Ставка, FC <button type="button" id="nBank"></button></label>
@@ -32,8 +32,7 @@ function history(){
  $('nLabel').textContent=last?'Последнее число':'Первый розыгрыш'
 }
 function quote(){
- const cut=+range.value
- const chance=high?100-cut:cut
+ const chance=50
  const x=Math.floor(6000/chance)
  const rule=testMode?null:state.limits.quick
  const available=Math.round(balance()*1e6)
@@ -42,14 +41,14 @@ function quote(){
 }
 function paint(){
  if(page!=='numbers'||locked)return
- const {chance,x,max,rule,available}=quote(),cut=+range.value*10000
- $('nCut').textContent=fmt(cut).replace(/^0/,'')
- range.style.setProperty('--cut',range.value+'%')
+ const {chance,x,max,rule,available}=quote(),cut=chance*10000
+ $('nCut').textContent=high?'Больше':'Меньше'
+ range.style.setProperty('--cut',(high?100:0)+'%')
  $('nLow').lastChild.textContent='0 – '+fmt(cut-1)
  $('nHigh').lastChild.textContent=fmt(cut)+' – 999 999'
  $('nLow').setAttribute('aria-pressed',!high)
  $('nHigh').setAttribute('aria-pressed',high)
- $('nChance').textContent='Шанс '+chance+'%'
+ $('nChance').textContent='Шанс попадания '+chance+'%'
  $('nFactor').textContent='Коэффициент '+(x/100).toFixed(2).replace('.',',')+'×'
  $('nBank').textContent=(leagueUI.useBonus()?'Бонусный ⇄ ':'Основной ⇄ ')+fc(available)+' FC'
  $('nBank').disabled=locked
@@ -61,10 +60,11 @@ function paint(){
 }
 function switchSide(next){
  high=next
- range.value=high?Math.max(41,+range.value):Math.min(59,+range.value)
+ range.value=high?'1':'0'
+ range.setAttribute('aria-valuetext',high?'Больше':'Меньше')
  paint()
 }
-range.oninput=()=>{if(+range.value<41)high=false;if(+range.value>59)high=true;paint()}
+range.oninput=()=>switchSide(range.value==='1')
 $('nHigh').onclick=()=>switchSide(true)
 $('nLow').onclick=()=>switchSide(false)
 bet.oninput=paint
