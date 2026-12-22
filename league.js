@@ -1,3 +1,4 @@
+import {isAdmin} from './admins.js'
 import {ensure} from './management.js'
 const DAY=86400000, OFFSET=10800000
 export function boundary(now,week=false){
@@ -8,11 +9,11 @@ export function boundary(now,week=false){
 const rounds=`SELECT b.uid,b.kind,b.payout,b.stake,
  coalesce((SELECT at FROM round_events WHERE bet=b.id ORDER BY seq DESC LIMIT 1),b.started) settled
  FROM winvex_bets b WHERE b.payout IS NOT NULL AND instr(b.kind,':')=0`
-async function table(db,start,end,all=false){
+async function table(db,start,end){
  const {results}=await db.prepare(`WITH played AS (${rounds})
  SELECT uid,total(payout-stake) net FROM played WHERE settled>=? AND settled<?
- GROUP BY uid ${all?'':'HAVING total(payout-stake)>0'} ORDER BY net DESC,uid`).bind(start,end).all()
- return results
+ GROUP BY uid HAVING total(payout-stake)>0 ORDER BY net DESC,uid`).bind(start,end).all()
+ return results.filter(r=>!isAdmin(r.uid))
 }
 export async function awards(db,now){
  await db.prepare('CREATE TABLE IF NOT EXISTS league_done(period TEXT PRIMARY KEY,until INTEGER)').run()
@@ -67,7 +68,7 @@ export async function league(db,uid,c,now){
  if(c.action==='playerCard'){
    if(typeof c.key!=='string'||c.key.length!==36)return {error:'Профиль недоступен'}
    const row=await db.prepare('SELECT '+fields+" FROM winvex_v2 WHERE json_extract(data,'$.leagueKey')=?").bind(c.key).first()
-   if(!row)return {error:'Профиль недоступен'}
+   if(!row||isAdmin(row.uid))return {error:'Профиль недоступен'}
    const {results}=await db.prepare(`WITH played AS (${rounds})
      SELECT kind,cast((settled+${OFFSET})/86400000 AS INTEGER) day,count(*) n,
        sum(payout>stake) wins,sum(payout<stake) losses,total(payout-stake) net
@@ -82,9 +83,7 @@ export async function league(db,uid,c,now){
    const place=(await table(db,start,now)).findIndex(x=>x.uid===row.uid)+1
    return {...player(row),stats,place,series,favorite:Object.keys(games).sort((a,b)=>games[b]-games[a])[0]}
  }
- const list=await table(db,start,now,true)
- const lifetime=start&&list.length?await table(db,0,now,true):list
- const totals=new Map(lifetime.map(r=>[r.uid,r.net]))
+ const list=await table(db,start,now)
  const ids=JSON.stringify(list.map(r=>r.uid))
  const scope=" WHERE uid IN (SELECT value FROM json_each(?))"
  const profiles=async()=>list.length?(await db.prepare('SELECT '+fields+' FROM winvex_v2'+scope).bind(ids).all()).results:[]
@@ -94,8 +93,6 @@ export async function league(db,uid,c,now){
    users=await profiles()
  }
  const byId=new Map(users.map(u=>[u.uid,u]))
- const entries=list.map((r,i)=>({...player(byId.get(r.uid)||{}),place:r.net>0?i+1:null,net:r.net,lifetimeNet:totals.get(r.uid)??r.net,me:r.uid===uid}))
- const eligible=entries.filter(r=>r.place)
- const participants=entries.sort((a,b)=>b.lifetimeNet-a.lifetimeNet||b.net-a.net).map((r,i)=>({...r,position:i+1}))
- return {rows:eligible.slice(0,50),me:eligible.find(r=>r.me),participants}
+ const entries=list.map((r,i)=>({...player(byId.get(r.uid)||{}),place:i+1,position:i+1,net:r.net,me:r.uid===uid}))
+ return {rows:entries.slice(0,50),me:entries.find(r=>r.me),participants:entries}
 }

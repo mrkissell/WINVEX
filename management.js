@@ -1,3 +1,4 @@
+import {isAdmin} from './admins.js'
 import {pack} from './amounts.js'
 import {normalizeName} from './profiles.js'
 import {revisionGuard} from './risk.js'
@@ -177,8 +178,8 @@ export async function leaders(db,uid,c,now){
   await ensure(db)
   const since=({day:86400000,week:604800000,month:2592000000})[c.period]
   if(!Number.isInteger(since))return {error:'Выберите период.'}
-  const metric=c.metric==='wins'?'count(*)':'cast(max(payout-stake) AS REAL)'
+  const metric=c.metric==='wins'?'sum(payout>stake)':'cast(max(payout-stake) AS REAL)'
   const {results}=await db.prepare(`SELECT uid,max(username) nickname,${metric} value FROM winvex_bets
-    WHERE ${real} AND payout>stake AND started>=? GROUP BY uid ORDER BY value DESC,uid LIMIT 10`).bind(now-since).all()
-  return {rows:results.map(r=>({me:r.uid===uid,name:r.nickname?'@'+r.nickname.slice(0,3)+'•••':'Игрок',value:r.value}))}
+    WHERE ${real} AND started>=? GROUP BY uid HAVING total(payout-stake)>0 ORDER BY value DESC,uid`).bind(now-since).all()
+  return {rows:results.filter(r=>!isAdmin(r.uid)).slice(0,10).map(r=>({me:r.uid===uid,name:r.nickname?'@'+r.nickname.slice(0,3)+'•••':'Игрок',value:r.value}))}
 }
