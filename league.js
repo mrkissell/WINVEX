@@ -1,5 +1,5 @@
 import {ensure} from './management.js'
-const DAY=86400000, OFFSET=18000000
+const DAY=86400000, OFFSET=10800000
 export function boundary(now,week=false){
  const day=Math.floor((now+OFFSET)/DAY)
  return (day-(week?(day+3)%7:0))*DAY-OFFSET
@@ -23,9 +23,10 @@ export async function awards(db,now){
      await db.prepare('INSERT OR IGNORE INTO league_done VALUES(?,?)').bind(key,end).run()
      continue
    }
-   if(mark.until>=end)continue
+   // Extend the last UTC+5 period once, without paying a two-hour mini-period.
+   const until=boundary(mark.until+span+2*3600000,week)
+   if(until>end)continue
    await ensure(db)
-   const until=mark.until+span
    const winners=(await table(db,mark.until,until)).slice(0,3)
    const guard='(SELECT until FROM league_done WHERE period=?)=?'
    const writes=winners.map(({uid},i)=>{
@@ -54,14 +55,21 @@ export async function league(db,uid,c,now){
  await ensure(db)
  const period=c.period
  if(!['day','week','all'].includes(period))return {error:'Неизвестный период'}
- const start=period==='all'?0:boundary(now,period==='week')
+ let start=period==='all'?0:boundary(now,period==='week')
+ if(period!=='all'&&await db.prepare("SELECT name FROM sqlite_master WHERE name='league_done'").first()){
+   const mark=await db.prepare('SELECT until FROM league_done WHERE period=?').bind(period).first()
+   if(mark&&boundary(mark.until,period==='week')!==mark.until){
+     const close=mark.until+(period==='week'?7:1)*DAY+2*3600000
+     if(now>=mark.until&&now<close)start=mark.until
+   }
+ }
  const fields="uid,json_extract(data,'$.username') name,json_extract(data,'$.photo') photo,json_extract(data,'$.leagueKey') key"
  if(c.action==='playerCard'){
    if(typeof c.key!=='string'||c.key.length!==36)return {error:'Профиль недоступен'}
    const row=await db.prepare('SELECT '+fields+" FROM winvex_v2 WHERE json_extract(data,'$.leagueKey')=?").bind(c.key).first()
    if(!row)return {error:'Профиль недоступен'}
    const {results}=await db.prepare(`WITH played AS (${rounds})
-     SELECT kind,cast((settled+18000000)/86400000 AS INTEGER) day,count(*) n,
+     SELECT kind,cast((settled+${OFFSET})/86400000 AS INTEGER) day,count(*) n,
        sum(payout>stake) wins,sum(payout<stake) losses,total(payout-stake) net
      FROM played WHERE uid=? AND settled>=? AND settled<? GROUP BY day,kind ORDER BY day`).bind(row.uid,start,now).all()
    const stats={n:0,wins:0,losses:0,net:0},games={},days={}

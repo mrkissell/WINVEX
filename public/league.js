@@ -55,7 +55,7 @@ window.leagueUI=(()=>{
   const rules=make('div','lPanel lRules')
   rules.innerHTML='<h3>Как это работает</h3><p>Удвойте сумму награды в любой игре. Важен остаток на бонусном балансе, а не сумма ставок.</p><p>При достижении цели весь остаток автоматически перейдёт на основной баланс. При нуле бонус сгорает.</p><p>Пополнить бонусный баланс с основного нельзя. Награды отыгрываются по очереди.</p>'
   const log=make('details','lPanel');log.append(make('summary','','История бонусов'))
-  for(const r of [...prizes,...history])log.append(make('p','',new Date(r.at).toLocaleDateString('ru',{timeZone:'Asia/Almaty'})+' · '+award(r)+' · '+(r.finished?(r.left?'Переведено '+fmt(r.left):'Исчерпан'):r===p?'Активен':'В очереди')))
+  for(const r of [...prizes,...history])log.append(make('p','',new Date(r.at).toLocaleDateString('ru',{timeZone:'Europe/Moscow'})+' · '+award(r)+' · '+(r.finished?(r.left?'Переведено '+fmt(r.left):'Исчерпан'):r===p?'Активен':'В очереди')))
   if(!prizes.length&&!history.length)log.append(make('p','','Начислений пока нет'))
   box.append(hero,banner,rules,log)
  }
@@ -121,7 +121,7 @@ window.leagueUI=(()=>{
    if(!participants.length)list.append(make('p','lCaption','Пока нет завершённых игр на основных FC'))
    for(const r of participants)list.append(row(r))
    box.append(list)
-   box.append(make('p','lCaption','Итоги '+(week?'по понедельникам':'ежедневно')+' в 00:00 · Астана'))
+   box.append(make('p','lCaption','Итоги '+(week?'по понедельникам':'ежедневно')+' в 00:00 МСК'))
   }catch(e){if(id===seq)podium.textContent=e.message}
  }
  function useBonus(){return !!(state?.game?state.game.bonus:bonus)}

@@ -145,7 +145,7 @@ export async function personalStats(db,uid,now){
 const real="payout IS NOT NULL AND instr(kind,':')=0"
 export async function overview(db,uid,now){
   const stats=await personalStats(db,uid,now)
-  const midnight=Math.floor((now+18000000)/86400000)*86400000-18000000
+  const midnight=Math.floor((now+10800000)/86400000)*86400000-10800000
   const {results:days}=await db.prepare(`SELECT
     CASE WHEN started>=? THEN 1 ELSE 0 END today,
     count(*) rounds,total(payout-stake) net,sum(payout>stake) wins

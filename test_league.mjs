@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {ensure} from './management.js'
 import {league,boundary,awards} from './league.js'
 import {play} from './games.js'
-test('Astana Monday, both rewards, no duplicate awards or leaked wallets',async()=>{
+test('Moscow Monday, both rewards, no duplicate awards or leaked wallets',async()=>{
  const db=new DatabaseSync(':memory:')
  const d={batch:qs=>qs.map(q=>q.run()),prepare(sql){
    const stmt=db.prepare(sql)
@@ -13,9 +13,15 @@ test('Astana Monday, both rewards, no duplicate awards or leaked wallets',async(
  }}
  await ensure(d)
  db.exec('CREATE TABLE winvex_v2(uid INTEGER PRIMARY KEY,data TEXT)')
- const end=Date.parse('2026-12-20T19:00:00Z')
+ const end=Date.parse('2026-12-20T21:00:00Z')
  assert.equal(boundary(end,true),end)
  await awards(d,end-1)
+ // Existing day and week opened two hours earlier in Astana.
+ db.exec('UPDATE league_done SET until=until-7200000')
+ await awards(d,end-1)
+ assert.equal(db.prepare('SELECT max(until) t FROM league_done').get().t,end-26*3600000)
+ assert.equal(boundary(end-1),end-86400000)
+ assert.equal(boundary(end-1,true),end-7*86400000)
  for(let i=1;i<6;i++){
   db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(i,JSON.stringify({username:'user'+i,score:1000}))
   db.prepare('INSERT INTO winvex_bets(id,uid,kind,stake,payout,started) VALUES(?,?,?,?,?,?)').run('a'+i,i,'mines',10,100-i,end-5)
@@ -23,6 +29,7 @@ test('Astana Monday, both rewards, no duplicate awards or leaked wallets',async(
  for(const [kind,uid,payout] of [['bonus:crash',4,500],['test:mines',5,700],['number',1,0]]){
   db.prepare('INSERT INTO winvex_bets(id,uid,kind,stake,payout,started) VALUES(?,?,?,?,?,?)').run(kind,uid,kind,100,payout,end-3)
  }
+ db.prepare('UPDATE winvex_bets SET started=? WHERE id=?').run(end-25*3600000,'a2')
  const list=await league(d,3,{period:'day'},end-1)
  assert.equal(list.rows[0].name,'user2')
  assert.equal(list.me.place,2)
@@ -39,6 +46,8 @@ test('Astana Monday, both rewards, no duplicate awards or leaked wallets',async(
  const person=await league(d,1,{action:'playerCard',key:list.rows[0].key,period:'week'},end-1)
  assert.equal(person.stats.n,1);assert.equal(person.score,undefined)
  await awards(d,end);await awards(d,end+30000)
+ assert.deepEqual(db.prepare('SELECT until FROM league_done').all().map(r=>r.until),[end,end])
+ assert.equal((await league(d,2,{period:'day'},end+1)).participants.length,0)
  const user=i=>JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').get(i).data)
  for(let i=2;i<=4;i++)assert.deepEqual(user(i).prizes.map(p=>p.amount),[1e9,1e10].map(n=>n/2**(i-2)))
  assert.equal(user(1).prizes,undefined)
