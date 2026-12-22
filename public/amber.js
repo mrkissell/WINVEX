@@ -123,7 +123,7 @@ window.amber=(()=>{
       <div class="presets">${[1,3,5,10,24].map(n=>'<button>'+n+'</button>').join('')}</div>
       </div>
       <div id="aPlay"><div id="aInfo"></div><div id="aOdds"></div></div>
-      <div id="aHint"></div><button id="aAction"></button></section>`)
+      <div id="aHint"></div><small style="display:block;text-align:center;color:#ffe0a8;font:12px/1.3 system-ui;margin:4px 0">Второй шанс · при нулевой выплате шанс 3% получить 1,05× ставки</small><button id="aAction"></button></section>`)
     const bet=$('aBet')
     const dismiss=e=>{
       if(document.activeElement===bet&&e.target!==bet)bet.blur()
@@ -193,7 +193,7 @@ window.amber=(()=>{
   function outcome(r){
     final=r
     const v=$('aVerdict'),delta=BigInt(r.payout)-BigInt(r.stake)
-    v.textContent=r.lost?'GAME OVER':delta>0?'Вы победили!':'Раунд завершён'
+    v.textContent=r.rescued?'Второй шанс · 1,05×':r.lost?'GAME OVER':delta>0?'Вы победили!':'Раунд завершён'
     v.append(make('small','',(delta>0?'+':'')+decimal(delta)+' FC · Выплата '+decimal(r.payout)+' FC'))
     v.hidden=false
     timer=setTimeout(()=>{v.hidden=true},fast?900:2350)

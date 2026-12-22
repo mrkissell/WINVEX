@@ -72,7 +72,7 @@ function instant(s,c,now,event,limits){
   const max=kind==='aurora'?slotPeak(c.slot):kind==='dice'?diceOdds(c.target):extra?routeOdds(kind,c.route,level):kind==='plinko'?boards[risk][0]:kind==='darts'?500:Math.floor(6000/chance)
   const pay=x=>Number(BigInt(stake)*BigInt(x)/100n)
   if(!max){event.error=kind==='aurora'?'Выберите режим слота.':kind==='dice'?'Выберите сумму от 2 до 12.':'Проверьте маршрут.';return null}
-  const peak=pay(max)
+  const peak=pay(event.second!=null?Math.max(105,max):max)
   if(!Number.isSafeInteger(peak)||!Number.isSafeInteger(s.score-stake+peak)){event.error='Уменьшите ставку.';return null}
   if(limits){
     const rule=limits.quick
@@ -81,7 +81,7 @@ function instant(s,c,now,event,limits){
     }
     event.risk={revision:limits.revision,needed:peak-stake}
   }
-  const id=crypto.randomUUID()
+  const id=event.betId||crypto.randomUUID()
   let x,detail={}
   if(kind==='aurora'){detail=aurora(rand,c.slot);x=detail.x}
   else if(kind==='dice'){
@@ -102,6 +102,10 @@ function instant(s,c,now,event,limits){
     detail={value,chance,side}
     x=(side==='low'?value<chance*10000:value>=1000000-chance*10000)?max:0
   }
+  if(kind==='number'&&event.second!=null){
+    detail.second=1
+    if(!x&&event.second){detail.rescued=true;x=105}
+  }
   const payout=pay(x)
   event.round={kind,id,stake,start:now,rtp:60,proof:event.proof}
   event.payout=payout
@@ -109,7 +113,7 @@ function instant(s,c,now,event,limits){
   s.score=s.score-stake+payout
   s.version++
   s.lastRound={kind,id,at:now,x,payout,lost:payout<stake,...detail}
-  s.result=(x/100)+'× · Выплата '+payout/UNIT+' FC'
+  s.result=(detail.rescued?'Второй шанс · ':'')+(x/100)+'× · Выплата '+payout/UNIT+' FC'
   return null
 }
 export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null,flight=null){
@@ -204,6 +208,11 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
         if(event.risk)event.risk.needed=bounds.exposure-stake
       }
     }
+    if(a==='crash'&&event.second!=null&&bounds.exposure!=null){
+      bounds.exposure=Math.max(bounds.exposure,Number(BigInt(stake)*105n/100n))
+      if(limits&&bounds.exposure>limits.crash.payout){event.error='Уменьшите ставку для выплаты 1,05×.';return null}
+      if(event.risk)event.risk.needed=bounds.exposure-stake
+    }
     const max=bounds.exposure??stake*10
     if(a==='crash'&&!Number.isSafeInteger(s.score-stake+max)){
       event.error='Краш · возможная выплата превысит предел баланса. Уменьшите ставку.';return null
@@ -211,7 +220,7 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
     changeBalance(s,-BigInt(stake))
     s.result=''
     s.version++
-    const g=s.game={...bounds,id:crypto.randomUUID(),rtp,stake,kind:a,start:now,opened:[]}
+    const g=s.game={...bounds,secondDraw:event.second,id:event.betId||crypto.randomUUID(),rtp,stake,kind:a,start:now,opened:[]}
     if(preset!=='normal')g.scenario=preset
     if(shared){
       g.start=flight.start
@@ -267,8 +276,12 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   const quote=flying?null:mineQuote(size,g.bombs.length,n,rtp,stake,g.firstChance)
   const x=flying?Math.min(g.ceiling??(g.rtp?1000:Infinity),100+Math.floor(elapsed/100)):quote.x
   if(flying)lost=x>=g.limit
-  const payout=lost?0:!flying&&g.rtp?quote.payout:Number(BigInt(stake)*BigInt(x)/100n)
-  if(lost)s.result=(flying?'Краш на '+(g.limit/100).toFixed(2)+'×':'Мина')+' · −'+formatFC(stake)+' FC'
+  const rescued=lost&&g.secondDraw===true
+  const payout=rescued?pack(BigInt(stake)*105n/100n):lost?0:!flying&&g.rtp?quote.payout:Number(BigInt(stake)*BigInt(x)/100n)
+  if(rescued){
+    changeBalance(s,payout)
+    s.result='Второй шанс · 1,05× · '+formatFC(payout)+' FC'
+  }else if(lost)s.result=(flying?'Краш на '+(g.limit/100).toFixed(2)+'×':'Мина')+' · −'+formatFC(stake)+' FC'
   else if((flying&&g.rtp&&x===(g.ceiling??1000))||(!flying&&n===(g.steps??(size-g.bombs.length)))||(valid&&a==='cash'&&(flying||n))){
     if(flying&&!Number.isSafeInteger(s.score+payout))throw Error('Balance overflow')
     changeBalance(s,payout)
@@ -276,8 +289,8 @@ function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsRea
   }else return {kind:g.kind,id:g.id,hash:g.proof?.hash,luck:g.luck,firstChance:g.firstChance,flightId:g.flightId,auto:g.auto,ceiling:g.ceiling,steps:g.steps,exposure:g.exposure,rtp,x,opened:g.opened,size,mines:g.bombs?.length,stake:displayFC(stake),elapsed,payout:displayFC(payout)}
   event.round=g
   event.payout=payout
-  event.x=lost&&flying?g.limit:x
-  s.lastRound={kind:g.kind,id:g.id,flightId:g.flightId,lost,x:event.x,at:now,payout,...(flying?{}:{stake,opened:g.opened,size,hit:lost?i:null,bombs:g.bombs})}
+  event.x=rescued?105:lost&&flying?g.limit:x
+  s.lastRound={kind:g.kind,id:g.id,flightId:g.flightId,lost:lost&&!rescued,...(g.secondDraw!=null?{second:1,rescued}:{}),x:event.x,at:now,payout,...(flying?{}:{stake,opened:g.opened,size,hit:lost?i:null,bombs:g.bombs})}
   s.game=null
   s.version++
   return null

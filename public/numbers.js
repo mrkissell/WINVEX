@@ -11,7 +11,7 @@ root.innerHTML=`
 <div class="nGlass"><div><span id="nChance"></span><span id="nFactor"></span></div>
 <label for="nBet">Ставка, FC <button type="button" id="nBank"></button></label>
 <div class="nInput"><input id="nBet" inputmode="decimal" autocomplete="off" value="1" maxlength="17"><button id="nHalf">½</button><button id="nDouble">×2</button><button id="nMax">Макс</button></div></div>
-<button id="nGo">Сделать ставку</button><output id="nHint"></output></fieldset>`
+<small style="display:block;text-align:center;color:#ffe0a8;font:12px/1.3 system-ui;margin:4px 0">Второй шанс · при нулевой выплате шанс 3% получить 1,05× ставки</small><button id="nGo">Сделать ставку</button><output id="nHint"></output></fieldset>`
 const range=$('nRange'),bet=$('nBet'),go=$('nGo'),hint=$('nHint')
 const fmt=v=>String(v).padStart(6,'0').replace(/^(...)/,'$1 ')
 const fc=v=>(v/1e6).toFixed(6).replace(/\.?0+$/,'')
@@ -91,7 +91,7 @@ go.onclick=async()=>{
   $('nLabel').textContent='Выпало число'
   await new Promise(resolve=>setTimeout(resolve,760))
   history()
-  $('nLabel').textContent=r.lost?'Ставка проиграна':'Выплата '+fc(r.payout)+' FC'
+  $('nLabel').textContent=r.rescued?'Второй шанс · 1,05× · '+fc(r.payout)+' FC':r.lost?'Ставка проиграна':'Выплата '+fc(r.payout)+' FC'
  }finally{locked=false;$('nControls').disabled=false;paint()}
 }
 function enter(){

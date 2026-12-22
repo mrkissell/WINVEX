@@ -87,15 +87,23 @@ export function aurora(rand,slot='classic'){
   }
   return {lights,spins,x,slot}
 }
+export async function secondChance(p,id){
+  const draw=await generator({...p,kind:p.kind+"-second-v1",client:p.client+":"+id})
+  return draw(100)<3
+}
 export async function verify(bet,detail){
   const p=detail.proof,r=detail.outcome,k=bet.kind
   if(!p||!r||k!==p.kind||r.kind&&r.kind!==k)return false
   if(await digest(k==='crash'?[p.secret,p.client,p.rate].join(':'):p.secret)!==p.hash)return false
   const pay=x=>Number(BigInt(bet.stake)*BigInt(x)/100n)
+  const eligible=r.second===1
+  const hit=eligible&&await secondChance(p,r.id)
+  if(eligible&&bet.id&&bet.id!==r.id)return false
   const match=x=>x===r.x&&pay(x)===bet.payout
   const rand=await generator(p)
   if(k==='crash'){
     const stop=Math.max(100,Math.min(1001,1+Math.floor(p.rate*1000000/(1+rand(1000000)))))
+    if(r.rescued||r.lost&&eligible)return p.client===String(r.flightId)&&stop===p.stop&&(hit?r.rescued===true&&!r.lost&&match(105):!r.rescued&&r.lost&&r.x===stop&&bet.payout===0)
     return p.client===String(r.flightId)&&stop===p.stop&&(r.lost?r.x===stop&&bet.payout===0:r.x<stop&&match(r.x))
   }
   if(k==='mines'){
@@ -111,7 +119,9 @@ export async function verify(bet,detail){
     let a=BigInt(detail.rate)*BigInt(bet.stake),b=100n
     if(direct){a*=100n;b*=BigInt(detail.firstChance)}
     for(let i=direct?1:0;i<r.opened.length;i++){a*=BigInt(25-i);b*=BigInt(25-bet.mines-i)}
-    return BigInt(bet.payout)===(r.lost?0n:a/b)&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
+    const failure=r.hit!=null
+    if(failure&&(!bombs.includes(r.hit)||!!r.rescued!==hit)||!failure&&r.rescued||!!r.lost!==(failure&&!hit))return false
+    return BigInt(bet.payout)===(failure?(hit?BigInt(bet.stake)*105n/100n:0n):a/b)&&JSON.stringify(bombs)===JSON.stringify(detail.bombs)&&r.opened.every(i=>!bombs.includes(i))&&(!r.lost||bombs.includes(r.hit))
   }
   if(k==='aurora'){
     if(!slotPeak(r.slot))return false
@@ -130,7 +140,7 @@ export async function verify(bet,detail){
   if(k==='darts')return r.radius===rand(10000)&&r.angle===rand(360)&&match(r.radius<400?500:r.radius<1600?200:r.radius<4800?50:0)
   if(k==='number'){
     const win=r.side==='low'?r.value<r.chance*10000:r.value>=1000000-r.chance*10000
-    return r.value===rand(1000000)&&match(win?Math.floor(6000/r.chance):0)
+    return !!r.rescued===(!win&&hit)&&r.value===rand(1000000)&&match(win?Math.floor(6000/r.chance):hit?105:0)
   }
   const check=routeResult(k,r.route,r.level,rand)
   return match(check.x)&&Object.keys(check).every(key=>JSON.stringify(check[key])===JSON.stringify(r[key]))

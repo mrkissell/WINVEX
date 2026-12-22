@@ -1,3 +1,4 @@
+import {secondChance} from '../public/proof.js'
 import {formatFC} from '../amounts.js'
 import {league,photo} from '../league.js'
 import {logged,report,ownRound,beforePlay} from '../insights.js'
@@ -212,6 +213,10 @@ export async function onRequestPost({request,env}){
         return reply({error:'Обновите баланс и завершите активный раунд.'})
       const problem=await beforePlay(s,c,now,event)
       if(problem)return reply({error:problem})
+      if(!c.test&&!s.game&&!s.practice?.game&&(shared||event.proof)&&['mines','number','crash'].includes(c.action)){
+        event.betId=crypto.randomUUID()
+        event.second=await secondChance(shared?JSON.parse(shared.proof):event.proof,event.betId)
+      }
       // Amber quotes the entire board. Keep the pause and revision guards above.
       const game=play(s,c,now,event,rates,c.action==='mines'?undefined:limits,row.luck,shared)
       if(event.start&&!event.test&&event.round.kind==='mines'){
