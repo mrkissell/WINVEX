@@ -1137,6 +1137,16 @@ test('signed local API, real wallet simulation, proof, limits, admin log and pro
   assert.equal(initial.admin,false)
   assert.equal(initial.testScore,undefined)
   assert.equal(initial.uid,22)
+  await request(23,'view')
+  for(const [revision,id] of [8716738710,6036759969,5902905385].entries()){
+    const args={target:23,amount:'15.5',revision}
+    const result=await request(id,'grantBonus',args)
+    assert.equal(result.error,undefined)
+    assert.ok((await request(id,'grantBonus',args)).error)
+  }
+  const recipient=await request(23,'view')
+  assert.deepEqual(recipient.prizes.map(p=>p.left),[500e6,155e5,155e5,155e5])
+  assert.equal(Number(recipient.score),0)
   assert.deepEqual(initial.prizes,[{period:'gift',at:initial.joined,amount:500e6,left:500e6}])
   assert.equal(Number(initial.score),0)
   assert.deepEqual((await request(22,'view')).prizes,initial.prizes)
@@ -1372,7 +1382,7 @@ test('Telegram identity and staff permissions are enforced before storage',async
     assert.equal(res.status,403,body.action)
     assert.equal(touched,false)
   }
-  for(const action of ['analytics','admin','audit','ban','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','fundReserve']){
+  for(const action of ['analytics','admin','audit','ban','grantBonus','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','fundReserve']){
     await denied({action,auth})
     await denied({action})
     await denied({action,auth,uid:owner,admin:true})

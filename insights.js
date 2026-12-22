@@ -6,7 +6,7 @@ import {parseStake,instantKinds} from './games.js'
 import {generator,prepare} from './public/proof.js'
 const day=86400000
 const real="payout IS NOT NULL AND instr(kind,':')=0"
-export const changes=['grantTest','scenario','ban','fundReserve','setRate','setLuck','setRisk','pauseAll']
+export const changes=['grantBonus','grantTest','scenario','ban','fundReserve','setRate','setLuck','setRisk','pauseAll']
 async function logTable(db){
   await db.prepare('CREATE TABLE IF NOT EXISTS staff_actions(id INTEGER PRIMARY KEY,uid INTEGER,at INTEGER,action TEXT,detail TEXT,status TEXT)').run()
 }

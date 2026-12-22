@@ -94,6 +94,22 @@ export async function dashboard(db,c,owner){
     const write=await db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(JSON.stringify(s),c.target,row.data).run()
     if(!write.meta.changes)return {error:'Игрок обновил данные. Повторите выбор.'}
   }
+  if(c.action==='grantBonus'){
+    const amount=parseStake(c.amount)
+    if(!Number.isSafeInteger(c.target)||!Number.isSafeInteger(c.revision)||!amount||!Number.isSafeInteger(amount*2))
+      return {error:'Проверьте получателя и сумму бонуса.'}
+    const row=await db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').bind(c.target).first()
+    if(!row)return {error:'Игрок не найден.'}
+    const player=JSON.parse(row.data)
+    if((player.giftRevision??0)!==c.revision)return {error:'Бонусы изменились. Обновите список игроков.'}
+    player.giftRevision=c.revision+1
+    const at=Math.max(Date.now(),(player.lastGiftAt||0)+1,(player.joined||0)+1)
+    player.lastGiftAt=at
+    player.prizes??=[]
+    player.prizes.push({period:'gift',at,amount,left:amount})
+    const update=await db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(JSON.stringify(player),c.target,row.data).run()
+    if(!update.meta.changes)return {error:'Данные изменились. Обновите список игроков.'}
+  }
   if(c.action==='grantTest'){
     const amount=parseStake(c.amount)
     if(!Number.isSafeInteger(c.target)||!amount||!Number.isSafeInteger(c.revision))return {error:'Проверьте сумму тестовых FC.'}
@@ -123,7 +139,7 @@ export async function dashboard(db,c,owner){
      FROM winvex_bets b JOIN winvex_v2 u ON u.uid=b.uid
      WHERE instr(lower(b.username),?) OR instr(lower(json_extract(u.data,'$.username')),?) OR cast(b.uid AS TEXT)=? OR b.id=? OR ?=''
      ORDER BY b.started DESC,b.id LIMIT 21 OFFSET ?`:
-    `SELECT uid,json_extract(data,'$.username') username,json_extract(data,'$.practice.scenarios.mines') mineMode,json_extract(data,'$.practice.scenarios.crash') crashMode,json_extract(data,'$.practice.score') testScore,json_extract(data,'$.prizes[0].left') bonusScore,json_extract(data,'$.practice.revision') revision,json_extract(data,'$.score') score,json_extract(data,'$.pending.amount') held,json_extract(data,'$.banned') banned
+    `SELECT uid,json_extract(data,'$.username') username,json_extract(data,'$.practice.scenarios.mines') mineMode,json_extract(data,'$.practice.scenarios.crash') crashMode,json_extract(data,'$.practice.score') testScore,coalesce(json_extract(data,'$.giftRevision'),0) giftRevision,json_array_length(data,'$.prizes') giftCount,json_extract(data,'$.prizes[0].left') bonusScore,json_extract(data,'$.practice.revision') revision,json_extract(data,'$.score') score,json_extract(data,'$.pending.amount') held,json_extract(data,'$.banned') banned
      FROM winvex_v2 WHERE instr(lower(json_extract(data,'$.username')),?) OR cast(uid AS TEXT)=? OR ?=''
      ORDER BY uid LIMIT 21 OFFSET ?`
   const query=db.prepare(sql)

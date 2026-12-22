@@ -747,11 +747,11 @@ async function api(action='view',cell,extra={}){
       tab('admin')
       return
     }
-    if(['admin','ban','grantTest','scenario'].includes(action)){
+    if(['admin','ban','grantBonus','grantTest','scenario'].includes(action)){
       showAdmin(next)
-      if(action==='grantTest'||action==='scenario'){
+      if(action==='grantBonus'||action==='grantTest'||action==='scenario'){
         const feedback=$('feedback'+extra.target)
-        if(feedback)feedback.textContent=action==='grantTest'?'Начислено '+extra.amount+' тестовых FC':'Настройки следующего теста сохранены'
+        if(feedback)feedback.textContent=action==='grantBonus'?'Выдано '+extra.amount+' бонусных FC':action==='grantTest'?'Начислено '+extra.amount+' тестовых FC':'Настройки следующего теста сохранены'
       }
       return
     }
@@ -1576,6 +1576,28 @@ function showAdmin(data){
       }
       if(r.held)drawer.append(make('small','','Резерв на вывод · '+r.held+' FC'))
       info.className='row'
+      const grant=make('div','grant'),input=make('input'),issue=make('button','','Выдать бонус')
+      const status=make('small','','')
+      status.id='feedback'+r.uid
+      status.setAttribute('role','status')
+      input.inputMode='decimal'
+      input.placeholder='Бонус, FC'
+      input.setAttribute('aria-label','Сумма бонуса в FC')
+      input.style.minWidth='0'
+      input.maxLength=17
+      grant.append(input,issue)
+      drawer.append(make('small','','Бонусы ×2 · В очереди '+Math.max(0,(r.giftCount||0)-1)),grant,status)
+      issue.onclick=async()=>{
+        const amount=input.value.trim().replace(',','.')
+        if(!/^[0-9]{1,10}([.][0-9]{1,6})?$/.test(amount)||Number(amount)<=0||Number(amount)*2e6>Number.MAX_SAFE_INTEGER){
+          status.textContent='Введите положительную сумму до 6 знаков после запятой.'
+          return
+        }
+        const who=(r.username?'@'+r.username+' · ':'')+'ID '+r.uid
+        if(await adminReview('Бонус ×2',amount+' FC','Выдать бонус',who+(r.giftCount?' · Бонус встанет в очередь.':''))){
+          await api('grantBonus',undefined,{target:r.uid,amount,revision:r.giftRevision,section,search:$('query').value,offset})
+        }
+      }
       const history=make('button','','Ставки игрока')
       history.onclick=()=>{section='bets';$('query').value=r.uid;loadAdmin()}
       info.append(history)
@@ -2812,7 +2834,7 @@ async function analytics(){
     }
     box.append(make('small','','Зелёный — поступления, медный — расходы. История старых выводов ограничена последними 30 заявками на игрока.'),make('h3','','Игры · ставки и выплаты'))
     for(const g of d.games)box.append(make('p','',titles[g.kind]+' · '+g.rounds+' игр · '+fc(g.stakes)+' / '+fc(g.payouts)+' · итог '+fc(g.stakes-g.payouts)))
-    const names={grantTest:'Выдача тестовых FC',scenario:'Сценарий',ban:'Блокировка',fundReserve:'В резерв',setRate:'Возврат',setLuck:'Удача',setRisk:'Лимиты',pauseAll:'Пауза'}
+    const names={grantBonus:'Выдача бонуса',grantTest:'Выдача тестовых FC',scenario:'Сценарий',ban:'Блокировка',fundReserve:'В резерв',setRate:'Возврат',setLuck:'Удача',setRisk:'Лимиты',pauseAll:'Пауза'}
     box.append(make('h3','','Журнал администраторов'))
     for(const l of d.logs){
       const line=make('details')
