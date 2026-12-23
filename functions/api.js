@@ -21,7 +21,7 @@ async function key(secret,usage){
 }
 // Only signed Telegram launch data identifies the caller. Never accept a client role.
 const staffActions=new Set(['analytics','admin','audit','ban','grantBonus','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','fundReserve'])
-const playerActions=new Set(['cabin','league','playerCard','number','view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
+const playerActions=new Set(['pass','passStep','cabin','league','playerCard','number','view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
 const identityFields=['uid','user','user_id','userId','telegramId','telegram_id','admin','isAdmin','role','roles','owner','isOwner','demo','initDataUnsafe']
 export async function identify(auth,token){
   if(typeof auth!=='string'||!auth||typeof token!=='string'||!token.trim())return
@@ -216,6 +216,9 @@ export async function onRequestPost({request,env}){
       }
       if(c.action==='number'&&(s.game||s.practice?.game||c.version!==s.version||typeof s.score!=='number'&&!c.test))
         return reply({error:'Обновите баланс и завершите активный раунд.'})
+      if(c.action==='pass'&&(c.test!==false||s.game||s.practice?.game||c.version!==s.version||c.gameVersion!=='pass1'))
+        return reply({error:'Проверьте активную игру и обновите баланс.'})
+      if(c.action==='passStep'&&s.game?.kind!=='pass')return reply({error:'Раунд завершён.'})
       const problem=await beforePlay(s,c,now,event)
       if(problem)return reply({error:problem})
       if(!c.test&&!s.game&&!s.practice?.game&&(shared||event.proof)&&['mines','number','crash'].includes(c.action)){

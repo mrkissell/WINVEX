@@ -1,3 +1,4 @@
+import {mountain} from './pass.js'
 import {changeBalance,pack,parseMineStake,formatFC,displayFC} from './amounts.js'
 import {numberCut,aurora,slotPeak,diceOdds,layout,routeOdds,routeResult,firstPickLayout,placeOffsets} from './public/proof.js'
 export const UNIT=1e6
@@ -123,7 +124,7 @@ function instant(s,c,now,event,limits){
   return null
 }
 export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null,flight=null){
-  const startBonus=!s.game&&!s.practice?.game&&c.bonus===true&&['mines','crash','number'].includes(c.action)
+  const startBonus=!s.game&&!s.practice?.game&&c.bonus===true&&['mines','crash','number','pass'].includes(c.action)
   if(s.game?.bonus||startBonus){
     const prize=s.prizes?.[0]
     if(!prize||startBonus&&(!prize.left||c.prizeAt!==prize.at||c.prizePeriod!==prize.period)){
@@ -173,6 +174,7 @@ export function play(s,c,now,event={},rates={mines:60,crash:60},limits,luck=null
   return visible?{...visible,test:true,luck:local.game?.luck,scenario:local.game?.scenario||'normal'}:null
 }
 function round(s,c,now,event,preset,rates,limits,luck=null,flight=null,bankIsReal=true){
+  if(s.game?.kind==='pass'||!s.game&&c.action==='pass')return mountain(s,c,now,event,limits)
   const valid=s.version===c.version, a=c.action
   if(!s.game&&instantKinds.includes(a))return instant(s,c,now,event,limits)
   if(!s.game&&valid&&['crash','mines'].includes(a)){

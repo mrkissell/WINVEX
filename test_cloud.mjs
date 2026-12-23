@@ -52,6 +52,57 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   }
   assert.equal(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data,before)
   assert.equal((await (await send('view')).json()).score,'12.25')
+  await (await import('./management.js')).ensure(env.DB)
+  db.exec('SAVEPOINT mountain')
+  for(const width of [2,3,4]){
+    const get=()=>JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data)
+    const run=async(action,extra={})=>(await send(action,get().version,2,extra)).json()
+    const startPass=()=>run('pass',{width,gameVersion:'pass1',test:false,commit:get().nextDraw.hash,client:'pass-test-123',stake:'1'})
+    const wallet=get().score
+    let step=await startPass()
+    assert.equal(step.game?.kind,'pass',JSON.stringify(step.error))
+    assert.equal(step.game.traps,undefined)
+    const {id:roundId,traps}=get().game
+    assert.ok((await run('cash',{roundId})).error)
+    assert.ok((await run('passStep',{roundId,cell:width})).error)
+    assert.ok((await startPass()).error)
+    for(let i=0;i<6;i++){
+      const cell=(traps[i]+1)%width
+      const rev=get().version
+      step=await run('passStep',{roundId,cell})
+      if(i<5)assert.equal(step.game?.opened.length,i+1,step.error)
+      const replay=await (await send('passStep',rev,2,{roundId,cell})).json()
+      assert.ok(replay.error)
+    }
+    assert.equal(step.game,null)
+    const detail=JSON.parse(db.prepare('SELECT detail FROM round_events WHERE bet=? ORDER BY seq DESC LIMIT 1').get(roundId).detail)
+    const verifyPass=(await import('./public/proof.js')).verify
+    assert.ok(await verifyPass(db.prepare('SELECT * FROM winvex_bets WHERE id=?').get(roundId),detail))
+    assert.equal(get().score,wallet-1e6+Math.floor(900000*width**6/(width-1)**6))
+    assert.equal(db.prepare('SELECT count(*) n FROM round_events WHERE bet=?').get(roundId).n,7)
+    await startPass()
+    const last=get().game
+    const loss=await run('passStep',{roundId:last.id,cell:last.traps[0]})
+    assert.equal(loss.lastRound.lost,true)
+    assert.equal(loss.lastRound.payout,0)
+    await startPass()
+    const next=get().game
+    await run('passStep',{roundId:next.id,cell:(next.traps[0]+1)%width})
+    const paid=await run('cash',{roundId:next.id})
+    assert.equal(paid.lastRound.payout,Math.floor(900000*width/(width-1)))
+    assert.ok((await run('cash',{roundId:next.id})).error)
+  }
+  const readPass=()=>JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data)
+  const mainBefore=readPass().score
+  const passAction=async(action,extra)=>(await send(action,readPass().version,2,extra)).json()
+  const prize=readPass().prizes[0]
+  const bonusPass=await passAction('pass',{width:3,stake:'1',test:false,bonus:true,prizeAt:prize.at,prizePeriod:prize.period,commit:readPass().nextDraw.hash,client:'bonus-pass-123',gameVersion:'pass1'})
+  assert.ok(bonusPass.game?.bonus,bonusPass.error)
+  const bonusGame=readPass().game
+  await passAction('passStep',{roundId:bonusGame.id,cell:bonusGame.traps[0]})
+  assert.equal(readPass().score,mainBefore)
+  assert.equal(readPass().prizes[0].left,prize.left-1000000)
+  db.exec('ROLLBACK TO mountain; RELEASE mountain')
   const start={gameVersion:'amber1',mines:1,commit:view.commit,client:'test-client-123'}
   let v=await (await send('mines',view.version,2,start)).json()
   assert.equal(v.score,'2.25',JSON.stringify(v))

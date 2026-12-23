@@ -24,10 +24,10 @@ export async function save(db,uid,row,s,event){
   if(data===row.data)return true
   const before=JSON.parse(row.data)
   const active=before.game||before.practice?.game
-  const move=!event.round&&active?.kind==='mines'&&s.version!==before.version&&
+  const move=!event.round&&['pass','mines'].includes(active?.kind)&&s.version!==before.version&&
     (s.game||s.practice?.game)?.opened?.length>active.opened.length
   const g=event.round||(move?(s.game||s.practice.game):null)
-  const checkRate=event.start&&!g?.flightId
+  const checkRate=g?.kind!=='pass'&&event.start&&!g?.flightId
   let guard=checkRate?' AND (SELECT rate FROM winvex_rates WHERE kind=? ORDER BY id DESC LIMIT 1)=?':''
   const params=checkRate?[g.kind,g.rtp]:[]
   if(event.checkLuck){
@@ -55,7 +55,7 @@ export async function save(db,uid,row,s,event){
   const audit={action:['view','settle','open','cash','mines','crash','plinko','number','darts'].includes(event.action)?event.action:(move?'open':event.start?'start':'finish'),
     version:s.version,before:bank(before),after:bank(s),test,stake:g.stake,kind:g.kind,
     flight:g.flightId,auto:g.auto,ceiling:g.ceiling,steps:g.steps,rate:g.rtp,
-    opened:g.opened,cell:event.cell,scenario:g.scenario,bonus:g.luck,firstChance:g.firstChance,protectedFirst:g.protectedFirst,
+    width:g.width,opened:g.opened,cell:event.cell,scenario:g.scenario,bonus:g.luck,firstChance:g.firstChance,protectedFirst:g.protectedFirst,
     ...(closed?{proof:g.proof,outcome:s.lastRound,bombs:g.bombs,payout:event.payout}:{}),
     ...(closed&&g.kind==='crash'?{elapsed:Math.max(0,(event.at||Date.now())-g.start)}:{})}
   const journal=db.prepare(`INSERT INTO round_events(bet,uid,at,detail)

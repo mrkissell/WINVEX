@@ -2,6 +2,10 @@
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
 const sha=async text=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))
 export const digest=async text=>hex(await sha(text))
+export function passPay(stake,width,n){
+  if(!n)return 0
+  return Number(BigInt(stake)*9n*BigInt(width)**BigInt(n)/(10n*BigInt(width-1)**BigInt(n)))
+}
 export async function prepare(){
   const secret=hex(crypto.getRandomValues(new Uint8Array(32)))
   return {secret,hash:await digest(secret)}
@@ -108,6 +112,12 @@ export async function verify(bet,detail){
   if(eligible&&bet.id&&bet.id!==r.id)return false
   const match=x=>x===r.x&&pay(x)===bet.payout
   const rand=await generator(p)
+  if(k==='pass'){
+    const w=r.width,n=r.opened.length
+    if(![2,3,4].includes(w)||n>6||r.traps.length!==6||r.traps.some(v=>v!==rand(w))||
+      r.opened.some((v,i)=>!Number.isInteger(v)||v<0||v>=w||v===r.traps[i]))return false
+    return r.lost?n<6&&r.hit===r.traps[n]&&bet.payout===0:n>0&&r.hit===null&&bet.payout===passPay(bet.stake,w,n)
+  }
   if(k==='crash'){
     const stop=p.total?flightStop(p.rate,1+rand(1000000)):Math.max(100,Math.min(1001,1+Math.floor(p.rate*1000000/(1+rand(1000000)))))
     if(r.rescued||r.lost&&eligible)return p.client===String(r.flightId)&&stop===p.stop&&(hit?r.rescued===true&&!r.lost&&match(105):!r.rescued&&r.lost&&r.x===stop&&bet.payout===0)

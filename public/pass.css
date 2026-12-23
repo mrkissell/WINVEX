@@ -1,0 +1,54 @@
+#collection #enterPass{background:linear-gradient(transparent 45%,#031123e8),url(pass.png) center top/cover!important;cursor:pointer;color:#fff2cf;opacity:1;pointer-events:auto}
+#collection #enterPass:before{display:none}
+#summit{padding:0;border:0;max-width:100vw;max-height:100dvh;width:min(100%,550px);height:100dvh;margin:auto;background:#07172b;color:#fff1d6;overflow:auto;border-radius:0}
+#summit::backdrop{background:#041021}
+#summit .ridge{position:relative;display:flex;flex-direction:column;box-sizing:border-box;min-height:max(100%,610px);padding:calc(6px + env(safe-area-inset-top)) 3% calc(10px + env(safe-area-inset-bottom));background:linear-gradient(#00142b99,transparent 14%,transparent 70%,#00122c77),url(pass.png) center top/100% 100%}
+#summit .ridge:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 30% 35%,#fff9 1px,transparent 1.7px) 0 0/109px 122px,radial-gradient(circle at 60% 75%,#fffb .6px,transparent 1.5px) 0 0/81px 95px;animation:flurry 13s linear infinite}
+@keyframes flurry{to{background-position:32px 366px,-18px 190px}}
+#summit button,#summit input{box-sizing:border-box;width:auto;min-width:0;min-height:0;padding:0;margin:0;background:#0a1b30b5;border:1px solid #ddb57888;border-radius:12px;color:inherit;font:600 16px system-ui;height:clamp(38px,5.3dvh,52px);opacity:1;box-shadow:inset 0 3px 8px #ffffff12;touch-action:manipulation}
+#summit button:active:enabled{scale:.97}
+#summit .passHead,#summit .passLine{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#summit .passHead{font:bold clamp(20px,6.4vw,32px) Georgia;text-shadow:0 2px 6px #000;margin-bottom:clamp(75px,13dvh,150px)}
+#summit .passHead button{font-size:24px;width:40px;color:#ffda8b;background:#04112680;border:0}
+#summit .bridges{position:relative;margin:0 3% 28px;display:grid;grid-template-rows:repeat(6,1fr);flex:1 0 126px}
+#summit .bridges>div{display:grid;grid-template-columns:repeat(var(--cols),1fr) 17%;position:relative;align-items:center;gap:3%}
+#summit .bridges>div:before{content:'';position:absolute;inset:50% 16% auto -2%;height:4px;background:repeating-linear-gradient(115deg,#be864f 0 2px,#573421 3px 5px);box-shadow:0 2px 4px #000}
+#summit .bridges button{position:relative;height:100%;background:none;border:0;box-shadow:none;isolation:isolate;display:grid;place-items:center;font-size:15px}
+#summit .bridges button:before{content:'';position:absolute;inset:20% 0;z-index:-1;border:1px solid #d1a364;border-top:3px solid #c5dcf2;border-radius:6px;background:linear-gradient(90deg,#20141488,transparent 15% 85%,#24160999),repeating-linear-gradient(#684530 0,#996240 4px,#46261b 6px);box-shadow:0 4px #271811,0 7px 8px #0008;transform:perspective(80px) rotateX(15deg)}
+#summit .bridges button:enabled:before{border-color:#ffe1a1;box-shadow:0 0 12px #ffa32c,0 4px #733913,inset 0 0 16px #ef9624}
+#summit .bridges b{font:700 clamp(10px,3.1vw,15px) system-ui;background:#051224dc;border:1px solid #ba9463;border-radius:9px;text-align:center;padding:4px 0}
+#summit:not(.climbing) .bridges b{visibility:hidden}
+#summit:not(.climbing) .bridges{margin-inline:8% -7%}
+#summit .bridges img{position:absolute;width:42px;bottom:-24px;left:35%;pointer-events:none;z-index:3}
+#summit .bridges button img{width:min(16vw,70px);bottom:35%;left:calc(50% - min(8vw,35px))}
+#summit .bridges .trap:before{filter:grayscale(1);opacity:.55}
+#summit .broken:before{animation:collapsePass .55s forwards}
+@keyframes collapsePass{to{translate:0 48px;rotate:35deg;opacity:0}}
+#summit .passSheet{position:relative;padding:12px 14px;border-radius:22px;border:1px solid #dfbf88;background:linear-gradient(130deg,#152b47ed,#03152aec);backdrop-filter:blur(10px);box-shadow:0 10px 24px #0007}
+#summit .passSetup:not([hidden]){display:grid;gap:7px}
+#summit .passLine{font-size:14px;padding:3px 0}
+#summit strong{font:bold clamp(16px,4.7vw,22px) Georgia}
+#summit #pBank{font-size:12px;height:auto;padding:7px;color:#ffda93;max-width:52%;overflow-wrap:anywhere}
+#summit .passModes,#summit .passAdjust,#summit .pAmount{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#summit .passModes button{font-size:clamp(13px,3.5vw,16px)}
+#summit .pAmount{grid-template-columns:45px 1fr 45px;background:#020e21;border-radius:12px}
+#summit .pAmount>*{font-size:22px;text-align:center}
+#summit input{border:0;background:none;width:100%}
+#summit label,#summit #pHint{font:14px system-ui}
+#summit #pHint,#summit #pRound,#summit output{text-align:center}
+#summit output:not(:empty){display:block;margin:0 0 8px;color:#ffd589}
+#summit [aria-pressed=true],#summit #pSubmit{background:linear-gradient(#ffe392,#ffb745 60%,#e69732);color:#211505;border:1px solid #ffe3a7;box-shadow:0 0 16px #ffc25633}
+#summit #pSubmit{width:100%;font:bold 21px Georgia;margin-top:9px;height:50px}
+#summit #pSubmit:disabled{background:#314760;color:#fff3dc;border-color:#58687c}
+#summit.pending .ridge{pointer-events:none}
+#summit.climbing .passSheet{animation:passRise .32s ease-out}
+@keyframes passRise{from{transform:translateY(50px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){#summit *::before,#summit *{animation:none!important}}
+
+#summit .passLine strong{font-size:clamp(15px,4.45vw,21px)}
+#summit #pBank{font-size:clamp(10px,2.92vw,13px);padding:6px 4px}
+#summit .bridges button:after{content:'';position:absolute;inset:26% 5%;pointer-events:none;border-inline:4px double #c4ac808a}
+#summit .broken:after{display:none}
+#summit .bridges{transition:flex-basis .35s ease}
+#summit.climbing .bridges{flex-basis:264px}
+@media(max-height:710px){#summit .passSheet{padding:9px 12px}#summit .passSetup:not([hidden]){gap:5px}#summit .passHead{margin-bottom:11dvh}}

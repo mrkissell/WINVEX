@@ -73,7 +73,7 @@ export async function beforePlay(s,c,now,ev){
   }
   if(s.game||s.practice?.game||c.test===true)return
   if(!s.nextDraw)s.nextDraw=await prepare()
-  if(!['mines','crash',...instantKinds].includes(c.action)||s.version!==c.version)return
+  if(!['pass','mines','crash',...instantKinds].includes(c.action)||s.version!==c.version)return
   const today=Math.floor((now+18000000)/day)
   if(s.daily?.day!==today)s.daily={day:today,loss:0}
   const amount=c.action==='mines'?parseMineStake(c.stake):parseStake(c.stake)
