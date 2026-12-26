@@ -38,7 +38,8 @@ export async function queueTreasuryWithdrawal(db,uid,c){
   const row=await db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').bind(uid).first()
   if(!row)return {error:'Кошелёк не найден.'}
   const s=JSON.parse(row.data)
-  if(s.pending||s.version!==c.version)return {error:'Есть активная заявка или кошелёк обновился.'}
+  if(s.pending)return {error:'Открыта заявка на '+s.pending.amount+' FC · '+(s.pending.status==='queued'?'ожидает отправки':'проверяется перевод')+' · '+s.pending.id}
+  if(s.version!==c.version)return {error:'Баланс обновился. Обновите кошелёк и повторите.'}
   s.pending={id:crypto.randomUUID(),source:'treasury',auto:true,status:'queued',at:Date.now(),amount:c.amount}
   s.version++
   const result=await db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(JSON.stringify(s),uid,row.data).run()

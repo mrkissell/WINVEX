@@ -696,6 +696,13 @@ function tab(name){
     $(value).hidden=key!==name
   }
 }
+async function submitAdminOperation(action,fields){
+  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...fields,action,auth:tg?.initData||''})})
+  if(!response.ok)throw Error('Не удалось подтвердить операцию. Обновите данные перед повтором.')
+  const data=await response.json()
+  if(data.error)throw Error(data.error)
+  return data
+}
 async function api(action='view',cell,extra={}){
   const poll=action==='view'&&!!state
   if(busy||(poll&&polling))return
@@ -1290,17 +1297,21 @@ function riskSummary(r){
     const payoutLine=make('div','row')
     payoutLine.append(amountField,send)
     panel.append(make('b','','Вывести из казны'),make('p','','Получатель в FoxCoin · ваш Telegram ID '+state.uid),payoutLine)
+    const payoutStatus=make('small')
+    payoutStatus.setAttribute('role','status');panel.append(payoutStatus)
     send.onclick=async()=>{
       const raw=amountField.value.trim(),amount=Number(raw)
       if(!/^\d+$/.test(raw)||amount<1||!Number.isSafeInteger(amount*1e6)){hint.textContent='Введите целую сумму от 1 FC.';return}
-      if(busy||state.pending){hint.textContent='Дождитесь завершения текущей операции.';return}
+      if(send.disabled)return
       send.disabled=true
       try{
         if(await adminReview('Казна WINVEX',amount+' FC','Вывести','Перевести '+amount+' FC из казны в ваш FoxCoin (ID '+state.uid+')?')){
-          await api('withdrawTreasury',undefined,{amount})
-          hint.textContent=$('notice').textContent
+          const result=await submitAdminOperation('withdrawTreasury',{amount,version:state.version})
+          payoutStatus.textContent='Заявка на '+amount+' FC принята. Статус — в кошельке.'
+          if(result.version>=state.version){state.version=result.version;state.pending=result.pending}
+          amountField.value=''
         }
-      }finally{send.disabled=false}
+      }catch(error){payoutStatus.textContent=error.message}finally{send.disabled=false}
     }
     box.append(panel)
   }
@@ -1613,7 +1624,7 @@ function showAdmin(data){
       input.style.minWidth='0'
       input.maxLength=17
       grant.append(input,issue)
-      drawer.append(make('small','','Бонусы ×2 · В очереди '+Math.max(0,(r.giftCount||0)-1)),grant,status)
+      drawer.append(make('small','',r.giftCount?'Активен один бонус · ожидают '+(r.giftCount-1):'Активных бонусов нет'),grant,status)
       issue.onclick=async()=>{
         const amount=input.value.trim().replace(',','.')
         if(!/^[0-9]{1,10}([.][0-9]{1,6})?$/.test(amount)||Number(amount)<=0||Number(amount)*2e6>Number.MAX_SAFE_INTEGER){
@@ -1622,7 +1633,16 @@ function showAdmin(data){
         }
         const who=(r.username?'@'+r.username+' · ':'')+'ID '+r.uid
         if(await adminReview('Бонус ×2',amount+' FC','Выдать бонус',who+(r.giftCount?' · Бонус встанет в очередь.':''))){
-          await api('grantBonus',undefined,{target:r.uid,amount,revision:r.giftRevision,section,search:$('query').value,offset})
+          if(issue.disabled)return
+          issue.disabled=true
+          try{
+            const data=await submitAdminOperation('grantBonus',{target:r.uid,amount,revision:r.giftRevision,section,search:$('query').value,offset})
+            showAdmin(data)
+            const feedback=$('feedback'+r.uid)
+            const message='Начислено '+amount+' бонусных FC'+(r.giftCount?' · ожидает завершения активного бонуса':' · бонус активен')
+            if(feedback)feedback.textContent=message
+            $('notice').textContent=message
+          }catch(error){status.textContent=error.message}finally{issue.disabled=false}
         }
       }
       const history=make('button','','Ставки игрока')
