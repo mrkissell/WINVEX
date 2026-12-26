@@ -718,6 +718,12 @@ async function api(action='view',cell,extra={}){
 
       throw Error(next.error)
     }
+    if(action==='withdrawTreasury'&&next.treasuryQueued){
+      state.version=next.version
+      state.pending=next.pending
+      $('notice').textContent='Запрошен вывод из казны · '+next.pending.amount+' FC. Статус — в кошельке.'
+      return
+    }
     if(action==='fundReserve'&&next.funded){
       state.score=next.score
       state.version=next.version
@@ -1275,6 +1281,26 @@ function riskSummary(r){
         return
       }
       if(await adminReview('Резерв WINVEX',amount+' FC','Перенести','Безвозвратно перенести '+amount+' FC с вашего основного баланса в резерв WINVEX?'))api('fundReserve',undefined,{amount})
+    }
+    const amountField=make('input')
+    amountField.inputMode='numeric'
+    amountField.placeholder='Целая сумма в FC'
+    amountField.setAttribute('aria-label','Вывод из казны в FoxCoin')
+    const send=make('button','','Вывести')
+    const payoutLine=make('div','row')
+    payoutLine.append(amountField,send)
+    panel.append(make('b','','Вывести из казны'),make('p','','Получатель в FoxCoin · ваш Telegram ID '+state.uid),payoutLine)
+    send.onclick=async()=>{
+      const raw=amountField.value.trim(),amount=Number(raw)
+      if(!/^\d+$/.test(raw)||amount<1||!Number.isSafeInteger(amount*1e6)){hint.textContent='Введите целую сумму от 1 FC.';return}
+      if(busy||state.pending){hint.textContent='Дождитесь завершения текущей операции.';return}
+      send.disabled=true
+      try{
+        if(await adminReview('Казна WINVEX',amount+' FC','Вывести','Перевести '+amount+' FC из казны в ваш FoxCoin (ID '+state.uid+')?')){
+          await api('withdrawTreasury',undefined,{amount})
+          hint.textContent=$('notice').textContent
+        }
+      }finally{send.disabled=false}
     }
     box.append(panel)
   }

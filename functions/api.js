@@ -10,7 +10,7 @@ import {readTreasury} from '../treasury.js'
 import {setupRates,ratesPanel} from '../rates.js'
 import {instantKinds,boards,play,practiceCrashMax,parseStake,mineQuote} from '../games.js'
 import {dashboard,save,overview,leaders,betAmounts} from '../management.js'
-import {reserve,autoOnline} from '../withdrawals.js'
+import {reserve,autoOnline,queueTreasuryWithdrawal} from '../withdrawals.js'
 import {applyReceipt} from '../receipts.js'
 import {OWNER,isAdmin} from '../admins.js'
 export {isAdmin}
@@ -20,7 +20,7 @@ async function key(secret,usage){
   return crypto.subtle.importKey('raw',secret,{name:'HMAC',hash:'SHA-256'},false,[usage])
 }
 // Only signed Telegram launch data identifies the caller. Never accept a client role.
-const staffActions=new Set(['analytics','admin','audit','ban','grantBonus','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','fundReserve'])
+const staffActions=new Set(['analytics','admin','audit','ban','grantBonus','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','withdrawTreasury','fundReserve'])
 const playerActions=new Set(['pass','passStep','cabin','league','playerCard','number','view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
 const identityFields=['uid','user','user_id','userId','telegramId','telegram_id','admin','isAdmin','role','roles','owner','isOwner','demo','initDataUnsafe']
 export async function identify(auth,token){
@@ -101,6 +101,7 @@ export async function onRequestPost({request,env}){
       await setupRates(db)
       return reply({players:[],history:[]})
     }
+    if(c.action==='withdrawTreasury')return reply(await track(()=>queueTreasuryWithdrawal(db,uid,c)))
     if(c.action==='fundReserve'){
       if(!isAdmin(uid))return reply({},403)
       const result=await track(()=>fundReserve(db,uid,parseStake(c.amount),c.version))

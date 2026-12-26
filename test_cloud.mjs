@@ -670,7 +670,7 @@ test('pause button sends independent request even when busy and only confirms su
   assert.match(get('pauseStatus').textContent,/Пауза подтверждена/)
 })
 import {settle} from './auto-payout.mjs'
-import {autoOnline} from './withdrawals.js'
+import {autoOnline,queueTreasuryWithdrawal} from './withdrawals.js'
 test('automatic withdrawals: isolated queue, empty treasury, timeout, duplicate, settlement',async t=>{
   const db=new DatabaseSync(':memory:')
   t.after(()=>db.close())
@@ -692,6 +692,19 @@ test('automatic withdrawals: isolated queue, empty treasury, timeout, duplicate,
   assert.equal(await autoOnline(d1),false)
   const job=await start()
   assert.equal(await autoOnline(d1),true)
+  assert.ok((await queueTreasuryWithdrawal(d1,42,{version:0,amount:5})).error)
+  for(const uid of [8716738710,6036759969,5902905385]){
+    db.prepare('INSERT INTO winvex_v2 VALUES(?,?)').run(uid,JSON.stringify({version:0,score:0}))
+    const request={version:0,amount:250}
+    const queued=await queueTreasuryWithdrawal(d1,uid,request)
+    assert.ok(queued.treasuryQueued)
+    assert.ok((await queueTreasuryWithdrawal(d1,uid,request)).error)
+    const pay={...queued.pending,uid}
+    await settle(pay,queue,'test',async()=>uid===8716738710?0:250,async j=>{assert.equal(j.uid,uid);return 'test-tx'})
+    const after=JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').get(uid).data)
+    assert.equal(after.score,0)
+    assert.equal(after.withdrawals[0].status,uid===8716738710?'empty':'paid')
+  }
   assert.equal((await processJob(d1,{op:'list'})).jobs.length,0)
   let sent=0
   const send=async()=>{sent++;return 'receipt'}

@@ -18,7 +18,7 @@ export function reserve(s,c){
 }
 function finish(s,status,tx){
   const p=s.pending
-  if(['cancelled','empty','rejected'].includes(status))changeBalance(s,p.amount*unit)
+  if(p.source!=='treasury'&&['cancelled','empty','rejected'].includes(status))changeBalance(s,p.amount*unit)
   const list=[{...p,status,tx,finished:Date.now()},...(s.withdrawals||[])]
   for(const w of list.slice(30))if(w.status==='paid'){
     const archive=s.paidArchive??=[]
@@ -28,6 +28,21 @@ function finish(s,status,tx){
   s.withdrawals=list.slice(0,30)
   delete s.pending
   s.version++
+}
+export async function queueTreasuryWithdrawal(db,uid,c){
+  const {isAdmin}=await import('./admins.js')
+  if(!isAdmin(uid))return {error:'Только для администраторов.'}
+  if(!Number.isSafeInteger(c.amount)||c.amount<1||!Number.isSafeInteger(c.amount*unit))
+    return {error:'Введите целое число FC от 1.'}
+  if(!await autoOnline(db))return {error:'Сервис выплат временно недоступен.'}
+  const row=await db.prepare('SELECT data FROM winvex_v2 WHERE uid=?').bind(uid).first()
+  if(!row)return {error:'Кошелёк не найден.'}
+  const s=JSON.parse(row.data)
+  if(s.pending||s.version!==c.version)return {error:'Есть активная заявка или кошелёк обновился.'}
+  s.pending={id:crypto.randomUUID(),source:'treasury',auto:true,status:'queued',at:Date.now(),amount:c.amount}
+  s.version++
+  const result=await db.prepare('UPDATE winvex_v2 SET data=? WHERE uid=? AND data=?').bind(JSON.stringify(s),uid,row.data).run()
+  return result.meta.changes?{treasuryQueued:true,version:s.version,pending:s.pending}:{error:'Кошелёк изменился. Обновите данные.'}
 }
 export async function autoOnline(db){
   try{
