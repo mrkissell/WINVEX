@@ -12,3 +12,15 @@
 #polarRoom .polarSpin{width:100%;color:#28180c;background:linear-gradient(#ffe3a0,#dda24c);font:bold 21px Georgia;min-height:44px}
 #polarRoom small{display:block;margin:8px 0;color:#d3bf9f}
 
+
+.polarView{position:relative;overflow:hidden;background-size:100% 100%}
+.polarSnow{position:absolute;inset:0;overflow:hidden;pointer-events:none;clip-path:polygon(34% 16%,43% 14%,62% 12%,95% 10%,96% 94%,34% 94%);contain:strict}
+.polarSnow i{position:absolute;top:-6px;background:#f0f7ff;border-radius:50%;animation:polarSnowFall linear infinite;animation-play-state:paused}
+#polarRoom[open] .polarSnow i{animation-play-state:running}
+@keyframes polarSnowFall{from{transform:translate3d(0,-5px,0)}to{transform:translate3d(-65px,180px,0)}}
+.polarGrid{position:relative}
+.polarReel{position:absolute;overflow:hidden;pointer-events:none;background:#10131c;border-radius:4px;z-index:1}
+.polarStrip{will-change:transform}
+.polarStrip img{height:var(--tileHeight);margin-bottom:calc(var(--pitch) - var(--tileHeight))}
+.polarPin{position:absolute;left:0;box-shadow:0 0 6px #ffd687}
+@media(prefers-reduced-motion:reduce){#polarRoom[open] .polarSnow i{animation-play-state:paused}}

@@ -17,18 +17,69 @@ function render(){
  spin.textContent=!data?'Обновить':left?(r.trigger?'Начать бонус':'Бесплатное вращение'):'Крутить за '+(input.value||'0')+' FC'
  out.textContent=[left?'Бесплатных вращений · '+left:'',r?.payout?'Выигрыш · '+r.payout/1e6+' FC':r&&!left?'Раунд завершён':''].filter(Boolean).join(' · ')||'Тестовая игра'
 }
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const snow=document.createElement('div')
+snow.className='polarSnow'
+snow.setAttribute('aria-hidden','true')
+get('.polarView').append(snow)
+for(let i=0;i<48;i++){
+ const flake=document.createElement('i'),near=i%3
+ flake.style.cssText='left:'+((i*47)%125)+'%;width:'+(1+near)+'px;height:'+(1+near)+'px;opacity:'+(0.35+.2*near)+';animation-duration:'+(4.8-near*1.35)+'s;animation-delay:-'+((i*1.71)%6)+'s'
+ snow.append(flake)
+}
+function symbol(v){
+ const img=document.createElement('img')
+ img.src='/polar-'+v+'.webp';img.alt=''
+ return img
+}
+function startReels(){
+ const grid=get('.polarGrid'),base=grid.getBoundingClientRect()
+ const reels=[]
+ for(let col=0;col<5;col++){
+  const top=tiles[col].getBoundingClientRect(),bottom=tiles[col+10].getBoundingClientRect()
+  const pitch=(bottom.top-top.top)/2
+  const mask=document.createElement('div'),strip=document.createElement('div')
+  mask.className='polarReel';mask.setAttribute('aria-hidden','true')
+  mask.style.cssText='left:'+(top.left-base.left-grid.clientLeft)+'px;top:'+(top.top-base.top-grid.clientTop)+'px;width:'+top.width+'px;height:'+(bottom.bottom-top.top)+'px'
+  strip.className='polarStrip';mask.append(strip);grid.append(mask)
+  const cycle=Array.from({length:8},(_,j)=>j<3?(data.round?.cells[col+5*j]??((col+5*j)%4)):Math.floor(Math.random()*5))
+  for(const v of [...cycle,...cycle,...cycle])strip.append(symbol(v))
+  strip.style.setProperty('--pitch',pitch+'px')
+  strip.style.setProperty('--tileHeight',top.height+'px')
+  if(data.round?.left)for(const i of data.round.sticky||[]){
+   if(i%5!==col)continue
+   const pin=symbol(2);pin.className='polarPin';pin.style.top=Math.floor(i/5)*pitch+'px';mask.append(pin)
+  }
+  const loop=strip.animate([{transform:'translateY(0)'},{transform:'translateY('+(-8*pitch)+'px)'}],{duration:580,iterations:Infinity})
+  reels.push({mask,strip,loop,pitch,col})
+ }
+ return reels
+}
+async function stopReels(reels,result){
+ await Promise.all(reels.map(async({strip,loop,pitch,col})=>{
+  const y=new DOMMatrix(getComputedStyle(strip).transform).m42
+  loop.cancel()
+  const end=Math.ceil(-y/pitch)+5+col*2
+  for(let i=0;i<3;i++)strip.children[end+i].src='/polar-'+result.cells[i*5+col]+'.webp'
+  const last=-end*pitch
+  await strip.animate([
+   {transform:'translateY('+y+'px)',easing:'cubic-bezier(.15, .48, .35, 1)'},
+   {transform:'translateY('+(last-2)+'px)',offset:.94},
+   {transform:'translateY('+last+'px)'}
+  ],{duration:610+col*150,fill:'forwards'}).finished
+ }))
+}
 async function request(view){
  if(working)return
  working=true;spin.disabled=true;input.disabled=true
- const animate=!view&&data
+ const reels=!view&&data&&!reduced.matches?startReels():[]
+ if(reels.length)out.textContent='Барабаны вращаются…'
  try{
    const op=view||!data?'view':data.round?.left?'free':'spin'
    const response=await submitAdminOperation('polar',{op,amount:input.value,rev:data?.rev})
-   if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    await Promise.all(tiles.map((t,i)=>t.animate([{transform:'rotateX(0deg)'},{transform:'rotateX(89deg)',filter:'blur(2px)'},{transform:'rotateX(0deg)'}],{duration:180,iterations:2+i%5}).finished))
-   }
+   if(reels.length)await stopReels(reels,response.round)
    data=response;working=false;render()
- }catch(e){working=false;data=null;render();out.textContent=e.message}
+ }catch(e){working=false;data=null;render();out.textContent=e.message}finally{for(const {mask,loop} of reels){loop.cancel();mask.remove()}}
 }
 input.oninput=()=>{if(!working)spin.textContent='Крутить за '+(input.value||'0')+' FC'}
 spin.onclick=()=>request(false)
