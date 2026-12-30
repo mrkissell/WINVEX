@@ -24,3 +24,4 @@
 .polarStrip img{height:var(--tileHeight);margin-bottom:calc(var(--pitch) - var(--tileHeight))}
 .polarPin{position:absolute;left:0;box-shadow:0 0 6px #ffd687}
 @media(prefers-reduced-motion:reduce){#polarRoom[open] .polarSnow i{animation-play-state:paused}}
+#polarRoom .polarBonus{width:100%;margin-top:7px;background:linear-gradient(#ffdc85,#c88833);color:#281604;font-weight:700}#polarRoom .polarBonus:disabled{background:#282629;color:#decca9}

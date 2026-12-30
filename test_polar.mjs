@@ -40,3 +40,13 @@ test('adjacent keys pay from the middle and the right edge',()=>{
  assert.deepEqual(result.lines,[[0,3,1],[1,3,2]])
  assert.ok(result.payout>0)
 })
+import {expressDraw} from './express.js'
+test('Express awards five scattered keys plus adjacent line, and three tickets open bonus',()=>{
+ const symbols=[0,1,1,1,2,1,2,3,4,5,6,7,0,1,2]
+ const draw=expressDraw(10e6,false,n=>n===16?1:symbols.shift())
+ assert.deepEqual(draw.collect,[1])
+ assert.deepEqual(draw.lines,[[0,3,1]])
+ assert.equal(draw.payout,31500910)
+ assert.equal(expressDraw(10e6,false,()=>0).trigger,true)
+ assert.equal(expressDraw(10e6,true,()=>0).trigger,false)
+})

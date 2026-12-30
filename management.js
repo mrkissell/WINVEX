@@ -64,7 +64,7 @@ export async function save(db,uid,row,s,event){
   const log=db.prepare(`INSERT INTO winvex_bets(id,uid,username,kind,stake,mines,started,payout,multiplier)
     SELECT ?,?,?,?,?,?,?,?,? FROM winvex_v2 WHERE uid=? AND data=?${guard}
     ON CONFLICT(id) DO UPDATE SET payout=excluded.payout,multiplier=excluded.multiplier`)
-    .bind(g.id||'legacy-'+uid+'-'+g.start,uid,s.username||'',test?'test:'+g.kind:g.bonus?'bonus:'+g.kind:g.kind,g.stake||10000000,g.bombs?.length??null,g.start,event.payout??null,event.x??null,uid,row.data,...params)
+    .bind(g.id||'legacy-'+uid+'-'+g.start,uid,s.username||'',test?'test:'+g.kind:g.bonus?'bonus:'+g.kind:g.kind,g.stake??10000000,g.bombs?.length??null,g.start,event.payout??null,event.x??null,uid,row.data,...params)
   const result=await db.batch(move?[journal,update]:[journal,log,update])
   return result.at(-1).meta.changes>0
 }

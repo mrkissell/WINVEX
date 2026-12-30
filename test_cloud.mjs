@@ -103,6 +103,22 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   await passAction('passStep',{roundId:bonusGame.id,cell:bonusGame.traps[0]})
   assert.equal(readPass().score,mainBefore)
   assert.equal(readPass().prizes[0].left,prize.left-1000000)
+  const current=()=>JSON.parse(db.prepare('SELECT data FROM winvex_v2 WHERE uid=42').get().data)
+  const slot=async(op,rev)=>(await send('express',0,2,{rules:'express9',op,rev,amount:'1'})).json()
+  const original=current()
+  const paid=await slot('spin',0)
+  assert.equal(paid.rev,1,JSON.stringify(paid))
+  assert.equal(current().score,original.score-1e6+paid.round.payout)
+  assert.ok((await slot('spin',0)).error)
+  db.exec("UPDATE winvex_v2 SET data=json_set(data,'$.express.left',9) WHERE uid=42")
+  for(let rev=1;rev<=9;rev++){
+    const before=current()
+    const next=await slot('free',rev)
+    assert.equal(next.round.left,9-rev)
+    assert.equal(current().score,before.score+next.round.payout)
+  }
+  assert.ok((await slot('free',10)).error)
+  assert.equal(db.prepare("SELECT sum(stake) total FROM winvex_bets WHERE kind='express'").get().total,1e6)
   db.exec('ROLLBACK TO mountain; RELEASE mountain')
   const start={gameVersion:'amber1',mines:1,commit:view.commit,client:'test-client-123'}
   let v=await (await send('mines',view.version,2,start)).json()

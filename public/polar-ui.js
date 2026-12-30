@@ -1,21 +1,21 @@
 (()=>{
 const dlg=document.createElement('dialog')
 dlg.id='polarRoom'
-dlg.innerHTML=`<div class="polarTitle"><button aria-label="Назад">←</button><strong>Полярный экспресс</strong></div><div class="polarView"></div><div class="polarGrid"></div><h3>Последняя станция</h3><output aria-live="polite"></output><div class="polarWallet"><label>Тестовый баланс<b></b></label><label>Ставка, FC<input inputmode="decimal" value="1" maxlength="17"></label></div><button class="polarSpin">Крутить</button><small>3–5 одинаковых подряд с любого места в горизонтальном ряду. Оплачивается самая длинная цепочка каждого ряда · 3 билета открывают 5 бесплатных вращений. В бонусе лисы заменяют символы и остаются на месте.</small>`
+dlg.innerHTML=`<div class="polarTitle"><button aria-label="Назад">←</button><strong>Полярный экспресс</strong></div><div class="polarView"></div><div class="polarGrid"></div><h3>Последняя станция</h3><output aria-live="polite"></output><div class="polarWallet"><label>Основной баланс<b></b></label><label>Ставка, FC<input inputmode="decimal" value="1" maxlength="17"></label></div><button class="polarSpin">Крутить</button><button class="polarBonus">Бонусная игра · 9 спинов</button><small>3–5 одинаковых подряд с любого места в горизонтальном ряду. за ряд 2,15× / 6,45× / 19,35×. Сбор по полю: 5 / 6 / 7 / 8+ одинаковых дают 1× / 2× / 4× / 8×. Призы складываются. 3 билета открывают 9 бесплатных спинов по ставке запуска.</small>`
 document.body.append(dlg)
 const get=q=>dlg.querySelector(q),spin=get('.polarSpin'),input=get('input'),out=get('output')
 let data=null,working=false
-const names=['Часы','Ключ','Лиса','Фонарь','Билет']
+const names=['Часы','Ключ','Лиса','Фонарь','Билет','Паровоз','Шапка','Компас','Свисток']
 const tiles=Array.from({length:15},()=>get('.polarGrid').appendChild(document.createElement('img')))
 function render(){
  const r=data?.round,left=r?.left||0
- tiles.forEach((t,i)=>{const v=r?.cells[i]??(i%4);t.src='/polar-'+v+'.webp';t.alt=names[v];t.className=r?.lines.some(([row,n,start=0])=>row===Math.floor(i/5)&&i%5>=start&&i%5<start+n)||r?.trigger&&v===4?'lit':''})
+ tiles.forEach((t,i)=>{const v=r?.cells[i]??(i%4);t.src='/polar-'+v+'.webp';t.alt=names[v];t.className=r?.lines.some(([row,n,start=0])=>row===Math.floor(i/5)&&i%5>=start&&i%5<start+n)||r?.collect?.includes(v)||r?.trigger&&v===4?'lit':''})
  get('label b').textContent=(data?.score||'0')+' FC'
  input.disabled=working||!!left
  if(left)input.value=String(r.stake/1e6)
- spin.disabled=working
+ get('.polarBonus').disabled=working||!left;get('.polarBonus').textContent=left?'Бонусная игра · осталось '+left:'Бонусная игра · нужно 3 билета';spin.hidden=!!left;spin.disabled=working
  spin.textContent=!data?'Обновить':left?(r.trigger?'Начать бонус':'Бесплатное вращение'):'Крутить за '+(input.value||'0')+' FC'
- out.textContent=[left?'Бесплатных вращений · '+left:'',r?.payout?'Выигрыш · '+r.payout/1e6+' FC':r&&!left?'Раунд завершён':''].filter(Boolean).join(' · ')||'Тестовая игра'
+ out.textContent=[r?.collect?.length?'Сбор · '+r.collect.map(v=>names[v]+' ×'+r.cells.filter(c=>c===v).length).join(', '):'',left?'Бесплатных вращений · '+left:'',r?.payout?'Выигрыш · '+r.payout/1e6+' FC':r&&!left?'Раунд завершён':''].filter(Boolean).join(' · ')||'Ставки на основные FC'
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const snow=document.createElement('div')
@@ -42,7 +42,7 @@ function startReels(){
   mask.className='polarReel';mask.setAttribute('aria-hidden','true')
   mask.style.cssText='left:'+(top.left-base.left-grid.clientLeft)+'px;top:'+(top.top-base.top-grid.clientTop)+'px;width:'+top.width+'px;height:'+(bottom.bottom-top.top)+'px'
   strip.className='polarStrip';mask.append(strip);grid.append(mask)
-  const cycle=Array.from({length:8},(_,j)=>j<3?(data.round?.cells[col+5*j]??((col+5*j)%4)):Math.floor(Math.random()*5))
+  const cycle=Array.from({length:8},(_,j)=>j<3?(data.round?.cells[col+5*j]??((col+5*j)%4)):Math.floor(Math.random()*9))
   for(const v of [...cycle,...cycle,...cycle])strip.append(symbol(v))
   strip.style.setProperty('--pitch',pitch+'px')
   strip.style.setProperty('--tileHeight',top.height+'px')
@@ -76,18 +76,19 @@ async function request(view){
  if(reels.length)out.textContent='Барабаны вращаются…'
  try{
    const op=view||!data?'view':data.round?.left?'free':'spin'
-   const response=await submitAdminOperation('polar',{op,amount:input.value,rev:data?.rev})
+   const response=await submitAdminOperation('express',{rules:'express9',op,amount:input.value,rev:data?.rev})
    if(reels.length)await stopReels(reels,response.round)
    data=response;working=false;render()
  }catch(e){working=false;data=null;render();out.textContent=e.message}finally{for(const {mask,loop} of reels){loop.cancel();mask.remove()}}
 }
 input.oninput=()=>{if(!working)spin.textContent='Крутить за '+(input.value||'0')+' FC'}
+get('.polarBonus').onclick=()=>request(false)
 spin.onclick=()=>request(false)
 get('.polarTitle button').onclick=()=>dlg.close()
 window.polarMenu=()=>{
- if(!state?.admin||document.getElementById('enterPolar'))return
- const card=make('article','','Полярный экспресс · Тест');card.id='enterPolar';card.tabIndex=0;card.setAttribute('role','button')
- card.onclick=()=>{if(!state.admin)return;dlg.showModal();request(true)}
+ if(!state||document.getElementById('enterPolar'))return
+ const card=make('article','','Полярный экспресс');card.id='enterPolar';card.tabIndex=0;card.setAttribute('role','button')
+ card.onclick=()=>{dlg.showModal();request(true)}
  card.onkeydown=e=>{if(e.key==='Enter')card.click()}
  document.querySelector('#collection .covers').append(card)
 }
