@@ -112,7 +112,7 @@ window.leagueUI=(()=>{
    for(const n of data.rows.length<3?[1,2]:[2,1,3]){
     const r=data.rows[n-1];if(!r)continue
     const b=btn('',()=>openPlayer(r),'lWinner place'+n)
-    b.append(face(r),make('span','lNick',name(r)),make('strong','',String(n)),make('small','',shortScore(r.net,'FC')))
+    b.append(face(r),make('span','lNick',name(r)),make('strong','',String(n)),make('small','',shortScore(r.peak,'FC')))
     podium.append(b)
    }
    const row=r=>{
@@ -120,13 +120,13 @@ window.leagueUI=(()=>{
     const b=btn('',()=>openPlayer(r),'lRow'+(m?' lMe':''))
     const nick=make('b','',name(r))
     if(m)nick.append(make('small','','Вы'))
-    b.append(make('span','',String(r.position)),face(r),nick,make('strong','',shortScore(r.net,'FC')),make('span','','›'))
-    b.setAttribute('aria-label',name(r)+' · '+signed(r.net))
+    b.append(make('span','',String(r.position)),face(r),nick,make('strong','',shortScore(r.peak,'FC')),make('span','','›'))
+    b.setAttribute('aria-label',name(r)+' · '+signed(r.peak))
     return b
    }
-   box.append(make('small','lCaption','Призы получают три лидера с чистой прибылью на основных FC.'))
+   box.append(make('small','lCaption','Призы получают три лидера по рекорду чистой прибыли на основных FC.'))
    const list=make('div','lPanel lRows')
-   list.append(make('h3','',week?'Участники недели':'Участники дня'),make('small','lCaption','Чистый результат на основных FC · без администраторов'))
+   list.append(make('h3','',week?'Участники недели':'Участники дня'),make('small','lCaption','Лучший результат за период на основных FC · без администраторов'))
    const participants=data.participants||[]
    if(!participants.length)list.append(make('p','lCaption','Пока нет завершённых игр на основных FC'))
    for(const r of participants)list.append(row(r))

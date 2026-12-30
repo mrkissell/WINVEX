@@ -6,13 +6,20 @@ export function boundary(now,week=false){
  return (day-(week?(day+3)%7:0))*DAY-OFFSET
 }
 // Date of settlement, including rounds opened before midnight.
-const rounds=`SELECT b.uid,b.kind,b.payout,b.stake,
+const rounds=`SELECT b.rowid ord,b.uid,b.kind,b.payout,b.stake,
  coalesce((SELECT at FROM round_events WHERE bet=b.id ORDER BY seq DESC LIMIT 1),b.started) settled
  FROM winvex_bets b WHERE b.payout IS NOT NULL AND instr(b.kind,':')=0`
 async function table(db,start,end){
  const {results}=await db.prepare(`WITH played AS (${rounds})
- SELECT uid,total(payout-stake) net FROM played WHERE settled>=? AND settled<?
- GROUP BY uid ORDER BY net DESC,uid`).bind(start,end).all()
+  , progress AS (
+   SELECT uid,settled,ord,SUM(CAST(payout AS REAL)-stake) OVER (PARTITION BY uid ORDER BY settled,ord ROWS UNBOUNDED PRECEDING) running,
+          MIN(settled) OVER (PARTITION BY uid) firstAt,
+          TOTAL(payout-stake) OVER (PARTITION BY uid) net
+   FROM played WHERE settled>=? AND settled<?
+ ), records AS (
+   SELECT *,row_number() OVER (PARTITION BY uid ORDER BY running DESC,settled,ord) pick FROM progress
+ )
+ SELECT uid,net,max(0,running) peak FROM records WHERE pick=1 ORDER BY peak DESC,CASE WHEN running>0 THEN settled ELSE firstAt END,CASE WHEN running>0 THEN ord ELSE uid END,uid`).bind(start,end).all()
  return results.filter(r=>!isAdmin(r.uid))
 }
 export async function awards(db,now){
@@ -28,7 +35,7 @@ export async function awards(db,now){
    const until=boundary(mark.until+span+2*3600000,week)
    if(until>end)continue
    await ensure(db)
-   const winners=(await table(db,mark.until,until)).filter(r=>r.net>0).slice(0,3)
+   const winners=(await table(db,mark.until,until)).filter(r=>r.peak>0).slice(0,3)
    const guard='(SELECT until FROM league_done WHERE period=?)=?'
    const writes=winners.map(({uid},i)=>{
      const amount=[1000,500,250][i]*(week?10:1)*1e6
@@ -53,6 +60,7 @@ function player(row){
  return {name,photo:photo(row.photo),key:row.key}
 }
 export async function league(db,uid,c,now){
+ await awards(db,now)
  await ensure(db)
  const period=c.period
  if(!['day','week','all'].includes(period))return {error:'Неизвестный период'}
@@ -97,6 +105,6 @@ export async function league(db,uid,c,now){
    users=await profiles()
  }
  const byId=new Map(users.map(u=>[u.uid,u]))
- const entries=list.map((r,i)=>({...player(byId.get(r.uid)||{}),place:i+1,position:i+1,net:r.net,me:r.uid===uid}))
- return {rows:entries.filter(r=>r.net>0).slice(0,50),me:entries.find(r=>r.me),participants:entries}
+ const entries=list.map((r,i)=>({...player(byId.get(r.uid)||{}),place:i+1,position:i+1,peak:r.peak,net:r.net,me:r.uid===uid}))
+ return {rows:entries.filter(r=>r.peak>0).slice(0,50),me:entries.find(r=>r.me),participants:entries}
 }
