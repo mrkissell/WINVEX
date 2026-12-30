@@ -18,6 +18,7 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   const row={user_id:42,service_id:'64a9c1b9030d',unique_id:'pay',side:'to_service',sum:12.25,created_at:new Date(Date.now()+1000).toISOString()}
   t.mock.method(globalThis,'fetch',async()=>Response.json({status:'ok',data:[row,row,{...row,user_id:7,unique_id:'other'}]}))
   const send=(action,version=0,termsId=2,extra={})=>onRequestPost({env,request:new Request('https://example.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth,action,version,termsId,limitRevision:2,stake:"10",mines:3,...extra})})})
+  assert.equal((await send('polar',0,2,{op:'spin',amount:'1',rev:0})).status,403)
   assert.equal((await send('analytics')).status,403)
   assert.equal((await send('admin')).status,403)
   assert.equal((await send('fundReserve')).status,403)
@@ -1525,3 +1526,4 @@ test('Worker schedules two signed reconciliation cycles 30 seconds apart',async 
   assert.deepEqual(calls,[30000])
   assert.deepEqual(batches.sort(),['deposits','deposits','treasury','treasury','workerReport','workerReport'])
 })
+

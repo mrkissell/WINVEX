@@ -1,3 +1,4 @@
+import {polar} from '../polar.js'
 import {cabin} from '../cabin.js'
 import {secondChance} from '../public/proof.js'
 import {formatFC} from '../amounts.js'
@@ -20,7 +21,7 @@ async function key(secret,usage){
   return crypto.subtle.importKey('raw',secret,{name:'HMAC',hash:'SHA-256'},false,[usage])
 }
 // Only signed Telegram launch data identifies the caller. Never accept a client role.
-const staffActions=new Set(['analytics','admin','audit','ban','grantBonus','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','withdrawTreasury','fundReserve'])
+const staffActions=new Set(['polar','analytics','admin','audit','ban','grantBonus','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','withdrawTreasury','fundReserve'])
 const playerActions=new Set(['pass','passStep','cabin','league','playerCard','number','view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
 const identityFields=['uid','user','user_id','userId','telegramId','telegram_id','admin','isAdmin','role','roles','owner','isOwner','demo','initDataUnsafe']
 export async function identify(auth,token){
@@ -88,6 +89,7 @@ export async function onRequestPost({request,env}){
       return reply({error:'Тестовый режим доступен только администраторам.'},403)
     if(c.action==='number'&&(c.gameVersion!=='lake90'||!Number.isInteger(c.step)||c.step<1||c.step>59||typeof c.test!=='boolean'))return reply({error:'Обновите условия игры.'})
     const track=fn=>logged(db,uid,c,fn)
+    if(c.action==='polar')return reply(await polar(db,uid,c))
     if(c.action==='cabin')return reply(await cabin(db,uid,c))
     if(['league','playerCard'].includes(c.action))return reply(await league(db,uid,c,Date.now()))
     if(c.action==='analytics')return reply(await report(db,c.days))
