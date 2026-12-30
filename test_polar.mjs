@@ -33,3 +33,10 @@ test('admin practice spin survives refresh, duplicate requests and bonus complet
  }
 })
 
+
+test('adjacent keys pay from the middle and the right edge',()=>{
+ const symbols=[0,1,1,1,2,0,3,1,1,1,1,0,1,3,1]
+ const result=drawPolar(1e6,false,[],n=>n===16?1:symbols.shift())
+ assert.deepEqual(result.lines,[[0,3,1],[1,3,2]])
+ assert.ok(result.payout>0)
+})

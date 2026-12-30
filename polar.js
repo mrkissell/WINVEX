@@ -8,38 +8,52 @@ function random(n){
   do{crypto.getRandomValues(buffer)}while(buffer[0]>=limit)
   return buffer[0]%n
 }
-// Three horizontal lines. Incremental awards for runs of 3, 4 and 5.
-const increments=[1,2,6]
-function lineExpectation(prob){
-  return increments.reduce((sum,extra,i)=>sum+extra*prob(i+3),0)
+const ticketFaces=16
+const weights=[0,0,0,1,3,9]
+function bestRun(row,bonus){
+ let length=0,start=0
+ for(let i=0;i<=2;i++){
+   let symbol=null,j=i
+   for(;j<5;j++){
+     const v=row[j]
+     if(v===ticket)break
+     if(bonus&&v===fox)continue
+     if(symbol!==null&&v!==symbol)break
+     symbol=v
+   }
+   if(j-i>length){length=j-i;start=i}
+ }
+ return {length,start}
 }
-const q=1/24
+// Enumerate every five-symbol row once for each distribution, including sticky wilds.
+function expectation(prob,bonus){
+ let total=0
+ function visit(row,p){
+   if(row.length===5){total+=p*weights[bestRun(row,bonus).length];return}
+   prob.forEach((chance,symbol)=>{if(chance)visit([...row,symbol],p*chance)})
+ }
+ visit([],1)
+ return 3*total
+}
+const q=1/ticketFaces,ordinary=(1-q)/4
 const bonusChance=1-(1-q)**15-15*q*(1-q)**14-105*q*q*(1-q)**13
-let expected=3*lineExpectation(k=>4*((1-q)/4)**k)
+let expected=expectation([ordinary,ordinary,ordinary,ordinary,q],false)
 for(let spin=1;spin<=5;spin++){
-  const wild=1-(11/12)**spin
-  expected+=bonusChance*3*lineExpectation(k=>3*(wild+(1-wild)/3)**k-2*wild**k)
+ const wild=1-(11/12)**spin,plain=(1-wild)/3
+ expected+=bonusChance*expectation([plain,plain,wild,plain],true)
 }
 const scale=.90/expected
 export function drawPolar(stake,bonus,sticky=[],rand=random){
  const cells=Array.from({length:15},(_,i)=>{
-   if(!bonus)return rand(24)===0?ticket:rand(4)
+   if(!bonus)return rand(ticketFaces)===0?ticket:rand(4)
    if(sticky.includes(i)||rand(12)===0)return fox
    return [0,1,3][rand(3)]
  })
  const lines=[]
  let units=0
  for(let row=0;row<3;row++){
-   let symbol=null,n=0
-   for(const value of cells.slice(row*5,row*5+5)){
-     if(value===ticket)break
-     if(!bonus||value!==fox){
-       if(symbol!==null&&symbol!==value)break
-       symbol=value
-     }
-     n++
-   }
-   if(n>=3){units+=[1,3,9][n-3];lines.push([row,n])}
+   const {length,start}=bestRun(cells.slice(row*5,row*5+5),bonus)
+   if(length>=3){units+=weights[length];lines.push([row,length,start])}
  }
  return {cells,lines,payout:Math.floor(stake*units*scale),sticky:bonus?cells.flatMap((v,i)=>v===fox?[i]:[]):[],trigger:!bonus&&cells.filter(v=>v===ticket).length>=3}
 }

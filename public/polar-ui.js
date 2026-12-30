@@ -1,7 +1,7 @@
 (()=>{
 const dlg=document.createElement('dialog')
 dlg.id='polarRoom'
-dlg.innerHTML=`<div class="polarTitle"><button aria-label="Назад">←</button><strong>Полярный экспресс</strong></div><div class="polarView"></div><div class="polarGrid"></div><h3>Последняя станция</h3><output aria-live="polite"></output><div class="polarWallet"><label>Тестовый баланс<b></b></label><label>Ставка, FC<input inputmode="decimal" value="1" maxlength="17"></label></div><button class="polarSpin">Крутить</button><small>3 линии слева направо · 3 билета открывают 5 бесплатных вращений. В бонусе лисы заменяют символы и остаются на месте.</small>`
+dlg.innerHTML=`<div class="polarTitle"><button aria-label="Назад">←</button><strong>Полярный экспресс</strong></div><div class="polarView"></div><div class="polarGrid"></div><h3>Последняя станция</h3><output aria-live="polite"></output><div class="polarWallet"><label>Тестовый баланс<b></b></label><label>Ставка, FC<input inputmode="decimal" value="1" maxlength="17"></label></div><button class="polarSpin">Крутить</button><small>3–5 одинаковых подряд с любого места в горизонтальном ряду. Оплачивается самая длинная цепочка каждого ряда · 3 билета открывают 5 бесплатных вращений. В бонусе лисы заменяют символы и остаются на месте.</small>`
 document.body.append(dlg)
 const get=q=>dlg.querySelector(q),spin=get('.polarSpin'),input=get('input'),out=get('output')
 let data=null,working=false
@@ -9,7 +9,7 @@ const names=['Часы','Ключ','Лиса','Фонарь','Билет']
 const tiles=Array.from({length:15},()=>get('.polarGrid').appendChild(document.createElement('img')))
 function render(){
  const r=data?.round,left=r?.left||0
- tiles.forEach((t,i)=>{const v=r?.cells[i]??(i%4);t.src='/polar-'+v+'.webp';t.alt=names[v];t.className=r?.lines.some(([row,n])=>row===Math.floor(i/5)&&i%5<n)||r?.trigger&&v===4?'lit':''})
+ tiles.forEach((t,i)=>{const v=r?.cells[i]??(i%4);t.src='/polar-'+v+'.webp';t.alt=names[v];t.className=r?.lines.some(([row,n,start=0])=>row===Math.floor(i/5)&&i%5>=start&&i%5<start+n)||r?.trigger&&v===4?'lit':''})
  get('label b').textContent=(data?.score||'0')+' FC'
  input.disabled=working||!!left
  if(left)input.value=String(r.stake/1e6)
