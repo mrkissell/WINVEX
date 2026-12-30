@@ -12,6 +12,13 @@ export async function setupRates(db){
       db.prepare("INSERT OR IGNORE INTO winvex_rate_updates VALUES('total90')")
     ])
   }
+  const reviewTag='all-games-90-review-1'
+  if(!await db.prepare('SELECT tag FROM winvex_rate_updates WHERE tag=?').bind(reviewTag).first()){
+    const updates=['crash','mines'].map(kind=>db.prepare(
+      'INSERT INTO winvex_rates(kind,rate,since) SELECT ?,90,? WHERE (SELECT rate FROM winvex_rates WHERE kind=? ORDER BY id DESC LIMIT 1) IS NOT 90 AND NOT EXISTS(SELECT 1 FROM winvex_rate_updates WHERE tag=?)'
+    ).bind(kind,now,kind,reviewTag))
+    await db.batch([...updates,db.prepare('INSERT OR IGNORE INTO winvex_rate_updates VALUES(?)').bind(reviewTag)])
+  }
   await db.prepare('CREATE TABLE IF NOT EXISTS real_mines_luck(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL,chance INTEGER NOT NULL,revision INTEGER NOT NULL)').run()
   await db.prepare('INSERT OR IGNORE INTO real_mines_luck VALUES(1,0,50,0)').run()
   initialized=db
