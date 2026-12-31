@@ -119,6 +119,14 @@ test('Telegram, D1, duplicate receipt, replay and admin',async t=>{
   }
   assert.ok((await slot('free',10)).error)
   assert.equal(db.prepare("SELECT sum(stake) total FROM winvex_bets WHERE kind='express'").get().total,1e6)
+  for(let target=0;target<5;target++){
+    const base=current().score
+    const toss=await (await send('pier',0,2,{op:'throw',rules:'pier1',target,amount:'1',rev:target})).json()
+    assert.equal(toss.rev,target+1,JSON.stringify(toss))
+    assert.equal(current().score,base-1e6+toss.last.payout)
+    const retry=await (await send('pier',0,2,{op:'throw',rules:'pier1',target,amount:'1',rev:target})).json()
+    assert.ok(retry.error)
+  }
   db.exec('ROLLBACK TO mountain; RELEASE mountain')
   const start={gameVersion:'amber1',mines:1,commit:view.commit,client:'test-client-123'}
   let v=await (await send('mines',view.version,2,start)).json()

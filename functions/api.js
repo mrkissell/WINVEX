@@ -1,3 +1,4 @@
+import {pier} from '../pier.js'
 import {express} from '../express.js'
 import {polar} from '../polar.js'
 import {cabin} from '../cabin.js'
@@ -23,7 +24,7 @@ async function key(secret,usage){
 }
 // Only signed Telegram launch data identifies the caller. Never accept a client role.
 const staffActions=new Set(['polar','analytics','admin','audit','ban','grantBonus','grantTest','scenario','rates','setRate','setLuck','treasury','risk','setRisk','pauseAll','withdrawTreasury','fundReserve'])
-const playerActions=new Set(['express','pass','passStep','cabin','league','playerCard','number','view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
+const playerActions=new Set(['pier','express','pass','passStep','cabin','league','playerCard','number','view','sync','historyPage','myRound','room','presence','personal','personalLimits','leaders','flight','mines','open','cash','crash','withdraw','cancelWithdrawal'])
 const identityFields=['uid','user','user_id','userId','telegramId','telegram_id','admin','isAdmin','role','roles','owner','isOwner','demo','initDataUnsafe']
 export async function identify(auth,token){
   if(typeof auth!=='string'||!auth||typeof token!=='string'||!token.trim())return
@@ -90,6 +91,7 @@ export async function onRequestPost({request,env}){
       return reply({error:'Тестовый режим доступен только администраторам.'},403)
     if(c.action==='number'&&(c.gameVersion!=='lake90'||!Number.isInteger(c.step)||c.step<1||c.step>59||typeof c.test!=='boolean'))return reply({error:'Обновите условия игры.'})
     const track=fn=>logged(db,uid,c,fn)
+    if(c.action==='pier')return reply(await pier(db,uid,c))
     if(c.action==='express')return reply(await express(db,uid,c))
     if(c.action==='polar')return reply(await polar(db,uid,c))
     if(c.action==='cabin')return reply(await cabin(db,uid,c))

@@ -1,0 +1,21 @@
+#collection #enterPier{background:linear-gradient(transparent,#071726dc),url(pier.webp) center/cover;color:#ffebc7;cursor:pointer}
+#coinPier{margin:auto;padding:0;border:0;width:min(100vw,550px);height:100dvh;max-height:100dvh;max-width:100vw;border-radius:0;background:#071627;color:#fff1d6;overflow:auto}
+#coinPier::backdrop{background:#050e18}
+.pierScene{min-height:max(100%,450px);position:relative;display:flex;flex-direction:column;box-sizing:border-box;padding:calc(9px + env(safe-area-inset-top)) 3% calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#03102195,transparent 25%,transparent 75%,#04111a99),url(pier.webp) center/cover}
+.pierHead{display:flex;align-items:center;justify-content:space-between;font:bold clamp(21px,6vw,32px) Georgia;text-shadow:0 2px 4px #000}
+#coinPier button,#coinPier input{margin:0;width:auto;min-width:0;color:inherit;font:600 16px system-ui;background:#102030af;border:1px solid #cfbc9860;border-radius:12px;padding:8px}
+.pierHead button{width:42px!important;height:42px}.pierBank{align-self:flex-end;margin-top:8px;border-radius:24px;background:#0c1927ce;padding:6px 12px}
+.pierLake{flex:1;position:relative;margin-inline:-2%;min-height:230px}
+#coinPier .pierDock{position:absolute;transform:translate(-50%,-50%);width:18%;max-width:84px;height:50px;background:transparent;border:0;box-shadow:none;opacity:1}
+.pierDock:before{content:'';position:absolute;inset:19% 6%;border-radius:50%;background:radial-gradient(ellipse,#fff4cf 0 8%,var(--tone) 9% 25%,#eddfbf 26% 32%,var(--tone) 33% 56%,#9a704b 57% 68%,#d3a878 69%);box-shadow:0 5px #694833,0 9px #463120,0 17px 7px #051326b0}
+.pierDock[aria-pressed=true]:before{outline:2px solid #ffdb96;box-shadow:0 0 13px #ffbb61,0 7px #573620}
+.pierAim{position:absolute;left:13%;top:83%;height:2px;transform-origin:left;background:repeating-linear-gradient(90deg,#ffe7b6 0 4px,transparent 4px 9px);opacity:.85;pointer-events:none}
+.pierCoin{position:absolute;z-index:2;left:calc(13% - 16px);top:calc(83% - 16px);display:grid;place-items:center;width:32px;height:32px;border:3px double #f6cf70;border-radius:50%;background:linear-gradient(130deg,#ffe994,#b67415,#ffd87b);color:#794b13;font:bold italic 24px Georgia;box-shadow:2px 2px 0 #83561b}
+.pierInfo{position:absolute;transform:translate(-50%,calc(-100% - 23px));background:#081724dd;border-radius:14px;border:1px solid #d8b67780;padding:6px 9px;white-space:nowrap;font-size:clamp(11px,3.3vw,15px)}
+.pierSheet{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:8px;padding:12px;background:#0d1c2ad9;border:1px solid #e0c4917a;border-radius:20px;backdrop-filter:blur(9px)}
+.pierSheet label{font-size:13px}.pierSheet input{display:block;box-sizing:border-box;width:100%!important}
+#coinPier .pierThrow{height:45px;background:linear-gradient(#ffe4a0,#f0ac49);color:#211708;font:bold 20px Georgia}.pierThrow:disabled{opacity:.55}
+.pierSheet output{grid-column:span 2;text-align:center;color:#ffe0a2}.pierSheet output:empty{display:none}
+.pierQuick{display:flex;gap:4px}.pierQuick button{flex:1;font-size:13px!important;padding:6px!important}.pierSheet small{text-align:right;align-self:center}
+.pierRipple{position:absolute;width:34px;height:13px;border:2px solid #e5f8ff;border-radius:50%;pointer-events:none;animation:pierWave .8s ease-out forwards}
+@keyframes pierWave{from{transform:translate(-50%,-50%) scale(.2)}to{transform:translate(-50%,-50%) scale(2);opacity:0}}
